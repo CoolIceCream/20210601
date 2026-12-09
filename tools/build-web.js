@@ -17,6 +17,9 @@ var path = require('path');
 var ROOT = path.resolve(__dirname, '..');
 var BUNDLE = path.join(ROOT, 'preview.bundle.js');
 var SHELL = path.join(__dirname, 'web-shell.html');
+var FONT_REG = path.join(__dirname, 'assets', 'RHR-subset-regular.woff2');
+var FONT_BOLD = path.join(__dirname, 'assets', 'RHR-subset-bold.woff2');
+var CLOUD_SDK = path.join(__dirname, 'assets', 'cloud-sdk.js');
 var OUT_DIR = path.join(ROOT, 'web');
 var OUT = path.join(OUT_DIR, 'index.html');
 
@@ -38,6 +41,26 @@ if (shell.indexOf('__BUNDLE__') < 0) {
 }
 
 var html = shell.replace('__BUNDLE__', bundle);
+
+/* 字体子集内联：网页版离线可用，不依赖外部 CDN */
+['__FONT_REG__', '__FONT_BOLD__'].forEach(function (token) {
+    if (shell.indexOf(token) < 0) {
+        throw new Error('web-shell.html 里找不到 ' + token + ' 占位符');
+    }
+});
+html = html
+    .replace('__FONT_REG__', fs.readFileSync(FONT_REG).toString('base64'))
+    .replace('__FONT_BOLD__', fs.readFileSync(FONT_BOLD).toString('base64'));
+
+/* 云存档 SDK 也内联：少一个外部请求，且离线时游戏仍能正常打开 */
+if (shell.indexOf('__CLOUD_SDK__') < 0) {
+    throw new Error('web-shell.html 里找不到 __CLOUD_SDK__ 占位符');
+}
+if (!fs.existsSync(CLOUD_SDK)) {
+    throw new Error('缺少 tools/assets/cloud-sdk.js（云存档 SDK）');
+}
+var sdk = fs.readFileSync(CLOUD_SDK, 'utf8').replace(/<\/script/gi, '<\\/script');
+html = html.replace('__CLOUD_SDK__', sdk);
 
 if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR);
 

@@ -1,0 +1,8 @@
+Resource Han Rounded（资源圆体）子集字体授权说明
+
+来源：https://github.com/CyanoHao/Resource-Han-Rounded
+字体文件：ResourceHanRoundedCN-Regular / Bold（0.990）
+授权：SIL Open Font License 1.1（见同目录 OFL-License.txt），免费商用、可嵌入、可修改。
+子集说明：仅保留本项目实际用到的字符（tools/assets/font-chars.txt），
+网页版输出 woff2 内联，小游戏输出 assets/RHR-Regular.ttf 供 wx.loadFont 加载。
+限制：不得单独出售字体文件；修改后不得使用原作者保留字体名；须随附 OFL 授权文本。

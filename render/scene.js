@@ -19,9 +19,9 @@ var BOT = C.TANK_BOTTOM;
 function drawSurface(ctx, t) {
     var h = 30;
     var g = ctx.createLinearGradient(0, TOP, 0, TOP + h * 1.9);
-    U.stop(g, 0, 'rgba(232,212,160,0.20)');
-    U.stop(g, 0.45, 'rgba(232,212,160,0.08)');
-    U.stop(g, 1, 'rgba(232,212,160,0)');
+    U.stop(g, 0, 'rgba(255,255,255,0.34)');
+    U.stop(g, 0.45, 'rgba(255,255,255,0.13)');
+    U.stop(g, 1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(0, TOP - 2);
@@ -40,7 +40,7 @@ function drawSurface(ctx, t) {
         var y2 = TOP + h + Math.sin(x2 * 0.021 + t * 1.7) * 4.5 + Math.sin(x2 * 0.047 - t * 1.15) * 2.4;
         if (x2 === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
     }
-    ctx.strokeStyle = 'rgba(232,212,160,0.55)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
     ctx.restore();
@@ -70,9 +70,9 @@ function drawLightBeams(ctx, t) {
             var fade = 1 - Math.abs(k) * 0.34;
             var x = cx + k * width * 0.9;
             var g = ctx.createLinearGradient(x, TOP, x + 110, BOT);
-            U.stop(g, 0, 'rgba(200,164,92,' + 0.09 * fade + ')');
-            U.stop(g, 0.5, 'rgba(200,164,92,' + 0.04 * fade + ')');
-            U.stop(g, 1, 'rgba(200,164,92,0)');
+            U.stop(g, 0, 'rgba(226,248,255,' + 0.12 * fade + ')');
+            U.stop(g, 0.5, 'rgba(226,248,255,' + 0.05 * fade + ')');
+            U.stop(g, 1, 'rgba(226,248,255,0)');
             ctx.fillStyle = g;
             ctx.beginPath();
             ctx.moveTo(x - width * 0.6, TOP);
@@ -88,7 +88,7 @@ function drawLightBeams(ctx, t) {
 
 function drawMotes(ctx, decor) {
     ctx.save();
-    ctx.fillStyle = '#e8d4a0';
+    ctx.fillStyle = '#fff6dc';
     for (var i = 0; i < decor.motes.length; i++) {
         var m = decor.motes[i];
         ctx.globalAlpha = m.a;
@@ -113,8 +113,8 @@ function drawPlants(ctx, decor, t, layer) {
         ctx.globalAlpha = alpha;
 
         var g = ctx.createLinearGradient(0, ground, 0, ground - p.h);
-        U.stop(g, 0, U.hsl(p.hue, 48, 26));
-        U.stop(g, 1, U.hsl(p.hue, 58, 46));
+        U.stop(g, 0, U.hsl(p.hue, 52, 38));
+        U.stop(g, 1, U.hsl(p.hue, 64, 54));
         ctx.fillStyle = g || U.hsl(p.hue, 52, 34);
 
         ctx.beginPath();
@@ -124,7 +124,7 @@ function drawPlants(ctx, decor, t, layer) {
         ctx.closePath();
         ctx.fill();
         /* 深绿细描边：卡通风格靠描边立住轮廓 */
-        ctx.strokeStyle = 'rgba(6,20,16,0.6)';
+        ctx.strokeStyle = 'rgba(22,66,46,0.55)';
         ctx.lineWidth = 1.3;
         ctx.stroke();
 
@@ -141,9 +141,9 @@ function drawPlants(ctx, decor, t, layer) {
 
 function drawGround(ctx, decor) {
     var g = ctx.createLinearGradient(0, ground - 20, 0, BOT);
-    U.stop(g, 0, '#3a4a63');
-    U.stop(g, 0.35, '#28374e');
-    U.stop(g, 1, '#1a263a');
+    U.stop(g, 0, '#f2dfb0');
+    U.stop(g, 0.35, '#e3c992');
+    U.stop(g, 1, '#c9a76c');
     ctx.fillStyle = g;
 
     ctx.beginPath();
@@ -161,15 +161,15 @@ function drawGround(ctx, decor) {
         ctx.save();
         ctx.globalAlpha = 0.85;
         var gg = ctx.createLinearGradient(p.x, ground + p.dy - p.r, p.x, ground + p.dy + p.r);
-        U.stop(gg, 0, '#51617c');
-        U.stop(gg, 1, '#2b3a52');
+        U.stop(gg, 0, '#a9b6c4');
+        U.stop(gg, 1, '#748497');
         ctx.fillStyle = gg;
         ctx.beginPath();
         U.ellipse(ctx, p.x, ground + p.dy + 3, p.r, p.r * 0.62, 0);
         ctx.fill();
 
-        ctx.globalAlpha = 0.14;
-        ctx.fillStyle = '#c8a45c';
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         U.ellipse(ctx, p.x - p.r * 0.24, ground + p.dy - p.r * 0.1, p.r * 0.4, p.r * 0.22, -0.3);
         ctx.fill();
@@ -192,14 +192,14 @@ function drawCorals(ctx, decor, t) {
             var ex = Math.cos(a) * b.len;
             var ey = Math.sin(a) * b.len;
 
-            ctx.strokeStyle = U.hsl(c.hue, 52, 44);
+            ctx.strokeStyle = U.hsl(c.hue, 62, 50);
             ctx.lineWidth = b.w;
             ctx.beginPath();
             ctx.moveTo(0, 0);
             ctx.quadraticCurveTo(ex * 0.35, ey * 0.62, ex, ey);
             ctx.stroke();
 
-            ctx.fillStyle = U.hsl(c.hue, 66, 60);
+            ctx.fillStyle = U.hsl(c.hue, 72, 64);
             ctx.beginPath();
             ctx.arc(ex, ey, b.w * 0.62, 0, 6.2832);
             ctx.fill();
@@ -285,9 +285,9 @@ function drawSakura(ctx, t) {
 /* 三个缸各自一套背景色调，切缸时一眼能看出换了地方。
  * 差异克制在「同一个水族馆的不同缸」，不做成三个画风。 */
 var TANK_THEME = [
-    ['#1b3a5e', '#162f4c', '#11253f', '#0d1a30'],  /* 靛蓝庭院 */
-    ['#173f42', '#133538', '#0e2a2c', '#0a1d20'],  /* 墨绿庭院 */
-    ['#28365c', '#1f2c4d', '#17223e', '#101930']   /* 紫墨庭院 */
+    ['#66cfe8', '#4db8d6', '#339fc2', '#2587ac'],  /* 明亮浅海 */
+    ['#5fd6c4', '#44c2ad', '#2fae97', '#249a83'],  /* 青绿浅滩 */
+    ['#6fc0ee', '#54a9dc', '#3d92c8', '#2f7db0']   /* 湖蓝 */
 ];
 
 /* 场景总绘：按深度顺序铺一遍 */

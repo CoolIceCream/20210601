@@ -108,7 +108,7 @@ function drawSelection(ctx, state) {
 /* ---------------- 屏幕坐标：信息卡 ---------------- */
 
 function chipW(ctx, name, lv) {
-    ctx.font = '700 10px sans-serif';
+    ctx.font = '700 10px ' + TT.font;
     return ctx.measureText(name + ' L' + lv).width + 16;
 }
 
@@ -117,8 +117,8 @@ function drawTraitChips(ctx, f, x, y) {
     if (!traits.length) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.font = '600 10px sans-serif';
-        ctx.fillStyle = 'rgba(232,212,160,0.40)';
+        ctx.font = '600 10px ' + TT.font;
+        ctx.fillStyle = 'rgba(107,98,82,0.6)';
         ctx.fillText('无词条', x, y);
         return;
     }
@@ -134,17 +134,17 @@ function drawTraitChips(ctx, f, x, y) {
         var isKey = def.id === dragon.KEY_TRAIT;
         rr(ctx, cx, y - h / 2, w, h, 9);
         ctx.fillStyle = isKey
-            ? 'rgba(240,182,72,0.26)'
-            : ((cfg.traits.lvBg || [])[lv] || 'rgba(200,164,92,0.14)');
+            ? 'rgba(184,144,78,0.22)'
+            : ((cfg.traits.lvBg || [])[lv] || 'rgba(184,144,78,0.14)');
         ctx.fill();
-        ctx.strokeStyle = isKey ? 'rgba(255,214,120,0.72)' : 'rgba(255,255,255,0.10)';
+        ctx.strokeStyle = isKey ? 'rgba(184,144,78,0.7)' : 'rgba(184,144,78,0.3)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '700 10px sans-serif';
-        ctx.fillStyle = isKey ? '#ffd980' : ((cfg.traits.lvColor || [])[lv] || TT.gold);
+        ctx.font = '700 10px ' + TT.font;
+        ctx.fillStyle = isKey ? TT.goldDeep : ((cfg.traits.lvColor || [])[lv] || TT.gold);
         ctx.fillText(def.name + ' L' + lv, cx + w / 2, y + 0.5);
 
         cx += w + 6;
@@ -170,9 +170,9 @@ function drawCard(ctx, state) {
     /* ---- 第一行：名字 + 性别徽章 ………… 身价 ---- */
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 15px sans-serif';
+    ctx.font = '800 15px ' + TT.font;
     var titleTxt = U.fitText(ctx, title, r.w - 190);
-    ctx.fillStyle = gold ? '#ffd980' : TT.text;
+    ctx.fillStyle = gold ? TT.goldDeep : TT.text;
     ctx.fillText(titleTxt, r.x + 16, r.y + 22);
     var nw = ctx.measureText(titleTxt).width;
 
@@ -183,23 +183,23 @@ function drawCard(ctx, state) {
     ctx.fillStyle = f.sex === 'f' ? 'rgba(206,110,152,0.92)' : 'rgba(94,146,206,0.92)';
     ctx.fill();
     ctx.textAlign = 'center';
-    ctx.font = '700 9px sans-serif';
+    ctx.font = '700 9px ' + TT.font;
     ctx.fillStyle = '#fff6ea';
     ctx.fillText(f.sex === 'f' ? '♀' : '♂', sx, r.y + 21.5);
 
     /* 身价：右上角 */
     var price = fishLib.sellPriceOf(f, state.shellLv);
     ctx.textAlign = 'right';
-    ctx.font = '600 9.5px sans-serif';
+    ctx.font = '600 9.5px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('身价', r.x + r.w - 16, r.y + 14);
-    ctx.font = '800 14px sans-serif';
-    ctx.fillStyle = TT.goldLight;
+    ctx.font = '800 14px ' + TT.font;
+    ctx.fillStyle = TT.goldDeep;
     ctx.fillText(wallet.format(price), r.x + r.w - 16, r.y + 30);
 
     /* ---- 第二行：品质 · 阶段 · 成长 · 饱食（进化线额外显示阶数） ---- */
     ctx.textAlign = 'left';
-    ctx.font = '600 10.5px sans-serif';
+    ctx.font = '600 10.5px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     var line2 = sp.rarity + ' · ' + stage +
         ' · 成长 ' + Math.round(f.growth) + '%' +
@@ -222,32 +222,32 @@ function drawCard(ctx, state) {
         if (!on) {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(200,164,92,0.26)', lw: 1.8, gloss: false
+                r: 14, depth: 2, ink: 'rgba(184,144,78,0.26)', lw: 1.8, gloss: false
             });
         } else if (isDevour) {
-            /* 吞噬用赤金：这是一条「不可逆」的操作，得比捞出更抢眼 */
+            /* 吞噬用朱红：这是一条「不可逆」的操作，得比捞出更抢眼 */
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: '#e2a24a', bottom: '#a95f22', deep: '#7d4416',
-                r: 14, depth: 3, ink: '#4a2610', lw: 2.2
+                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
+                r: 14, depth: 3, ink: '#5f1e18', lw: 2.2
             });
         } else {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: '#6c8cc4', bottom: '#2f4b80', deep: '#22375e',
-                r: 14, depth: 3, ink: '#1b2b48', lw: 2.2
+                top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
+                r: 14, depth: 3, ink: TT.goldDeep, lw: 2.2
             });
         }
 
         /* 「捞出」按钮画一枚小箱图标，和仓库页的图标同族 */
         if (!isDevour) {
-            itemArt.draw(ctx, 'warehouse', b.x + 26, b.y + b.h / 2, 20, '#2f4b80');
+            itemArt.draw(ctx, 'warehouse', b.x + 26, b.y + b.h / 2, 20, TT.goldDeep);
             ctx.textAlign = 'left';
-            ctx.fillStyle = on ? '#f4f8ff' : TT.textSoft;
-            ctx.font = '800 12.5px sans-serif';
+            ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
+            ctx.font = '800 12.5px ' + TT.font;
             ctx.fillText(U.fitText(ctx, list[i].label, b.w - 46), b.x + 42, b.y + b.h / 2 + 1);
         } else {
             ctx.textAlign = 'center';
-            ctx.fillStyle = on ? '#fff3d2' : TT.textSoft;
-            ctx.font = '800 12.5px sans-serif';
+            ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
+            ctx.font = '800 12.5px ' + TT.font;
             ctx.fillText(U.fitText(ctx, list[i].label, b.w - 16),
                 b.x + b.w / 2, b.y + b.h / 2 + 1);
         }

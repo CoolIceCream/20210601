@@ -17,6 +17,7 @@
  * ============================================================ */
 
 var U = require('./util.js');
+var sprite = require('./sprite.js');
 
 var INK = '#1a1526';
 var INK_SOFT = 'rgba(26,21,38,0.78)';
@@ -484,6 +485,27 @@ var ART = {
     shop: shop
 };
 
+/* ---------------- 卡通贴图（AI 素材） ----------------
+ * 每个图标一张 96px 透明 PNG，等比缩到目标尺寸。
+ * 贴图本身带颜色，不再走 tint / bg 那套变色逻辑；
+ * 图片没解码完时继续画下面的矢量图标。
+ */
+var ICON_SPRITE = {
+    shop: 'icon_shop',
+    warehouse: 'icon_warehouse',
+    tank: 'icon_tank',
+    book: 'icon_book',
+    menu: 'icon_menu',
+    feed: 'icon_feed',
+    bait: 'icon_bait',
+    shell: 'icon_shell',
+    oyster: 'icon_oyster',
+    pearl: 'icon_pearl',
+    coin: 'icon_coin',
+    coral: 'icon_coral',
+    auto: 'icon_auto'
+};
+
 /* ---------------- 入口 ---------------- */
 
 /**
@@ -492,6 +514,12 @@ var ART = {
  * color 传入时切成深色模式（浅色底上用），不传就是原来的白色图标。
  */
 function draw(ctx, id, cx, cy, size, bg, color) {
+    var sp = ICON_SPRITE[id];
+    if (sp && sprite.ready(sp)) {
+        sprite.drawFit(ctx, sp, cx - size / 2, cy - size / 2, size, size);
+        return;
+    }
+
     var fn = ART[id] || ART.feed;
     var prev = tint;
     tint = color || null;

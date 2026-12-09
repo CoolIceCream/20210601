@@ -5,17 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#d9b57e">
+<meta name="theme-color" content="#101830">
 <meta name="format-detection" content="telephone=no">
 <title>我的水族箱</title>
 <style>
+  /* Resource Han Rounded 圆体子集（SIL OFL 1.1，免费商用） */
+  @font-face {
+    font-family: "RHR Rounded";
+    src: url("data:font/woff2;base64,__FONT_REG__") format("woff2");
+    font-weight: 100 500;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "RHR Rounded";
+    src: url("data:font/woff2;base64,__FONT_BOLD__") format("woff2");
+    font-weight: 600 900;
+    font-display: swap;
+  }
+
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
   html, body { height: 100%; overflow: hidden; }
 
   body {
     position: fixed; inset: 0;
-    background: radial-gradient(120% 90% at 50% 0%, #25414f 0%, #14252e 45%, #0a141a 100%);
+    background: radial-gradient(120% 90% at 50% 0%, #22304f 0%, #151f38 45%, #0a1120 100%);
     -webkit-user-select: none; user-select: none;
     -webkit-touch-callout: none;
     overscroll-behavior: none;
@@ -29,7 +43,7 @@
     position: absolute; left: 50%; top: 50%;
     transform-origin: center center;
     overflow: hidden;
-    background: linear-gradient(#d9b57e, #bd9159);
+    background: linear-gradient(#202a48, #101830);
   }
 
   /* 桌面：给舞台一圈阴影，像把手机放在桌上；手机铺满就不要。 */
@@ -40,7 +54,7 @@
 
   /* 手机上地址栏收起/展开会让舞台等比缩放一点点。
    * 露出来的部分用同一种木色，才看不出接缝。 */
-  body.phone { background: linear-gradient(#d9b57e, #bd9159); }
+  body.phone { background: linear-gradient(#202a48, #101830); }
 
   /* 手机横屏：这块是竖屏游戏，与其缩成一条不如直接提示转过来 */
   #rotate {
@@ -151,6 +165,9 @@
   fit();
 })();
 </script>
+
+<!-- 云存档 SDK：构建时内联，网页版断网也照样能开游戏，只是同步用不了 -->
+<script>__CLOUD_SDK__</script>
 
 <script>__BUNDLE__</script>
 

@@ -61,7 +61,7 @@ function drawCoinBlue(ctx, cx, cy, r) {
     ctx.fillStyle = '#e8f2fa';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 9px sans-serif';
+    ctx.font = '800 9px ' + TT.font;
     ctx.fillText('S', cx, cy + 0.5);
 }
 
@@ -139,7 +139,7 @@ function drawPlayerCard(ctx, state) {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 11px sans-serif';
+    ctx.font = '800 11px ' + TT.font;
     ctx.fillStyle = '#fff3d2';
     ctx.fillText(String(tk), a.cx + a.r - 3, a.cy + a.r - 2.5);
 
@@ -150,12 +150,12 @@ function drawPlayerCard(ctx, state) {
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 12.5px sans-serif';
+    ctx.font = '800 12.5px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText('水族箱', c.x + 66, c.y + 18);
 
     ctx.textAlign = 'right';
-    ctx.font = '800 10.5px sans-serif';
+    ctx.font = '800 10.5px ' + TT.font;
     ctx.fillStyle = perTank > 0 && here >= perTank ? '#e06a55' : TT.textSoft;
     ctx.fillText(perTank > 0 ? here + '/' + perTank : String(here), c.x + c.w - 10, c.y + 18);
 
@@ -224,7 +224,7 @@ function drawCoinPill(ctx, state) {
     if (s > 0) {
         var st = wallet.format(s);
         ctx.textAlign = 'right';
-        ctx.font = '800 11px sans-serif';
+        ctx.font = '800 11px ' + TT.font;
         ctx.fillStyle = TT.sky;
         ctx.fillText(st, right, cy + 0.5);
         var sw = ctx.measureText(st).width;
@@ -233,7 +233,7 @@ function drawCoinPill(ctx, state) {
     }
 
     ctx.textAlign = 'right';
-    ctx.font = '800 15px sans-serif';
+    ctx.font = '800 15px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText(wallet.format(val), right, cy + 0.5);
 }
@@ -256,12 +256,12 @@ function drawFishPill(ctx, state) {
 
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'right';
-    ctx.font = '700 11px sans-serif';
+    ctx.font = '700 11px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('条', right, cy + 1);
     var uw = ctx.measureText('条').width;
 
-    ctx.font = '800 15px sans-serif';
+    ctx.font = '800 15px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText(String(total), right - uw - 2, cy + 0.5);
 }
@@ -299,7 +299,7 @@ function drawTankTabs(ctx, state) {
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 10px sans-serif';
+        ctx.font = '800 10px ' + TT.font;
         ctx.fillStyle = on ? '#fff3d2' : (owned ? TT.text : 'rgba(200,164,92,0.4)');
         ctx.fillText(String(i + 1), cx, cy + 0.5);
     }
@@ -398,7 +398,7 @@ function drawDockButton(ctx, i, r, o) {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 ' + (p.w < 50 ? 11 : 12) + 'px sans-serif';
+    ctx.font = '800 ' + (p.w < 50 ? 11 : 12) + 'px ' + TT.font;
     ctx.fillStyle = DOCK_TXT;
     ctx.fillText(o.label, p.x + p.w / 2, p.y + p.h / 2 + 0.5);
 }
@@ -416,7 +416,7 @@ function drawFloaters(ctx, state) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 16px sans-serif';
+    ctx.font = '800 16px ' + TT.font;
     ctx.lineJoin = 'round';
     var list = state.view.floaters;
     for (var i = 0; i < list.length; i++) {
@@ -441,7 +441,7 @@ function drawHint(ctx, state) {
     ctx.globalAlpha = Math.min(1, state.hint);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 13px sans-serif';
+    ctx.font = '700 13px ' + TT.font;
 
     /* 直接压白字在水里，鱼游过来就糊成一团；
      * 做成一张浮在水里的半透明小卡片，和底部按钮是同一套语言 */
@@ -450,12 +450,12 @@ function drawHint(ctx, state) {
     var by = C.TANK_TOP + 26;
 
     Th.jelly(ctx, (W - bw) / 2, by, bw, 34, {
-        top: 'rgba(38,49,80,0.92)',
-        bottom: 'rgba(26,35,64,0.92)',
-        deep: 'rgba(6,10,24,0.5)',
+        top: 'rgba(255,250,240,0.94)',
+        bottom: 'rgba(255,233,200,0.94)',
+        deep: 'rgba(70,48,20,0.28)',
         r: 17,
         depth: 2.5,
-        ink: 'rgba(200,164,92,0.6)',
+        ink: TT.ink,
         lw: 1.8,
         gloss: false
     });
@@ -475,7 +475,7 @@ function drawToast(ctx, session) {
     ctx.save();
     var a = Math.min(1, session.toast.t * 3);
     ctx.globalAlpha = a;
-    ctx.font = '700 14px sans-serif';
+    ctx.font = '700 14px ' + TT.font;
     var tw = ctx.measureText(session.toast.text).width + 36;
 
     Th.jelly(ctx, (W - tw) / 2, H * 0.36, tw, 42, {
@@ -491,7 +491,7 @@ function drawToast(ctx, session) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = TT.text;
-    ctx.font = '700 14px sans-serif';
+    ctx.font = '700 14px ' + TT.font;
     ctx.fillText(session.toast.text, W / 2, H * 0.36 + 21.5);
     ctx.restore();
 }
@@ -517,7 +517,7 @@ function drawZoom(ctx) {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 11px sans-serif';
+    ctx.font = '800 11px ' + TT.font;
     ctx.fillStyle = TT.goldLight;
     ctx.fillText(view.label(), r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }

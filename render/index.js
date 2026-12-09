@@ -15,6 +15,7 @@ var sheet = require('./sheet.js');
 var sell = require('./sell.js');
 var modal = require('./modal.js');
 var sysmenu = require('./sysmenu.js');
+var cloudRender = require('./cloud.js');
 var breedRender = require('./breed.js');
 var debugPanel = require('../ui/debug-panel.js');
 var diag = require('../ui/diag.js');
@@ -103,6 +104,8 @@ function draw(state, session, dt) {
     diag.guard('breed', function () { breedRender.draw(ctx, state, session); });
     /* 系统弹层排在离线弹窗之后：两者同时出现时，系统层在最上面 */
     diag.guard('sysmenu', function () { sysmenu.draw(ctx, state, session); });
+    /* 云存档盖在系统弹层之上：从系统层进来，属于「更里面一层」 */
+    diag.guard('cloud', function () { cloudRender.draw(ctx, state, session); });
     diag.guard('toast', function () { hud.drawToast(ctx, session); });
 
     /* 诊断条永远在最上面：上面的层全崩了，它也得能被看见 */

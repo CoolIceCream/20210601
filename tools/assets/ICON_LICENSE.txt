@@ -1,0 +1,9 @@
+卡通素材说明
+
+来源：本项目通过内置图像生成工具产出的原创素材图
+（generated-images/鱼类素材图.png、卡通鱼全套.png、卡通图标全套.png），
+再经 tools/slice-sheet.py 去白底、切格、压色，输出到 tools/assets/cartoon/。
+授权：项目自有素材，可随本项目一起发布；不包含任何第三方图库文件。
+用途：鱼类贴图 11 张（render/art-assets.js 的 fish_*），
+      UI 图标 13 张（icon_*），均由 tools/build-art-assets.js 内联。
+旧的 Kenney / CraftPix 位图与像素贴图已从运行时移除，仅 tools/assets/craftpix/ 留作素材备份。

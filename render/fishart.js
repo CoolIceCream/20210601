@@ -13,7 +13,10 @@
  * ============================================================ */
 
 var U = require('./util.js');
+var platform = require('../platform.js');
 var fishLib = require('../core/fish.js');
+var sprite = require('./sprite.js');
+var artAssets = require('./art-assets.js');
 
 /* 9 套和风配色：[主色, 暗部色]，索引对应 config/species.js 的 palette。
  * 阴阳师方向：锦鲤红白、黄金、墨、绯、紫藤、青瓷 —— 形体仍是 Q 版。 */
@@ -28,6 +31,89 @@ var PALETTE = [
     ['#eef2f4', '#8a9bab'],   /* 7 白（备用） */
     ['#b9c6d2', '#4a6276']    /* 8 鲨鱼墨灰 */
 ];
+
+/* ---------------- 卡通贴图（AI 素材） ----------------
+ * 每个物种一张 192px 透明 PNG，画的时候等比缩到 1.9L 的方框里。
+ * 素材朝左，而 +x 是鱼头方向，所以画之前先水平翻一次；
+ * 外层 ctx.scale(dir) 再决定实际朝向。
+ * 图片没解码完（或 Node 测试环境）返回 false，继续走矢量画法。
+ */
+var FISH_SPRITE = {
+    gold_fish: 'fish_gold_fish',
+    blue_zebra: 'fish_blue_zebra',
+    peach_koi: 'fish_peach_koi',
+    reef_shark: 'fish_reef_shark',
+    gold_lamp: 'fish_gold_lamp',
+    violet: 'fish_violet',
+    jade: 'fish_jade',
+    dusk_betta: 'fish_dusk_betta',
+    red_arrow: 'fish_red_arrow',
+    gold_dragon: 'fish_gold_dragon',
+    gold_koi: 'fish_gold_koi'
+};
+
+var spriteCache = {};
+
+function spriteRecord(name) {
+    var rec = spriteCache[name];
+    if (rec) return rec;
+    var img = platform.createImage();
+    if (!img) {
+        spriteCache[name] = { fail: true };
+        return spriteCache[name];
+    }
+    img.src = artAssets.get(name);
+    rec = spriteCache[name] = { img: img, tinted: {} };
+    return rec;
+}
+
+function spriteReady(img) {
+    return !!(img && (img.naturalWidth || img.width) > 0);
+}
+
+/* 进化体的染色版：同一张图 + 同一个颜色只做一次 */
+function spriteTinted(rec, tint) {
+    if (rec.tinted[tint]) return rec.tinted[tint];
+    var w = rec.img.naturalWidth || rec.img.width;
+    var h = rec.img.naturalHeight || rec.img.height;
+    var cv = platform.createOffscreenCanvas(w, h);
+    var c = cv && cv.getContext ? cv.getContext('2d') : null;
+    if (!c) {
+        rec.tinted[tint] = rec.img;
+        return rec.img;
+    }
+    c.drawImage(rec.img, 0, 0);
+    c.globalCompositeOperation = 'source-atop';
+    c.fillStyle = tint;
+    c.fillRect(0, 0, w, h);
+    rec.tinted[tint] = cv;
+    return cv;
+}
+
+function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
+    var name = FISH_SPRITE[sp.id];
+    if (!name) return false;
+    /* 化龙之后直接换成金龙鱼那张，一眼看出阶数 */
+    if (evo >= 3) name = 'fish_gold_dragon';
+
+    var rec = spriteRecord(name);
+    if (!rec || rec.fail || !spriteReady(rec.img)) return false;
+
+    var img = rec.img;
+    if (evo > 0 && evo < 3) {
+        img = spriteTinted(rec, 'rgba(255,214,110,0.12)');
+    }
+
+    var box = Math.round(L * 1.9);
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    /* 素材朝左 → 翻到 +x（鱼头方向） */
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -box / 2, -box / 2, box, box);
+    ctx.restore();
+    return true;
+}
 
 /* 每个物种的外形参数
  *   a/b    半长、半高（相对体型基准 L 的倍率）
@@ -229,6 +315,11 @@ function draw(ctx, o) {
     var sp = fishLib.speciesById(o.speciesId);
     var lk = LOOK[sp.id] || LOOK.gold_fish;
     var pair = PALETTE[sp.palette] || PALETTE[0];
+    /* 进化阶（M14）：1 金纹 / 2 蛟 / 3 真龙。只有带 evo 配置的鱼种会读到 >0。
+     * 越往上金越赤，角越长，龙须越显眼。必须在调色之前算出来，
+     * 否则下面的 c1/c2 读到的还是 undefined（var 提升），化龙的赤金根本不上色。 */
+    var evo = Math.max(0, Math.min(3, Math.floor(o.evo || 0)));
+
     var c1 = pair[0];
     var c2 = pair[1];
     if (evo > 0) {
@@ -245,10 +336,6 @@ function draw(ctx, o) {
     var belly = U.clamp(o.belly == null ? 0.35 : o.belly, 0, 1);
     var growth = o.growth == null ? 100 : o.growth;
     var hungry = o.hunger != null && o.hunger < 20;
-
-    /* 进化阶（M14）：1 金纹 / 2 蛟 / 3 真龙。只有带 evo 配置的鱼种会读到 >0。
-     * 越往上金越赤，角越长，龙须越显眼。 */
-    var evo = Math.max(0, Math.min(3, Math.floor(o.evo || 0)));
 
     /* 摆尾：幅度小一点，太快像抽筋 */
     var amp = (o.wag == null ? 0.55 : o.wag);
@@ -272,6 +359,12 @@ function draw(ctx, o) {
         ctx.beginPath();
         ctx.arc(0, 0, a * 1.9, 0, 6.2832);
         ctx.fill();
+    }
+
+    /* 贴图就绪时直接用卡通素材；否则继续下面的矢量画法 */
+    if (drawSpriteFish(ctx, sp, L, o, evo, t, ph)) {
+        ctx.restore();
+        return;
     }
 
     /* 1. 尾鳍 / 胸鳍 / 背鳍：都压在身体下面 */
@@ -463,11 +556,44 @@ function draw(ctx, o) {
     ctx.restore();
 }
 
+/* 缩略图专用的贴图路径：按图片自身比例塞进外框。
+ * 不能沿用 drawSpriteFish 的 1.9×L —— 那是给缸里游动的鱼调的，
+ * 放到 58px 的格子里会比外框大一半，压到旁边的文字上。 */
+function drawSpriteThumb(ctx, sp, x, y, w, h, evo) {
+    var name = FISH_SPRITE[sp.id];
+    if (!name) return false;
+    if (evo >= 3) name = 'fish_gold_dragon';
+
+    var rec = spriteRecord(name);
+    if (!rec || rec.fail || !spriteReady(rec.img)) return false;
+
+    var img = rec.img;
+    var iw = img.naturalWidth || img.width;
+    var ih = img.naturalHeight || img.height;
+    var s = Math.min(w / iw, h / ih);
+    var dw = iw * s;
+    var dh = ih * s;
+
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    /* 素材朝左，缩略图也和缸里一样翻到朝右 */
+    ctx.scale(-1, 1);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+    return true;
+}
+
 /* 商店卡片里画一条静止的展示鱼：自动缩放到外框内并居中 */
 function drawThumb(ctx, speciesId, x, y, w, h, opt) {
     opt = opt || {};
     var sp = fishLib.speciesById(speciesId);
     var lk = LOOK[sp.id] || LOOK.gold_fish;
+
+    /* 有卡通贴图就直接用（格子、图鉴、头像都走这条），
+     * 没有就退回下面的矢量画法 */
+    if (drawSpriteThumb(ctx, sp, x, y, w, h, opt.evo || 0)) return;
+
     /* 整鱼包围盒：头到 +a，尾到 -a*(1+len) */
     var half = lk.a * (2 + lk.len);
     var L = Math.min(w / half, h / (lk.b * 2.5));

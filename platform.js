@@ -123,6 +123,21 @@ function createImage() {
     return null;
 }
 
+/* 离屏画布：染色/缓存贴图用，不挂到页面上。
+ * 小游戏里首次 createCanvas 是主画布，之后返回的都是离屏画布。 */
+function createOffscreenCanvas(w, h) {
+    var cv = null;
+    if (wxApi && wxApi.createCanvas) {
+        cv = wxApi.createCanvas();
+    } else if (hasDom) {
+        cv = document.createElement('canvas');
+    }
+    if (!cv) return null;
+    cv.width = Math.floor(w);
+    cv.height = Math.floor(h);
+    return cv;
+}
+
 /* ---------------- 存储 ---------------- */
 
 function getStorage(key) {
@@ -344,10 +359,33 @@ function onTouchEnd(cb) {
     bindDomTouch(cb, 'end');
 }
 
+/* ---------------- 字体 ----------------
+ * 网页版由 web-shell.html 的 @font-face 提供 "RHR Rounded"；
+ * 小游戏没有 CSS，只能 wx.loadFont 加载包内的圆体子集 ttf。
+ * 加载失败时退回系统黑体，不会影响启动。 */
+var FALLBACK_FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+var loadedFont = null;
+
+if (wxApi && wxApi.loadFont) {
+    try {
+        loadedFont = wxApi.loadFont('assets/RHR-Regular.ttf');
+    } catch (eFont) {
+        loadedFont = null;
+    }
+}
+
+function fontFamily() {
+    return loadedFont
+        ? '"' + loadedFont + '", ' + FALLBACK_FONT
+        : '"RHR Rounded", ' + FALLBACK_FONT;
+}
+
 module.exports = {
     viewport: viewport,
     createCanvas: createCanvas,
     createImage: createImage,
+    createOffscreenCanvas: createOffscreenCanvas,
+    fontFamily: fontFamily,
     getStorage: getStorage,
     setStorage: setStorage,
     removeStorage: removeStorage,

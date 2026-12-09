@@ -61,7 +61,7 @@ function draw(ctx, modal) {
 
     var c = cardRect(modal);
 
-    /* 卡片：深墨牌匾 + 描金边 + 柔和投影 */
+    /* 卡片：宣纸牌匾 + 描金边 + 柔和投影 */
     ctx.save();
     ctx.shadowColor = 'rgba(4,8,20,0.7)';
     ctx.shadowBlur = 22;
@@ -82,12 +82,12 @@ function draw(ctx, modal) {
     /* 标题 */
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 19px sans-serif';
+    ctx.font = '800 19px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText(modal.eaten > 0 && modal.grown <= 0 ? '鲨鱼开饭了' : '鱼长大了', W / 2, c.y + 40);
 
     /* 离开时长 */
-    ctx.font = '600 13px sans-serif';
+    ctx.font = '600 13px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     var away = modal.rawSeconds || modal.seconds;
     ctx.fillText('你离开了 ' + formatDuration(away), W / 2, c.y + 68);
@@ -95,18 +95,18 @@ function draw(ctx, modal) {
     /* 大字：长了几条 */
     var big = '+' + modal.grown + ' 条';
     ctx.lineJoin = 'round';
-    ctx.font = '800 42px sans-serif';
+    ctx.font = '800 42px ' + TT.font;
     ctx.lineWidth = 7;
     ctx.strokeStyle = 'rgba(6,10,24,0.9)';
     ctx.strokeText(big, W / 2, c.y + 112);
     var gg = ctx.createLinearGradient(0, c.y + 86, 0, c.y + 134);
-    U.stop(gg, 0, '#f0d99a');
-    U.stop(gg, 1, '#c8a45c');
+    U.stop(gg, 0, TT.coral);
+    U.stop(gg, 1, TT.vermilion);
     ctx.fillStyle = gg;
     ctx.fillText(big, W / 2, c.y + 112);
 
     /* 成鱼提示 */
-    ctx.font = '700 13px sans-serif';
+    ctx.font = '700 13px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     var sub = modal.adult > 0
         ? '其中 ' + modal.adult + ' 条长成了成鱼'
@@ -114,7 +114,7 @@ function draw(ctx, modal) {
     ctx.fillText(sub, W / 2, c.y + 146);
 
     /* 身价：把「长大」翻译成金币 */
-    ctx.font = '600 12px sans-serif';
+    ctx.font = '600 12px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText('现在全卖可得 ' + wallet.format(Math.floor(modal.after || 0)) + ' 鱼币', W / 2, c.y + 172);
 
@@ -123,10 +123,10 @@ function draw(ctx, modal) {
     if (modal.gain > 0) notes.push('较离线前涨了 ' + wallet.format(Math.floor(modal.gain)) + ' 鱼币');
     if (modal.capped) notes.push('离线时长已达 ' + (modal.capHours || 4) + ' 小时上限');
 
-    ctx.font = '600 11.5px sans-serif';
+    ctx.font = '600 11.5px ' + TT.font;
     for (var i = 0; i < notes.length && i < 2; i++) {
-        ctx.fillStyle = modal.eaten > 0 && i === 0 ? '#e06a55'
-            : (modal.gain > 0 ? '#e0bb6a' : TT.textSoft);
+        ctx.fillStyle = modal.eaten > 0 && i === 0 ? TT.coral
+            : (modal.gain > 0 ? TT.goldDeep : TT.textSoft);
         ctx.fillText(notes[i], W / 2, c.y + 194 + i * 17);
     }
 
@@ -137,7 +137,7 @@ function draw(ctx, modal) {
         r: 24, depth: 5, ink: '#5f1e18', lw: 2.8
     });
     ctx.lineJoin = 'round';
-    Th.textOutlined(ctx, '知道了', b.x + b.w / 2, b.y + b.h / 2, 17, '#fff3d2', '#5f1e18', 3.2);
+    Th.textOutlined(ctx, '知道了', b.x + b.w / 2, b.y + b.h / 2, 17, TT.textOnDark, '#5f1e18', 3.2);
 
     ctx.restore();
 }

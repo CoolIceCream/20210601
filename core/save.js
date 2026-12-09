@@ -311,17 +311,27 @@ function fitTank(state) {
     return state;
 }
 
-function loadRaw() {
-    var raw = platform.getStorage(KEY);
-    if (raw && raw.v >= 2 && raw.v <= cfg.saveVersion) {
+/* 一份「裸存档对象」→ state。云端拉回来的 payload 走这里，
+ * 和本地读档共用同一套版本判断与迁移，不另写一份解析。 */
+function parseRaw(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.v >= 2 && raw.v <= cfg.saveVersion) {
         return {
             state: deserializeV2(raw),
             source: raw.v === cfg.saveVersion ? 'current' : 'migrated'
         };
     }
-    if (raw && raw.v === 1) {
+    if (raw.v === 1) {
         return { state: migrateV1(raw), source: 'migrated' };
     }
+    /* 比当前版本还新：不认识就拒绝，免得把新字段读丢 */
+    return null;
+}
+
+function loadRaw() {
+    var raw = platform.getStorage(KEY);
+    var parsed = parseRaw(raw);
+    if (parsed) return parsed;
 
     /* 旧键位：M0 时代存档在 aquarium_save_v2 里 */
     var old2 = platform.getStorage(LEGACY_V2_KEY);
@@ -344,6 +354,14 @@ function load() {
     return res;
 }
 
+/* 云端存档接管本地：解析失败返回 null，调用方负责给玩家提示，
+ * 绝不能拿一个半成品 state 去替换正在跑的存档。 */
+function adopt(raw) {
+    var res = parseRaw(raw);
+    if (!res) return null;
+    return fitTank(res.state);
+}
+
 function clear() {
     platform.removeStorage(KEY);
     platform.removeStorage(LEGACY_V2_KEY);
@@ -356,6 +374,7 @@ module.exports = {
     KEY: KEY,
     save: save,
     load: load,
+    adopt: adopt,
     clear: clear,
     serialize: serialize
 };

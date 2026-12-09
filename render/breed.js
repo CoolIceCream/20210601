@@ -69,7 +69,7 @@ function drawEgg(ctx, cx, cy, w, h, ready, twin, t) {
     ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, 6.2832);
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = ready ? TT.gold : 'rgba(200,164,92,0.55)';
+    ctx.strokeStyle = ready ? TT.gold : 'rgba(184,144,78,0.55)';
     ctx.lineWidth = ready ? 2 : 1.4;
     ctx.stroke();
 
@@ -85,7 +85,7 @@ function drawEgg(ctx, cx, cy, w, h, ready, twin, t) {
     if (twin) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 10px sans-serif';
+        ctx.font = '800 10px ' + TT.font;
         ctx.fillStyle = TT.gold;
         ctx.fillText('×2', w * 0.34, -h * 0.34);
     }
@@ -112,23 +112,23 @@ function drawCard(ctx, c) {
 function drawHeader(ctx, c) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 17px sans-serif';
-    ctx.fillStyle = TT.goldLight;
+    ctx.font = '800 17px ' + TT.font;
+    ctx.fillStyle = TT.text;
     ctx.fillText('繁育', c.x + 20, c.y + 28);
 
-    ctx.font = '600 10.5px sans-serif';
+    ctx.font = '600 10.5px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('雌定鱼种 · 雄供词条', c.x + 68, c.y + 29);
 
     /* 关闭 */
     var r = L.breedCloseRect();
     Th.badge(ctx, r.x + r.w / 2, r.y + r.h / 2, r.w / 2, {
-        top: '#37436a', bottom: '#1f294a', ink: TT.ink, lw: 2
+        top: TT.greyTop, bottom: TT.greyBottom, ink: TT.ink, lw: 2
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 15px sans-serif';
-    ctx.fillStyle = TT.goldLight;
+    ctx.font = '800 15px ' + TT.font;
+    ctx.fillStyle = TT.text;
     ctx.fillText('✕', r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
@@ -142,13 +142,13 @@ function drawHatch(ctx, state, session, c) {
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 11px sans-serif';
+    ctx.font = '700 11px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('培育栏位 ' + eggs.length + '/' + total, c.x + 14, c.y + L.BR_SLOT_LABEL_Y);
 
     ctx.textAlign = 'right';
-    ctx.font = '600 9.5px sans-serif';
-    ctx.fillStyle = 'rgba(232,212,160,0.42)';
+    ctx.font = '600 9.5px ' + TT.font;
+    ctx.fillStyle = 'rgba(107,98,82,0.42)';
     ctx.fillText('到点自动进鱼篓', c.x + c.w - 14, c.y + L.BR_SLOT_LABEL_Y);
 
     for (var i = 0; i < total; i++) {
@@ -157,7 +157,7 @@ function drawHatch(ctx, state, session, c) {
 
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2,
-            ink: e && e.ready ? TT.gold : 'rgba(200,164,92,0.26)',
+            ink: e && e.ready ? TT.gold : 'rgba(184,144,78,0.26)',
             lw: e && e.ready ? 2 : 1.5
         });
 
@@ -166,15 +166,15 @@ function drawHatch(ctx, state, session, c) {
             ctx.save();
             ctx.beginPath();
             ctx.ellipse(r.x + r.w / 2, r.y + 24, 10, 13, 0, 0, 6.2832);
-            ctx.strokeStyle = 'rgba(200,164,92,0.2)';
+            ctx.strokeStyle = 'rgba(184,144,78,0.2)';
             ctx.lineWidth = 1.5;
             ctx.stroke();
             ctx.restore();
 
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.font = '600 9.5px sans-serif';
-            ctx.fillStyle = 'rgba(232,212,160,0.3)';
+            ctx.font = '600 9.5px ' + TT.font;
+            ctx.fillStyle = 'rgba(107,98,82,0.3)';
             ctx.fillText('空位', r.x + r.w / 2, r.y + 48);
             continue;
         }
@@ -184,16 +184,16 @@ function drawHatch(ctx, state, session, c) {
         /* 进度条：贴格子下沿 */
         var bw = r.w - 16;
         rr(ctx, r.x + 8, r.y + r.h - 8, bw, 3.5, 1.75);
-        ctx.fillStyle = 'rgba(8,14,30,0.55)';
+        ctx.fillStyle = 'rgba(74,58,32,0.2)';
         ctx.fill();
         rr(ctx, r.x + 8, r.y + r.h - 8, Math.max(2, bw * e.progress), 3.5, 1.75);
-        ctx.fillStyle = e.ready ? TT.gold : '#6f9fc4';
+        ctx.fillStyle = e.ready ? TT.gold : TT.sky;
         ctx.fill();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 10px sans-serif';
-        ctx.fillStyle = e.ready ? TT.goldLight : TT.text;
+        ctx.font = '800 10px ' + TT.font;
+        ctx.fillStyle = e.ready ? TT.text : TT.text;
         ctx.fillText(e.ready ? '可孵' : clock(e.left), r.x + r.w / 2, r.y + 48);
     }
 }
@@ -208,14 +208,14 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 
     Th.card(ctx, r.x, r.y, r.w, r.h, {
         r: 16, depth: 3,
-        ink: f ? (fatigue > 0 ? 'rgba(200,164,92,0.34)' : TT.gold) : 'rgba(200,164,92,0.26)',
+        ink: f ? (fatigue > 0 ? 'rgba(184,144,78,0.34)' : TT.gold) : 'rgba(184,144,78,0.26)',
         lw: f ? 2 : 1.6
     });
 
     /* 槽位标签 */
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 9.5px sans-serif';
+    ctx.font = '700 9.5px ' + TT.font;
     ctx.fillStyle = sexColor(want);
     ctx.fillText(k === 0 ? '♀ 雌鱼 · 定鱼种' : '♂ 雄鱼 · 供词条', r.x + 10, r.y + 12);
 
@@ -231,14 +231,14 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 15px sans-serif';
+        ctx.font = '800 15px ' + TT.font;
         ctx.fillStyle = sexColor(want);
         ctx.globalAlpha = 0.55;
         ctx.fillText('+', r.x + 34, r.y + 52);
         ctx.globalAlpha = 1;
 
         ctx.textAlign = 'left';
-        ctx.font = '600 11px sans-serif';
+        ctx.font = '600 11px ' + TT.font;
         ctx.fillStyle = TT.textSoft;
         ctx.fillText('点此选' + (want === 'f' ? '雌' : '雄') + '鱼', r.x + 60, r.y + 52);
         return;
@@ -249,7 +249,7 @@ function drawParentSlot(ctx, state, session, k, fishId) {
     /* 缩略图 */
     ctx.save();
     rr(ctx, r.x + 8, r.y + 24, 44, 44, 12);
-    ctx.fillStyle = 'rgba(10,18,36,0.6)';
+    ctx.fillStyle = 'rgba(74,58,32,0.16)';
     ctx.fill();
     ctx.restore();
     art.drawThumb(ctx, sp.id, r.x + 10, r.y + 26, 40, 40, { t: state.t, phase: k * 1.7 });
@@ -257,23 +257,27 @@ function drawParentSlot(ctx, state, session, k, fishId) {
     /* 名字 + 性别 + 稀有度 */
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 12px sans-serif';
+    ctx.font = '800 12px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText(sp.name, r.x + 58, r.y + 34);
 
-    ctx.font = '800 11px sans-serif';
+    ctx.font = '800 11px ' + TT.font;
     ctx.fillStyle = sexColor(f.sex);
-    ctx.fillText(sexMark(f.sex), r.x + 58, r.y + 50);
+    var sexTxt = sexMark(f.sex);
+    ctx.fillText(sexTxt, r.x + 58, r.y + 50);
+    /* 性别符号宽度按实际量出来再排后半句，写死 12px 会和「R · Σlv」叠在一起 */
+    var sexW = ctx.measureText(sexTxt).width;
 
-    ctx.font = '600 9.5px sans-serif';
+    ctx.font = '600 9.5px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
-    ctx.fillText(sp.rarity + ' · Σlv ' + fishLib.traitSumOf(f), r.x + 70, r.y + 50);
+    ctx.fillText(U.fitText(ctx, sp.rarity + ' · Σlv ' + fishLib.traitSumOf(f), Math.max(24, r.w - 58 - sexW - 8)),
+        r.x + 58 + sexW + 4, r.y + 50);
 
     /* 成长 / 疲劳：320 宽时这张卡只有 131px，整行会溢出，按剩余宽度截断 */
-    ctx.font = '600 9.5px sans-serif';
+    ctx.font = '600 9.5px ' + TT.font;
     var infoW = Math.max(30, r.w - 58 - 6);
     if (fatigue > 0) {
-        ctx.fillStyle = '#e8a98e';
+        ctx.fillStyle = TT.coral;
         ctx.fillText('疲劳 ' + clock(fatigue), r.x + 58, r.y + 62);
     } else {
         ctx.fillStyle = TT.textSoft;
@@ -292,10 +296,10 @@ function drawParentSlot(ctx, state, session, k, fishId) {
         var tx = r.x + 58 + i * 54;
         var ty = r.y + r.h - 14;
         rr(ctx, tx, ty - 7, 50, 14, 7);
-        ctx.fillStyle = (cfg.traits.lvBg || [])[lv] || 'rgba(200,164,92,0.14)';
+        ctx.fillStyle = (cfg.traits.lvBg || [])[lv] || 'rgba(184,144,78,0.14)';
         ctx.fill();
         ctx.textAlign = 'center';
-        ctx.font = '700 9px sans-serif';
+        ctx.font = '700 9px ' + TT.font;
         ctx.fillStyle = (cfg.traits.lvColor || [])[lv] || TT.gold;
         ctx.fillText(def.name + ' L' + lv, tx + 25, ty);
     }
@@ -306,15 +310,15 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 function drawPreview(ctx, state, session, c, chk) {
     var r = L.breedPreviewRect();
     rr(ctx, r.x, r.y, r.w, r.h, 10);
-    ctx.fillStyle = 'rgba(10,18,36,0.42)';
+    ctx.fillStyle = 'rgba(74,58,32,0.12)';
     ctx.fill();
 
     ctx.textBaseline = 'middle';
 
     if (!chk.ok) {
         ctx.textAlign = 'left';
-        ctx.font = '700 11px sans-serif';
-        ctx.fillStyle = '#e8a98e';
+        ctx.font = '700 11px ' + TT.font;
+        ctx.fillStyle = TT.coral;
         ctx.fillText(chk.text || '还不能繁育', r.x + 12, r.y + r.h / 2);
         return;
     }
@@ -328,17 +332,17 @@ function drawPreview(ctx, state, session, c, chk) {
      * 320 宽的机器上「上限 L3 · 180s」和「鱼饵×3」原来会撞在一起。 */
     var coinTxt = chk.cost.coin > 0 ? wallet.format(chk.cost.coin) : '免费';
     var rightTxt = coinTxt + ' · 鱼饵×' + chk.cost.bait;
-    ctx.font = '700 10.5px sans-serif';
+    ctx.font = '700 10.5px ' + TT.font;
     var rightW = ctx.measureText(rightTxt).width;
 
     ctx.textAlign = 'left';
-    ctx.font = '800 11.5px sans-serif';
-    ctx.fillStyle = TT.goldLight;
+    ctx.font = '800 11.5px ' + TT.font;
+    ctx.fillStyle = TT.text;
     var nameTxt = '预计 ' + sp.name;
     ctx.fillText(nameTxt, r.x + 12, cy2);
     var nameW = ctx.measureText(nameTxt).width;
 
-    ctx.font = '600 10.5px sans-serif';
+    ctx.font = '600 10.5px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     var avail = Math.max(24, r.w - 24 - rightW - nameW - 16);
     var subFull = slots + ' 槽 · 上限 L' + maxLv + ' · ' + chk.seconds + 's';
@@ -348,8 +352,8 @@ function drawPreview(ctx, state, session, c, chk) {
     ctx.fillText(subTxt, r.x + 12 + nameW + 8, cy2);
 
     ctx.textAlign = 'right';
-    ctx.font = '700 10.5px sans-serif';
-    ctx.fillStyle = chk.cost.coin > 0 ? TT.goldLight : TT.textSoft;
+    ctx.font = '700 10.5px ' + TT.font;
+    ctx.fillStyle = chk.cost.coin > 0 ? TT.text : TT.textSoft;
     ctx.fillText(rightTxt, r.x + r.w - 12, cy2);
 }
 
@@ -358,18 +362,18 @@ function drawGo(ctx, session, c, chk) {
     var on = chk.ok;
 
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: on ? '#e0c170' : '#2a3352',
-        bottom: on ? '#a8802f' : '#1a2340',
-        deep: on ? '#7d5c18' : TT.cardDeep,
+        top: on ? TT.greenTop : TT.greyTop,
+        bottom: on ? TT.greenBottom : TT.greyBottom,
+        deep: on ? TT.greenDeep : TT.greyDeep,
         r: 18, depth: on ? 4 : 2,
-        ink: on ? '#6f5220' : 'rgba(200,164,92,0.24)',
+        ink: on ? TT.goldDeep : 'rgba(184,144,78,0.24)',
         lw: 2.2, gloss: on
     });
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 14px sans-serif';
-    ctx.fillStyle = on ? '#fff3d2' : 'rgba(232,212,160,0.4)';
+    ctx.font = '800 14px ' + TT.font;
+    ctx.fillStyle = on ? TT.textOnDark : 'rgba(107,98,82,0.4)';
     ctx.fillText(on ? '开始繁育' : (chk.text || '还不能繁育'), r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
@@ -396,22 +400,22 @@ function drawPicker(ctx, state, session) {
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '800 15px sans-serif';
-    ctx.fillStyle = TT.goldLight;
+    ctx.font = '800 15px ' + TT.font;
+    ctx.fillStyle = TT.text;
     ctx.fillText(want === 'f' ? '选雌鱼（定鱼种）' : '选雄鱼（供词条）', c.x + 16, c.y + 26);
 
     if (!pool.length) {
         ctx.textAlign = 'center';
-        ctx.font = '600 11.5px sans-serif';
+        ctx.font = '600 11.5px ' + TT.font;
         ctx.fillStyle = TT.textSoft;
         ctx.fillText(want === 'f' ? '没有可用的雌鱼 · 去仓库看看' : '没有可用的雄鱼 · 去仓库看看',
             c.x + c.w / 2, c.y + c.h / 2);
         var b = L.pickBtnRect(0, c);
         Th.jelly(ctx, b.x, b.y, b.w * 2 + 10, b.h, {
-            top: '#37436a', bottom: '#1f294a', deep: TT.cardDeep,
+            top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
             r: 16, depth: 3, ink: TT.ink, lw: 2
         });
-        Th.textOutlined(ctx, '关闭', b.x + b.w + 5, b.y + b.h / 2, 13, TT.goldLight, '#232c48', 3);
+        Th.textOutlined(ctx, '关闭', b.x + b.w + 5, b.y + b.h / 2, 13, TT.text, TT.textOnDark, 3);
         return;
     }
 
@@ -428,23 +432,23 @@ function drawPicker(ctx, state, session) {
 
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 12px sans-serif';
+        ctx.font = '800 12px ' + TT.font;
         ctx.fillStyle = TT.text;
         ctx.fillText(sp.name, fr.x + 52, fr.y + 15);
 
-        ctx.font = '600 9.5px sans-serif';
+        ctx.font = '600 9.5px ' + TT.font;
         ctx.fillStyle = TT.textSoft;
         ctx.fillText(sexMark(it.fish.sex) + ' · ' + sp.rarity + ' · Σlv ' + fishLib.traitSumOf(it.fish) +
             ' · ' + (it.zone === 'tank' ? '缸内' : '仓库'), fr.x + 52, fr.y + 31);
 
         /* 右端：疲劳或卖价 */
         ctx.textAlign = 'right';
-        ctx.font = '700 10px sans-serif';
+        ctx.font = '700 10px ' + TT.font;
         if (it.fatigue > 0) {
-            ctx.fillStyle = '#e8a98e';
+            ctx.fillStyle = TT.coral;
             ctx.fillText('疲劳 ' + clock(it.fatigue), fr.x + fr.w - 10, fr.y + fr.h / 2);
         } else {
-            ctx.fillStyle = TT.goldLight;
+            ctx.fillStyle = TT.text;
             ctx.fillText(wallet.format(fishLib.sellPriceOf(it.fish, state.shellLv)),
                 fr.x + fr.w - 10, fr.y + fr.h / 2);
         }
@@ -452,24 +456,24 @@ function drawPicker(ctx, state, session) {
 
     if (pool.length > maxShow) {
         ctx.textAlign = 'center';
-        ctx.font = '600 9.5px sans-serif';
-        ctx.fillStyle = 'rgba(232,212,160,0.5)';
+        ctx.font = '600 9.5px ' + TT.font;
+        ctx.fillStyle = 'rgba(107,98,82,0.5)';
         ctx.fillText('还有 ' + (pool.length - maxShow) + ' 条未显示', c.x + c.w / 2,
             L.pickRowRect(n - 1).y + 58);
     }
 
     ctx.textAlign = 'center';
-    ctx.font = '600 10px sans-serif';
-    ctx.fillStyle = 'rgba(232,212,160,0.46)';
+    ctx.font = '600 10px ' + TT.font;
+    ctx.fillStyle = 'rgba(107,98,82,0.46)';
     ctx.fillText('Σlv 越高越值钱 · 同种繁育升级率 33%', c.x + c.w / 2, c.y + c.h - 78);
 
     /* 底部关闭 */
     var b = L.pickBtnRect(0, c);
     Th.jelly(ctx, b.x, b.y, b.w * 2 + 10, b.h, {
-        top: '#37436a', bottom: '#1f294a', deep: TT.cardDeep,
+        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
         r: 16, depth: 3, ink: TT.ink, lw: 2
     });
-    Th.textOutlined(ctx, '取消', b.x + b.w + 5, b.y + b.h / 2, 13, TT.goldLight, '#232c48', 3);
+    Th.textOutlined(ctx, '取消', b.x + b.w + 5, b.y + b.h / 2, 13, TT.text, TT.textOnDark, 3);
 }
 
 /* ---------------- 入口 ---------------- */
@@ -493,8 +497,8 @@ function draw(ctx, state, session) {
     /* 底部一行规则提示：把「蛋去哪儿了」说清楚，省得玩家以为蛋丢了 */
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '600 10px sans-serif';
-    ctx.fillStyle = 'rgba(232,212,160,0.46)';
+    ctx.font = '600 10px ' + TT.font;
+    ctx.fillStyle = 'rgba(107,98,82,0.46)';
     ctx.fillText('产出的蛋进仓库鱼卵 · 在仓库点「孵化」才占培育位',
         c.x + c.w / 2, c.y + L.BR_HINT_Y);
 

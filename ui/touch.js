@@ -16,6 +16,7 @@ var shop = require('../core/shop.js');
 var pondCore = require('../core/pond.js');
 var breedCore = require('../core/breed.js');
 var dragonCore = require('../core/dragon.js');
+var cloudsave = require('../core/cloudsave.js');
 var storage = require('../core/storage.js');
 var fishLib = require('../core/fish.js');
 var wallet = require('../core/wallet.js');
@@ -507,7 +508,7 @@ function handleBag(x, y, env) {
     }
 }
 
-/* 系统弹层：清档 / 关闭 / 点外面关。
+/* 系统弹层：清档 / 云存档 / 关闭 / 点外面关。
  * 清档要连点两次（第一次只是「上膛」，3 秒内有效），避免误触。 */
 function handleSys(x, y, env) {
     var session = env.session;
@@ -515,6 +516,16 @@ function handleSys(x, y, env) {
     if (U.inRect(x, y, L.sysBtnRect(1)) || !U.inRect(x, y, L.sysCardRect())) {
         session.sysOpen = false;
         session.sysArmed = 0;
+        return;
+    }
+
+    if (U.inRect(x, y, L.sysCloudRect())) {
+        if (!cloudsave.available()) {
+            session.showToast('当前环境不支持云存档');
+            return;
+        }
+        session.cloudOpen = true;
+        cloudsave.init();
         return;
     }
 
@@ -527,6 +538,53 @@ function handleSys(x, y, env) {
         }
         session.sysArmed = 3;
         session.showToast('再点一次「确认清档」');
+    }
+}
+
+/* ---------------- 云存档浮层 ---------------- */
+
+function handleCloud(x, y, env) {
+    var session = env.session;
+    var st = cloudsave.status;
+
+    if (U.inRect(x, y, L.cloudBtnRect(2)) || !U.inRect(x, y, L.cloudCardRect())) {
+        session.cloudOpen = false;
+        return;
+    }
+
+    /* 请求在路上时按钮全部失效，避免连点压出两次 upsert */
+    if (st.busy) return;
+
+    if (U.inRect(x, y, L.cloudBtnRect(0))) {
+        if (!st.user) {
+            cloudsave.init();
+            cloudsave.signIn();
+            return;
+        }
+        cloudsave.push(env.state).then(function (ok) {
+            session.showToast(ok ? '已上传到云端' : (st.error || '上传失败'));
+        });
+        return;
+    }
+
+    if (U.inRect(x, y, L.cloudBtnRect(1))) {
+        if (!st.user) return;
+
+        if (st.pending) {
+            var next = cloudsave.adopt(st.pending);
+            if (!next) {
+                session.showToast(st.error || '云端存档读不出来');
+                return;
+            }
+            if (env.applyCloud) env.applyCloud(next);
+            session.cloudOpen = false;
+            session.showToast('已载入云端存档');
+            return;
+        }
+
+        cloudsave.pull().then(function (got) {
+            session.showToast(got ? '云端存档已刷新' : '云端还没有存档');
+        });
     }
 }
 
@@ -641,6 +699,12 @@ function tap(x, y, env) {
             session.modal = null;
             env.saveNow();
         }
+        return;
+    }
+
+    /* 1.5 云存档浮层：从系统弹层进来，比它还高一层 */
+    if (session.cloudOpen) {
+        handleCloud(x, y, env);
         return;
     }
 

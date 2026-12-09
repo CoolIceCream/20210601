@@ -202,7 +202,9 @@ var BAG_CELL_W = (W - 32 - BAG_GAP * (BAG_COLS - 1)) / BAG_COLS;
 var BAG_GRID_Y = BAG_HDR_Y + BAG_HDR_H + 8;
 
 /* 底部详情卡：图标、名称、单价、说明、两枚按钮 */
-var BAG_DETAIL_H = 152;
+/* 152 时词条标签行正好贴在按钮上沿（84+16 = 100 = 按钮顶），
+ * 加 12px 让标签和按钮分开，网格那边少 12px 仍然放得下 4 行 */
+var BAG_DETAIL_H = 164;
 var BAG_DETAIL_BTN_H = 40;
 
 /* 网格能占多高 = 面板最多能多高 − 上下固定部分 */
@@ -406,9 +408,10 @@ function bagDetailIconRect(ease) {
 
 /* ---- 系统弹层（清档 / 关于）----
  * 底栏的「系统」按钮打开它。尺寸跟离线弹窗保持同一套比例，
- * 两个按钮并排放在卡片底部，左边危险操作、右边关闭。 */
+ * 两个按钮并排放在卡片底部，左边危险操作、右边关闭。
+ * 中间夹一行「云存档」入口：存档相关的事都归这一层。 */
 var SYS_CARD_W = Math.min(W - 56, 320);
-var SYS_CARD_H = 290;
+var SYS_CARD_H = 348;
 
 function sysCardRect() {
     return { x: (W - SYS_CARD_W) / 2, y: H * 0.24, w: SYS_CARD_W, h: SYS_CARD_H };
@@ -419,6 +422,33 @@ function sysBtnRect(k) {
     var gap = 10;
     var bw = (c.w - 44 - gap) / 2;
     return { x: c.x + 22 + k * (bw + gap), y: c.y + c.h - 62, w: bw, h: 44 };
+}
+
+/* 系统卡里的「云存档」整行入口 */
+function sysCloudRect() {
+    var c = sysCardRect();
+    return { x: c.x + 22, y: c.y + 186, w: c.w - 44, h: 48 };
+}
+
+/* ---- 云存档浮层 ----
+ * 从系统弹层进来，盖在所有界面之上。
+ * 卡内：标题 → 账号/本地/云端三行 → 主按钮 → 次按钮 → 说明 → 关闭。 */
+var CLOUD_CARD_W = Math.min(W - 40, 340);
+var CLOUD_CARD_H = Math.min(H * 0.86, 420);
+
+function cloudCardRect() {
+    var h = CLOUD_CARD_H;
+    return { x: (W - CLOUD_CARD_W) / 2, y: (H - h) / 2, w: CLOUD_CARD_W, h: h };
+}
+
+/* 0 = 主操作（登录 / 立即上传），1 = 从云端载入，2 = 关闭 */
+function cloudBtnRect(k) {
+    var c = cloudCardRect();
+    var pad = 20;
+    var w = c.w - pad * 2;
+    if (k === 0) return { x: c.x + pad, y: c.y + 206, w: w, h: 50 };
+    if (k === 1) return { x: c.x + pad, y: c.y + 264, w: w, h: 44 };
+    return { x: c.x + pad, y: c.y + c.h - 60, w: w, h: 44 };
 }
 
 /* ---- M12 繁育浮层 ----
@@ -553,6 +583,9 @@ module.exports = {
     SYS_CARD_H: SYS_CARD_H,
     sysCardRect: sysCardRect,
     sysBtnRect: sysBtnRect,
+    sysCloudRect: sysCloudRect,
+    cloudCardRect: cloudCardRect,
+    cloudBtnRect: cloudBtnRect,
     ZOOM_BADGE: ZOOM_BADGE,
     FISH_CARD_H: FISH_CARD_H,
     fishCardRect: fishCardRect,

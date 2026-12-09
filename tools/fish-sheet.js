@@ -32,6 +32,10 @@ document.body.appendChild(cv);
 var ctx = cv.getContext('2d');
 ctx.scale(dpr, dpr);
 
+/* 贴图鱼是异步解码的，所以整页封装成一帧，图片就绪后再画一次 */
+function render() {
+ctx.clearRect(0, 0, W, H);
+
 /* 水色背景，和缸里同一个色系 */
 var bg = ctx.createLinearGradient(0, 0, 0, H);
 bg.addColorStop(0, '#a8e2f2');
@@ -147,3 +151,7 @@ ctx.font = '700 14px sans-serif';
 ctx.fillStyle = '#5a3a1a';
 ctx.textAlign = 'left';
 ctx.fillText('缸内实景 · 20 条', bx + 10, by + 8);
+}
+
+render();
+setTimeout(render, 600);

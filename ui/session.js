@@ -30,6 +30,9 @@ module.exports = {
     sysOpen: false,
     sysArmed: 0,
 
+    /* 云存档浮层：从系统弹层里进去，盖在它上面 */
+    cloudOpen: false,
+
     /* 轻提示：{ text, t } */
     toast: null,
 

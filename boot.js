@@ -22,6 +22,7 @@ var stateModule = require('./core/state.js');
 var save = require('./core/save.js');
 var offline = require('./core/offline.js');
 var sim = require('./core/sim.js');
+var cloudsave = require('./core/cloudsave.js');
 
 var session = require('./ui/session.js');
 var touch = require('./ui/touch.js');
@@ -103,9 +104,30 @@ function start() {
         saveNow: function () {
             env.state.lastSeenAt = platform.now();
             save.save(env.state);
+            /* 云存档自己按 autoPushSeconds 节流；没登录时这里立刻返回 */
+            diag.guard('cloudpush', function () { cloudsave.autoPush(env.state); }, false);
+        },
+        /* 云端存档接管：换 state 后必须重排鱼位、重建设置，再立刻落盘一次 */
+        applyCloud: function (next) {
+            env.state = next;
+            sim.ensurePlacement(env.state, vp);
+            sim.seedBubbles(env.state, vp, 10);
+            session.sheetOpen = false;
+            session.sheetTab = 0;
+            session.modal = null;
+            session.sysOpen = false;
+            session.sysArmed = 0;
+            session.cloudOpen = false;
+            session.bagSels = [];
+            session.bagMode = false;
+            renderer.init(env.state);
+            env.saveNow();
         },
         clearSave: function () {
             save.clear();
+            /* 清档只清本机：顺手退出云存档登录，免得下一帧自动上传把云端也盖掉。
+             * 云端那份要玩家自己登录后再决定是载入还是覆盖。 */
+            diag.guard('cloudsignout', function () { cloudsave.signOut(); }, false);
             env.state = stateModule.bootstrapFresh();
             sim.ensurePlacement(env.state, vp);
             sim.seedBubbles(env.state, vp, 10);
@@ -135,6 +157,9 @@ function start() {
     });
 
     platform.raf(loop);
+
+    /* 云存档：网页版才有；内部异步恢复微信登录态，不挡启动 */
+    diag.guard('cloud', function () { cloudsave.init(); }, false);
 }
 
 function loop(ts) {
