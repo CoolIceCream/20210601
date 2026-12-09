@@ -7605,7 +7605,7 @@ function drawSpriteWave(ctx, img, box, o, t, ph) {
     var sw = iw / n;
     var wag = o.wag == null ? 0.8 : o.wag;
     /* 幅度跟着体长走：鱼苗摆得小，成鱼摆得开 */
-    var amp = box * 0.062 * (0.45 + wag * 0.55);
+    var amp = box * 0.074 * (0.45 + wag * 0.55);
     var wt = t * (4.6 + wag * 2.4) + ph;
 
     for (var i = 0; i < n; i++) {
