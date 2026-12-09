@@ -322,15 +322,17 @@ function drawPond(ctx, state, ease) {
         var span = scene.w + 80;
         var fx = scene.x - 40 + ((t * (14 + k * 6) + k * 150) % span);
         var fy = scene.y + 56 + k * 36 + Math.sin(t * 1.4 + k) * 5;
+        /* 尾鳍跟着摆：剪影只有椭圆+三角，尾巴不动的话像块漂着的石头 */
+        var wag = Math.sin(t * 5.6 + k * 2.1) * 3.6;
         /* 池底本身就深，鱼影要比背景更黑才看得见 */
         ctx.fillStyle = 'rgba(18,58,80,0.45)';
         ctx.beginPath();
-        U.ellipse(ctx, fx, fy, 17, 9, 0);
+        U.ellipse(ctx, fx, fy, 17, 9 - Math.abs(wag) * 0.18, 0);
         ctx.fill();
         ctx.beginPath();
         ctx.moveTo(fx - 15, fy);
-        ctx.lineTo(fx - 26, fy - 8);
-        ctx.lineTo(fx - 26, fy + 8);
+        ctx.lineTo(fx - 26, fy - 7.5 + wag);
+        ctx.lineTo(fx - 25, fy + 7.5 + wag);
         ctx.closePath();
         ctx.fill();
     }

@@ -90,6 +90,40 @@ function spriteTinted(rec, tint) {
     return cv;
 }
 
+/* ---------------- 贴图游动：竖向切片正弦波 ----------------
+ * 贴图是一整张静态图，直接画出来就是「贴纸平移」，很僵。
+ * 这里把图切成 N 条竖片，每片按「从头到尾逐渐加大」的正弦波
+ * 上下错位，画出一道在水里推进的波 —— 头几乎不动、尾鳍摆得最开，
+ * 静态图就有了游动感，又不用把素材切成身体/尾巴两部分（会有接缝）。
+ *
+ * 片与片之间留 0.6px 重叠，避免相邻片错位后露出透明细缝。 */
+function drawSpriteWave(ctx, img, box, o, t, ph) {
+    var iw = img.naturalWidth || img.width;
+    var ih = img.naturalHeight || img.height;
+    if (!iw || !ih) return;
+
+    var n = box > 92 ? 16 : 12;
+    var sw = iw / n;
+    var wag = o.wag == null ? 0.8 : o.wag;
+    /* 幅度跟着体长走：鱼苗摆得小，成鱼摆得开 */
+    var amp = box * 0.062 * (0.45 + wag * 0.55);
+    var wt = t * (4.6 + wag * 2.4) + ph;
+
+    for (var i = 0; i < n; i++) {
+        var sx = i * sw;
+        /* 素材朝左：源图最左那条是尾，映射到局部坐标的 -box/2 */
+        var lx = -box / 2 + (iw - (sx + sw)) / iw * box;
+        var w = sw / iw * box;
+        var norm = (box / 2 - (lx + w / 2)) / box;
+        if (norm < 0) norm = 0;
+        /* 指数越大，身体越稳、尾巴越活 */
+        var ramp = Math.pow(norm, 2.2);
+        var dy = Math.sin(wt - norm * 3.0) * amp * ramp;
+        /* 外层已经 scale(-1,1)，目的 x 取反才是「镜像后的这一条」 */
+        ctx.drawImage(img, sx, 0, sw, ih, -(lx + w), -box / 2 + dy, w + 0.6, box);
+    }
+}
+
 function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
     var name = FISH_SPRITE[sp.id];
     if (!name) return false;
@@ -108,9 +142,12 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
+    /* 呼吸：横向微微鼓一点、纵向压一点，和摆尾错开频率 */
+    var br = Math.sin(t * 2.1 + ph * 1.7) * 0.014;
+    ctx.scale(1 + br, 1 - br * 0.8);
     /* 素材朝左 → 翻到 +x（鱼头方向） */
     ctx.scale(-1, 1);
-    ctx.drawImage(img, -box / 2, -box / 2, box, box);
+    drawSpriteWave(ctx, img, box, o, t, ph);
     ctx.restore();
     return true;
 }
@@ -346,8 +383,10 @@ function draw(ctx, o) {
 
     ctx.save();
     ctx.globalAlpha = hungry ? 0.78 : 1;
-    ctx.rotate((o.dir || 1) * (o.tilt || 0));
-    ctx.scale(o.dir || 1, 1);
+    ctx.rotate((o.dir || 1) * ((o.tilt || 0) + (o.roll || 0)));
+    /* flip 是「转身动画」的横向缩放（+1 → 0 → -1），
+     * 没传的时候就直接用 dir 镜像 */
+    ctx.scale(o.flip != null ? o.flip : (o.dir || 1), 1);
 
     if (o.glow) traitGlow(ctx, a);
     /* 化龙之后自带一层金雾，不用词条也能一眼认出来 */

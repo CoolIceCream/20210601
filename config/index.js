@@ -21,7 +21,7 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '0.20.0',
+    version: '0.21.0',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
