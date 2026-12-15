@@ -2,7 +2,8 @@
  * render/fish.js · 缸里游动的鱼
  *
  * 只负责「把一条鱼的数据翻译成绘制参数」，
- * 具体长什么样在 render/fishart.js（Q 版矢量 + 卡通贴图）。
+ * 具体长什么样在 render/fishart.js（0.27.0：糖果果冻风矢量鱼，
+ * 部位独立动画 + 眨眼/张嘴，和 UI 同一套可可棕描边语言）。
  *
  * 动画层（纯视觉，不进存档）：
  *   · 物种游动个性：摆尾幅度/频率/波数、浮沉与侧摇（fishart.STYLE）
@@ -146,6 +147,8 @@ var TRAIL = {
 
 function drawTrail(ctx, f, L, dir, bob, t, ph, speed) {
     var kind = TRAIL[f.speciesId] || 'bubble';
+    /* 0.27 鱼改成矢量后整体视觉尺寸约 1.3L，拖尾跟着一起放大 */
+    L = L * 1.32;
     var spd = U.clamp(speed / 120, 0, 1);
     var x = f.x;
     var y = f.y + bob;
@@ -292,8 +295,8 @@ function drawBubbleStream(ctx, f, L, dir, bob, t, ph) {
     var cycle = 3.2 + (ph % 1) * 1.2;
     var ct = ((t + ph * 2.7) % cycle) / 1.5;
     if (ct >= 1) return;
-    var mx = f.x + dir * L * 0.5;
-    var my = f.y + bob - L * 0.02;
+    var mx = f.x + dir * L * 0.64;
+    var my = f.y + bob - L * 0.06;
     ctx.save();
     for (var k = 0; k < 2; k++) {
         var p = ct - k * 0.16;
@@ -350,12 +353,13 @@ function drawEvoSparkles(ctx, f, L, t, ph) {
  * 在身体正下方补两圈低透明度椭圆（外圈大而淡、内圈小而深），
  * 把鱼「压」进水里，有光影落点，游起来也不再是悬空的纸片。 */
 function drawShadow(ctx, f, L, st, bob) {
-    var w = L * 0.56 * (st.sx || 1);
-    var h = Math.max(3.2, L * 0.12);
-    var cx = f.x - (f._face < 0 ? -1 : 1) * L * 0.04;
-    var cy = f.y + L * 0.40 + bob * 0.45;
+    /* 0.27 矢量鱼半高约 0.5L（圆胖鱼），阴影落在肚皮正下方 */
+    var w = L * 0.66 * (st.sx || 1);
+    var h = Math.max(3.4, L * 0.15);
+    var cx = f.x - (f._face < 0 ? -1 : 1) * L * 0.05;
+    var cy = f.y + L * 0.60 * (st.sy || 1) + bob * 0.45;
     ctx.save();
-    ctx.fillStyle = 'rgba(10,48,74,0.085)';
+    ctx.fillStyle = 'rgba(10,48,74,0.10)';
     ctx.beginPath();
     U.ellipse(ctx, cx, cy, w, h, 0);
     ctx.fill();
@@ -370,13 +374,14 @@ function drawShadow(ctx, f, L, st, bob) {
 function drawWake(ctx, f, L, dir, bob, t, ph, speed) {
     if (speed < 52) return;
     var k = Math.min(1, (speed - 52) / 45);
+    var Lw = L * 1.55;
     ctx.save();
     for (var i = 0; i < 3; i++) {
         var p = frac(t * 1.8 + ph * 0.37 + i * 0.34);
         var a = Math.sin(Math.PI * p) * 0.36 * k;
         if (a < 0.03) continue;
-        var wx = f.x - dir * (L * (0.56 + p * 0.50));
-        var wy = f.y + bob + Math.sin(p * 5 + ph + i * 1.7) * L * 0.10;
+        var wx = f.x - dir * (Lw * (0.56 + p * 0.50));
+        var wy = f.y + bob + Math.sin(p * 5 + ph + i * 1.7) * Lw * 0.10;
         var r = (1.2 + i * 0.5) * (0.6 + p * 0.7);
         ctx.globalAlpha = a;
         ctx.strokeStyle = 'rgba(255,255,255,0.95)';
@@ -391,15 +396,15 @@ function drawWake(ctx, f, L, dir, bob, t, ph, speed) {
 /* 鱼背上的流动水光：一点点会呼吸的湿亮高光，让平涂贴图有「水面反光」 */
 function drawSheen(ctx, f, L, dir, st, bob, t, ph, tilt) {
     var sx = st.sx || 1, sy = st.sy || 1;
-    var a = 0.10 + 0.05 * Math.sin(t * 1.6 + ph * 1.3);
-    if (a < 0.04) return;
+    var a = 0.075 + 0.035 * Math.sin(t * 1.6 + ph * 1.3);
+    if (a < 0.03) return;
     ctx.save();
-    ctx.translate(f.x + dir * L * 0.05 * sx, f.y + bob - L * 0.21 * sy);
-    ctx.rotate(dir * (tilt || 0) - 0.22);
+    ctx.translate(f.x + dir * L * 0.06 * sx, f.y + bob - L * 0.44 * sy);
+    ctx.rotate(dir * (tilt || 0) - 0.26);
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(255,252,236,' + a.toFixed(3) + ')';
     ctx.beginPath();
-    U.ellipse(ctx, 0, 0, L * 0.25 * sx, Math.max(1.4, L * 0.05), 0);
+    U.ellipse(ctx, 0, 0, L * 0.22 * sx, Math.max(1.4, L * 0.045), 0);
     ctx.fill();
     ctx.restore();
 }

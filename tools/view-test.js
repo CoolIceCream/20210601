@@ -417,6 +417,64 @@ test('物种拖尾：11 种全覆盖且互不相同', function () {
     return '11 种鱼 → ' + uniq + ' 种拖尾样式';
 });
 
+test('矢量鱼部件（0.27.0）：11 种外形与配色齐全，尾型互不相同', function () {
+    var art = require('../render/fishart.js');
+    var species = require('../config/species.js');
+    var kinds = {};
+    for (var i = 0; i < species.length; i++) {
+        var id = species[i].id;
+        assert(art.LOOK[id], '缺少外形：' + id);
+        assert(art.SKIN[id], '缺少配色：' + id);
+        var sk = art.SKIN[id];
+        var keys = ['top', 'main', 'deep', 'belly', 'fin', 'finDeep', 'finTip', 'accent'];
+        for (var k = 0; k < keys.length; k++) {
+            assert(/^#[0-9a-f]{6}$/i.test(sk[keys[k]]), id + ' 配色 ' + keys[k] + ' 非法：' + sk[keys[k]]);
+        }
+        assert(['chubby', 'sleek'].indexOf(art.LOOK[id].body) >= 0, id + ' 体型非法');
+        kinds[art.LOOK[id].tail] = 1;
+    }
+    assert(Object.keys(kinds).length >= 5, '尾型至少 5 种，实际 ' + Object.keys(kinds).length);
+    assert(art.LOOK.reef_shark.tail === 'crescent', '鲨鱼应为新月尾');
+    assert(art.LOOK.violet.tail === 'curl', '紫罗兰应为卷尾');
+    assert(art.LOOK.dusk_betta.tail === 'veil', '斗鱼应为纱尾');
+    return '11 种 · 尾型 ' + Object.keys(kinds).length + ' 种';
+});
+
+test('矢量鱼绘制（0.27.0）：可可棕描边 + 多层填色，眨眼 / 饥饿 / 吃食 / 进化阶都不报错', function () {
+    var art = require('../render/fishart.js');
+    var species = require('../config/species.js');
+    function rec() {
+        var c = { log: {}, ink: 0 };
+        var names = ['beginPath', 'closePath', 'moveTo', 'lineTo', 'bezierCurveTo', 'quadraticCurveTo',
+            'arc', 'ellipse', 'fill', 'clip', 'save', 'restore', 'translate', 'rotate', 'scale', 'fillRect'];
+        for (var i = 0; i < names.length; i++) {
+            (function (n) {
+                c[n] = function () { c.log[n] = (c.log[n] || 0) + 1; };
+            })(names[i]);
+        }
+        c.stroke = function () {
+            c.log.stroke = (c.log.stroke || 0) + 1;
+            if (c.strokeStyle === '#5a3b31') c.ink++;
+        };
+        c.createLinearGradient = c.createRadialGradient = function () {
+            return { addColorStop: function () {} };
+        };
+        return c;
+    }
+    for (var i = 0; i < species.length; i++) {
+        var id = species[i].id;
+        var ctx = rec();
+        art.draw(ctx, { speciesId: id, L: 60, t: 1.3, phase: 0.4, dir: 1, wag: 1.0, detail: true });
+        assert((ctx.log.stroke || 0) >= 4, id + ' 至少应有身体/尾鳍/眼/嘴等描边，实际 ' + (ctx.log.stroke || 0));
+        assert(ctx.ink >= 4, id + ' 应使用主题同族的可可棕描边，实际 ' + ctx.ink);
+        assert((ctx.log.fill || 0) >= 8, id + ' 应画出多层填色部件，实际 ' + (ctx.log.fill || 0));
+        /* 饥饿半睁眼 + 吃食张嘴 + 真龙角 + 不眨眼缩略图 */
+        art.draw(ctx, { speciesId: id, L: 60, t: 1.3, hunger: 10, chew: 0.8, evo: 3, dir: -1 });
+        art.drawThumb(ctx, id, 0, 0, 58, 58, { t: 2 });
+    }
+    return species.length + ' 种 × 3 状态全部通过';
+});
+
 /* ---------------- 珊瑚摆件（0.22.1 卡通贴图） ---------------- */
 
 test('珊瑚摆件：数量正确，多株自动分前后两排且不越界', function () {

@@ -17,20 +17,9 @@ var path = require('path');
 var BASE = path.join(__dirname, 'assets', 'cartoon');
 var OUT = path.join(__dirname, '..', 'render', 'art-assets.js');
 
-/* 鱼：编号 → 物种 id（编号就是素材图里从左到右、从上到下的顺序） */
-var FISH = {
-    1: 'gold_fish',
-    2: 'blue_zebra',
-    3: 'peach_koi',
-    4: 'reef_shark',
-    5: 'gold_lamp',
-    6: 'violet',
-    7: 'jade',
-    8: 'dusk_betta',
-    9: 'red_arrow',
-    10: 'gold_dragon',
-    11: 'gold_koi'
-};
+/* 鱼：0.27.0 起整条鱼改用纯矢量绘制（render/fishart.js），
+ * 不再打包 fish-XX 贴图，省掉约 100KB base64 包体。 */
+var FISH = {};
 
 /* 图标：编号 → 名称 */
 var ICONS = {

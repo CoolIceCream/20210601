@@ -15,15 +15,18 @@
 
 var art = require('../render/fishart.js');
 
-var ROWS = [
-    { id: 'gold_fish', L: 80, n: 8, cw: 170 },
-    { id: 'gold_koi', L: 80, n: 8, cw: 170 },
-    { id: 'gold_fish', L: 150, n: 4, cw: 340 }
-];
+var SPECIES = ['gold_fish', 'blue_zebra', 'peach_koi', 'reef_shark', 'gold_lamp', 'violet', 'jade', 'dusk_betta', 'red_arrow', 'gold_dragon', 'gold_koi'];
+var ROWS = [];
+for (var si = 0; si < SPECIES.length; si++) {
+    ROWS.push({ id: SPECIES[si], L: 70, n: 4, cw: 170, evo: si === SPECIES.length - 1 ? 3 : 0 });
+}
+ROWS.push({ id: 'gold_koi', L: 70, n: 4, cw: 170, evo: 2 });
 var W = 0;
 for (var i = 0; i < ROWS.length; i++) W = Math.max(W, ROWS[i].n * ROWS[i].cw);
-var RH = [170, 170, 320];
-var H = RH[0] + RH[1] + RH[2];
+var RH = [];
+for (var ri = 0; ri < ROWS.length; ri++) RH.push(180);
+var H = 0;
+for (var hi = 0; hi < RH.length; hi++) H += RH[hi];
 
 var dpr = 2;
 var cv = document.createElement('canvas');
@@ -96,6 +99,7 @@ function render() {
                 wag: 0.9,
                 belly: 0.5,
                 growth: 100,
+                evo: row.evo || 0,
                 detail: true
             });
             ctx.restore();
@@ -103,7 +107,7 @@ function render() {
         ctx.fillStyle = '#24505f';
         ctx.font = '700 12px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(row.id + '  L=' + row.L, 6, top + 14);
+        ctx.fillText(row.id + '  L=' + row.L + (row.evo ? '  evo=' + row.evo : ''), 6, top + 14);
         top += RH[r];
     }
 }
