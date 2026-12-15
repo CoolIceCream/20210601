@@ -1,8 +1,10 @@
 /* ============================================================
- * render/theme.js · 明亮卡通视觉规范
+ * render/theme.js · 糖果奶油卡通视觉规范
  *
- * 奶油面板 + 深蓝墨描边 + 圆角厚块 + 少量高光，
- * 配色取自新素材：朱橙、青绿、柠檬金、珊瑚粉。
+ * 统一画风：奶油白底 + 可可棕描边 + 糖果色按钮 + 大圆角。
+ * 所有界面（顶栏 / 面板 / 图鉴 / 弹窗 / 按钮）都从这里取色，
+ * 不再出现深蓝墨底、旧木棕、宣纸金边混搭的情况。
+ *
  * 圆角、渐变、圆形徽章都是老接口，这里保持向后兼容，
  * hud/sheet/codex/sell/modal 不用改结构就能整体换肤。
  * ============================================================ */
@@ -12,51 +14,53 @@ var platform = require('../platform.js');
 var T = {
     pixel: false,
 
-    /* 线条与文字 */
-    ink: '#2e3a4e',          /* 主描边：深蓝墨 */
-    inkLight: '#6a7a90',
-    text: '#33405a',
-    textSoft: '#7b8798',
+    /* 线条与文字：可可棕，比纯黑柔和，和卡通贴图描边同族 */
+    ink: '#5a3b31',
+    inkLight: '#a98a7a',
+    text: '#4e382f',
+    textSoft: '#a08476',
     textOnDark: '#fffdf6',
 
-    /* 卡片：奶油面板 */
-    cardTop: '#fffaf0',
-    cardBottom: '#ffe9c8',
-    cardDeep: 'rgba(70,48,20,0.22)',
+    /* 卡片：奶白面板 */
+    cardTop: '#fffdf7',
+    cardBottom: '#ffefd8',
+    cardDeep: 'rgba(120,70,40,0.20)',
 
-    /* 主按钮：朱橙 */
-    yellowTop: '#ffb44a',
-    yellowBottom: '#f08a2a',
-    yellowDeep: 'rgba(150,66,8,0.30)',
+    /* 主按钮：蜜橘 */
+    yellowTop: '#ffc55c',
+    yellowBottom: '#ff9b40',
+    yellowDeep: 'rgba(170,80,16,0.30)',
 
-    /* 次按钮：青绿 */
-    greenTop: '#6fd8a8',
-    greenBottom: '#35a97a',
-    greenDeep: 'rgba(14,90,60,0.30)',
+    /* 次按钮：薄荷绿 */
+    greenTop: '#8ee7c2',
+    greenBottom: '#42c496',
+    greenDeep: 'rgba(12,112,76,0.26)',
 
-    /* 禁用 / 未解锁：浅灰蓝 */
-    greyTop: '#e9edf2',
-    greyBottom: '#d3dae3',
-    greyDeep: 'rgba(60,72,88,0.18)',
+    /* 禁用 / 未解锁：暖灰米色（不要深蓝） */
+    greyTop: '#f7f1ea',
+    greyBottom: '#e9dfd5',
+    greyDeep: 'rgba(120,92,74,0.15)',
 
     /* 强调色 */
-    mint: '#4cc79b',
-    coral: '#ff6b5c',
-    sky: '#4fa8dd',
+    mint: '#49cfa4',
+    coral: '#ff7a87',
+    sky: '#52bdf0',
 
-    /* 素材同款色 */
+    /* 糖果色系 */
     gold: '#ffc94b',
-    goldLight: '#ffe6a0',
-    goldDeep: '#b8801e',
-    vermilion: '#e8493f',
-    sakura: '#ffc2cf',
-    night: '#17324b',
-    nightDeep: '#0e2135',
+    goldLight: '#ffe7a6',
+    goldDeep: '#c07f2a',
+    vermilion: '#ff6a5b',
+    sakura: '#ffc9d6',
+    night: '#4e3a32',
+    nightDeep: '#3d2b25',
 
     /* 面板底色（浅水蓝） */
-    skyTop: '#cdeef8',
-    skyBottom: '#a9dcf0',
-    badgeInk: '#2e3a4e',
+    skyTop: '#cbf1ff',
+    skyBottom: '#a4e3fb',
+    /* 鱼图圆框底色：淡蓝泡泡 */
+    bubble: '#dcf3ff',
+    badgeInk: '#5a3b31',
 
     /* 免费圆体：Resource Han Rounded（OFL），系统字体兜底 */
     font: platform.fontFamily(),
@@ -75,7 +79,7 @@ function rr(ctx, x, y, w, h, r) {
 }
 
 /**
- * 厚块面板（原先的果冻块）。opt:
+ * 厚块面板（果冻按钮）。opt:
  *   top/bottom  渐变色
  *   deep        底部厚度色
  *   r           圆角
@@ -104,7 +108,8 @@ function jelly(ctx, x, y, w, h, opt) {
 
     if (opt.ink !== null) {
         ctx.strokeStyle = opt.ink || T.ink;
-        ctx.lineWidth = opt.lw || 2.4;
+        ctx.lineWidth = opt.lw || 2.6;
+        ctx.lineJoin = 'round';
         ctx.stroke();
     }
 
@@ -114,7 +119,7 @@ function jelly(ctx, x, y, w, h, opt) {
         ctx.save();
         var gh = Math.min(8, Math.max(5, h * 0.16));
         rr(ctx, x + w * 0.09, y + Math.max(3, h * 0.1), w * 0.82, gh, Math.min(gh * 0.5, 6));
-        ctx.fillStyle = 'rgba(255,255,255,0.26)';
+        ctx.fillStyle = 'rgba(255,255,255,0.30)';
         ctx.fill();
         ctx.restore();
     }
@@ -124,13 +129,13 @@ function jelly(ctx, x, y, w, h, opt) {
 function card(ctx, x, y, w, h, opt) {
     opt = opt || {};
     jelly(ctx, x, y, w, h, {
-        r: opt.r == null ? 18 : opt.r,
+        r: opt.r == null ? 20 : opt.r,
         depth: opt.depth == null ? 3 : opt.depth,
         top: opt.top || T.cardTop,
         bottom: opt.bottom || T.cardBottom,
         deep: opt.deep || T.cardDeep,
         ink: opt.ink === undefined ? T.ink : opt.ink,
-        lw: opt.lw || 2.2,
+        lw: opt.lw || 2.4,
         gloss: false
     });
 }
@@ -149,7 +154,7 @@ function badge(ctx, cx, cy, r, opt) {
 
     if (opt.ink !== null) {
         ctx.strokeStyle = opt.ink || T.ink;
-        ctx.lineWidth = opt.lw || 2.4;
+        ctx.lineWidth = opt.lw || 2.6;
         ctx.stroke();
     }
 
@@ -165,7 +170,7 @@ function badge(ctx, cx, cy, r, opt) {
     }
 }
 
-/* 描边字：水上用奶油字 + 深墨描边 */
+/* 描边字：水上用奶油字 + 深棕描边 */
 function textOutlined(ctx, txt, x, y, size, fill, ink, lw) {
     ctx.font = '800 ' + size + 'px ' + T.font;
     if (ink !== null) {

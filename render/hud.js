@@ -107,14 +107,14 @@ function drawPlayerCard(ctx, state) {
         gloss: false
     });
 
-    /* 头像：白圈 + 一条 Q 版小鱼，用圆形裁掉多余的部分 */
+    /* 头像：奶油底 + 一条 Q 版小鱼，用圆形裁掉多余的部分 */
     var a = L.AVATAR;
     ctx.beginPath();
     ctx.arc(a.cx, a.cy, a.r + 3, 0, 6.2832);
-    ctx.fillStyle = '#2a3352';
+    ctx.fillStyle = TT.bubble;
     ctx.fill();
     ctx.strokeStyle = TT.ink;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     ctx.save();
@@ -164,24 +164,24 @@ function drawPlayerCard(ctx, state) {
     var p = perTank > 0 ? Math.min(1, here / perTank) : 0;
 
     roundRect(ctx, b.x, b.y, b.w, b.h, b.h / 2);
-    ctx.fillStyle = 'rgba(6,10,24,0.5)';
+    ctx.fillStyle = '#f3e4d2';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(200,164,92,0.4)';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = 1.6;
     ctx.stroke();
 
     if (p > 0) {
         var fw = Math.max(b.h, b.w * p);
         var g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-        U.stop(g, 0, p >= 1 ? '#e07a55' : '#e0c170');
-        U.stop(g, 1, p >= 1 ? '#a6332e' : '#9a7a35');
+        U.stop(g, 0, p >= 1 ? TT.coral : TT.gold);
+        U.stop(g, 1, p >= 1 ? '#f0606f' : '#ffa43c');
         roundRect(ctx, b.x, b.y, fw, b.h, b.h / 2);
         ctx.fillStyle = g;
         ctx.fill();
 
-        /* 前半截一点淡金，做出牌匾的高光 */
-        roundRect(ctx, b.x + 2, b.y + 2, Math.max(0, fw - 4), b.h * 0.34, b.h * 0.17);
-        ctx.fillStyle = 'rgba(232,212,160,0.30)';
+        /* 上沿一条白色高光，果冻质感 */
+        roundRect(ctx, b.x + 3, b.y + 2, Math.max(0, fw - 6), b.h * 0.32, b.h * 0.16);
+        ctx.fillStyle = 'rgba(255,255,255,0.38)';
         ctx.fill();
     }
 }
@@ -290,9 +290,9 @@ function drawTankTabs(ctx, state) {
         var on = i === act;
 
         Th.badge(ctx, cx, cy, 9.5, {
-            top: on ? '#e0c170' : (owned ? TT.cardTop : '#232c46'),
-            bottom: on ? '#a8802f' : (owned ? TT.cardBottom : '#1a2238'),
-            ink: owned ? TT.ink : 'rgba(200,164,92,0.3)',
+            top: on ? '#ffd36b' : (owned ? TT.cardTop : '#dbe6ee'),
+            bottom: on ? '#ff9d3d' : (owned ? TT.cardBottom : '#c9d6e0'),
+            ink: owned ? TT.ink : 'rgba(90,59,49,0.35)',
             lw: 2,
             gloss: on
         });
@@ -300,7 +300,7 @@ function drawTankTabs(ctx, state) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = '800 10px ' + TT.font;
-        ctx.fillStyle = on ? '#fff3d2' : (owned ? TT.text : 'rgba(200,164,92,0.4)');
+        ctx.fillStyle = on ? '#fffdf6' : (owned ? TT.text : 'rgba(90,59,49,0.45)');
         ctx.fillText(String(i + 1), cx, cy + 0.5);
     }
     ctx.restore();
@@ -322,84 +322,91 @@ var DOCK_DEFS = [
     { key: 'SYS_BTN', icon: 'menu', label: '系统' }
 ];
 
-/* 木色系（和描金主线同族，但更暖，压得住水底那层深蓝） */
-var DOCK_INK = '#43280f';       /* 木框描边 */
-var DOCK_RING_TOP = '#f4dfb9';
-var DOCK_RING_BOT = '#c9a067';
-var DOCK_FACE_TOP = '#fffbea';
-var DOCK_FACE_BOT = '#ecd0a2';
-var DOCK_PILL_TOP = '#c47e42';
-var DOCK_PILL_BOT = '#8c5124';
-var DOCK_PILL_EDGE = '#f7e2bd';
-var DOCK_ICON = '#8d5a2b';      /* 奶油底上的图标色：木棕 */
+/* 五枚按钮各配一颗糖果色，但造型语言完全一致：
+ * 奶白圆脸 + 可可棕描边 + 同色胶囊标签，和面板里的果冻按钮同族。
+ * 告别原来那套木棕圆环，免得和奶油卡片打架。 */
+var DOCK_COLORS = [
+    { top: '#ffbe6b', bottom: '#ff9343', deep: '#c2611a' },  /* 商店 · 蜜橘 */
+    { top: '#86e6bd', bottom: '#45c497', deep: '#1e8a66' },  /* 仓库 · 薄荷 */
+    { top: '#8bd9ff', bottom: '#4bbdf0', deep: '#2079a8' },  /* 鱼塘 · 天蓝 */
+    { top: '#cbb6ff', bottom: '#9b7ef0', deep: '#5c45a8' },  /* 图鉴 · 葡萄 */
+    { top: '#ffb3c4', bottom: '#ff819b', deep: '#b5466a' }   /* 系统 · 草莓 */
+];
 
-var DOCK_TXT = '#fff8ea';
+var DOCK_RING_TOP = '#fffdf6';
+var DOCK_RING_BOT = '#ffeacb';
+var DOCK_FACE_TOP = '#fffdf7';
+var DOCK_FACE_BOT = '#fff0d8';
 
 function drawDockButton(ctx, i, r, o) {
     var rad = L.BTN_R;
     var cx = r.x + r.w / 2;
     var cy = r.y + rad + 1;
+    var col = DOCK_COLORS[i % DOCK_COLORS.length];
 
-    /* 投影：按钮是浮在水上的，底下压一团软阴影才不飘 */
+    /* 投影：按钮浮在水上，底下压一团软阴影 */
     ctx.beginPath();
     ctx.arc(cx, cy + 4, rad + 3, 0, 6.2832);
-    ctx.fillStyle = 'rgba(4,8,20,0.42)';
+    ctx.fillStyle = 'rgba(60,40,30,0.28)';
     ctx.fill();
 
-    /* 外圈：厚木环 */
-    var rg = ctx.createLinearGradient(cx, cy - rad - 3, cx, cy + rad + 3);
+    /* 外圈：奶白厚边 + 可可棕描边 */
+    var rg = ctx.createLinearGradient(cx, cy - rad, cx, cy + rad);
     U.stop(rg, 0, DOCK_RING_TOP);
     U.stop(rg, 1, DOCK_RING_BOT);
     ctx.beginPath();
     ctx.arc(cx, cy, rad + 2.5, 0, 6.2832);
     ctx.fillStyle = rg;
     ctx.fill();
-    ctx.strokeStyle = DOCK_INK;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
-    /* 里圈：奶油底，图标画在上面 */
-    var fg = ctx.createRadialGradient(cx - rad * 0.3, cy - rad * 0.45, 2, cx, cy, rad);
-    U.stop(fg, 0, DOCK_FACE_TOP);
-    U.stop(fg, 1, DOCK_FACE_BOT);
+    /* 里圈：糖果色圆脸，图标画在上面，一眼分功能 */
+    var fg = ctx.createLinearGradient(cx, cy - rad, cx, cy + rad);
+    U.stop(fg, 0, col.top);
+    U.stop(fg, 1, col.bottom);
     ctx.beginPath();
     ctx.arc(cx, cy, rad - 3.4, 0, 6.2832);
     ctx.fillStyle = fg;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(120,82,38,0.45)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    /* 图标：往上抬 3px，给下面的胶囊让位。
-     * 奶油底上不能用白图标（会糊掉），切成木棕色，和参考图一致。 */
-    itemArt.draw(ctx, o.icon, cx, cy - 3, rad * 1.12, null, DOCK_ICON);
+    /* 图标：白色，糖果色底上才干净；略微抬高给胶囊让位 */
+    itemArt.draw(ctx, o.icon, cx, cy - 3, rad * 1.12, null, '#fffdf6');
 
-    /* 胶囊标签：压在圆底上，像挂在徽章下面的木牌 */
+    /* 胶囊标签：同色系深一档，白字 + 棕描边 */
     var p = L.dockPillRect(i);
 
     U.roundRect(ctx, p.x, p.y + 2.5, p.w, p.h, p.h / 2);
-    ctx.fillStyle = 'rgba(48,24,6,0.42)';
+    ctx.fillStyle = 'rgba(60,40,30,0.30)';
     ctx.fill();
 
     var pg = ctx.createLinearGradient(0, p.y, 0, p.y + p.h);
-    U.stop(pg, 0, DOCK_PILL_TOP);
-    U.stop(pg, 1, DOCK_PILL_BOT);
+    U.stop(pg, 0, col.bottom);
+    U.stop(pg, 1, col.deep);
     U.roundRect(ctx, p.x, p.y, p.w, p.h, p.h / 2);
     ctx.fillStyle = pg;
     ctx.fill();
-    ctx.strokeStyle = DOCK_PILL_EDGE;
+    ctx.strokeStyle = TT.ink;
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    /* 牌子上沿一点高光，木牌才有厚度 */
-    U.roundRect(ctx, p.x + 4, p.y + 2.5, p.w - 8, p.h * 0.32, p.h * 0.16);
-    ctx.fillStyle = 'rgba(255,240,210,0.22)';
+    /* 牌子上沿一点高光 */
+    U.roundRect(ctx, p.x + 5, p.y + 2.5, p.w - 10, p.h * 0.30, p.h * 0.15);
+    ctx.fillStyle = 'rgba(255,255,255,0.26)';
     ctx.fill();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     ctx.font = '800 ' + (p.w < 50 ? 11 : 12) + 'px ' + TT.font;
-    ctx.fillStyle = DOCK_TXT;
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(60,36,26,0.75)';
+    ctx.strokeText(o.label, p.x + p.w / 2, p.y + p.h / 2 + 0.5);
+    ctx.fillStyle = TT.textOnDark;
     ctx.fillText(o.label, p.x + p.w / 2, p.y + p.h / 2 + 0.5);
 }
 
@@ -425,7 +432,7 @@ function drawFloaters(ctx, state) {
         var y = fl.y - 42 * p;
         ctx.globalAlpha = Math.max(0, 1 - p * p);
         ctx.lineWidth = 4;
-        ctx.strokeStyle = 'rgba(6,10,24,0.8)';
+        ctx.strokeStyle = 'rgba(60,40,30,0.8)';
         ctx.strokeText(fl.text, fl.x, y);
         ctx.fillStyle = fl.color;
         ctx.fillText(fl.text, fl.x, y);
@@ -479,8 +486,8 @@ function drawToast(ctx, session) {
     var tw = ctx.measureText(session.toast.text).width + 36;
 
     Th.jelly(ctx, (W - tw) / 2, H * 0.36, tw, 42, {
-        top: '#263150',
-        bottom: '#1a2340',
+        top: TT.cardTop,
+        bottom: TT.cardBottom,
         deep: TT.cardDeep,
         r: 21,
         depth: 3,
@@ -505,20 +512,20 @@ function drawZoom(ctx) {
 
     var r = L.ZOOM_BADGE;
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: 'rgba(38,49,80,0.86)',
-        bottom: 'rgba(26,35,64,0.86)',
-        deep: 'rgba(6,10,24,0.45)',
+        top: TT.cardTop,
+        bottom: TT.cardBottom,
+        deep: TT.cardDeep,
         r: 10,
         depth: 2,
-        ink: 'rgba(200,164,92,0.5)',
-        lw: 1.6,
+        ink: TT.ink,
+        lw: 1.8,
         gloss: false
     });
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 11px ' + TT.font;
-    ctx.fillStyle = TT.goldLight;
+    ctx.fillStyle = TT.text;
     ctx.fillText(view.label(), r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 

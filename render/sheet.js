@@ -39,21 +39,17 @@ function drawTabs(ctx, session, ease) {
     for (var i = 0; i < TAB_NAME.length; i++) {
         var r = L.tabRect(i, ease);
         var on = session.sheetTab === i;
-        var isCodex = i === 2;
 
+        /* 统一规则：选中 = 蜜橘糖果色，未选 = 奶白；不再按页签换色 */
         if (on) {
-            Th.jelly(ctx, r.x, r.y, r.w, r.h, isCodex ? {
+            Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 15, depth: 3, ink: '#5f1e18', lw: 2.4
-            } : {
-                top: TT.greenTop, bottom: TT.greenBottom,
-                deep: TT.greenDeep,
-                r: 15, depth: 3, ink: '#6f5220', lw: 2.4
+                r: 15, depth: 3, ink: TT.ink, lw: 2.4
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-                r: 15, depth: 3, ink: 'rgba(184,144,78,0.45)', lw: 2, gloss: false
+                top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
+                r: 15, depth: 3, ink: 'rgba(90,59,49,0.35)', lw: 2, gloss: false
             });
         }
 
@@ -62,7 +58,7 @@ function drawTabs(ctx, session, ease) {
         ctx.lineJoin = 'round';
         if (on) {
             Th.textOutlined(ctx, TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 14,
-                TT.textOnDark, isCodex ? '#5f1e18' : '#4a3610', 3);
+                TT.textOnDark, TT.ink, 3);
         } else {
             ctx.font = '700 14px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
@@ -135,7 +131,7 @@ function drawItems(ctx, state, ease) {
         if (st.disabled) {
             Th.jelly(ctx, br.x, br.y, br.w, 38, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2.5, ink: 'rgba(184,144,78,0.3)', lw: 2, gloss: false
+                r: 12, depth: 2.5, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
             });
         } else {
             Th.jelly(ctx, br.x, br.y, br.w, 38, {
@@ -172,8 +168,8 @@ function drawEggs(ctx, state, ease) {
         /* 卡片 */
         if (st.locked) {
             Th.card(ctx, r.x, r.y, r.w, r.h, {
-                r: 16, depth: 2.5, top: TT.greyBottom, bottom: '#1a2238',
-                deep: 'rgba(74,58,32,0.3)', ink: 'rgba(184,144,78,0.35)', lw: 2
+                r: 16, depth: 2.5, top: '#f7f2ec', bottom: '#ebe2d8',
+                deep: 'rgba(90,59,49,0.16)', ink: 'rgba(90,59,49,0.30)', lw: 2
             });
         } else {
             Th.card(ctx, r.x, r.y, r.w, r.h, { r: 16, depth: 2.5 });
@@ -215,13 +211,13 @@ function drawEggs(ctx, state, ease) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.font = '800 15px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(107,98,82,0.55)' : TT.text;
+        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.55)' : TT.text;
         ctx.fillText(EGG_NAME[st.rarity] || st.rarity,
             tx + (st.rarity === 'LEGEND' ? 20 : 0), r.y + 26);
 
         /* 副信息：这一档能开出哪些鱼，以及卖价区间 */
         ctx.font = '600 11px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(107,98,82,0.5)' : TT.textSoft;
+        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.5)' : TT.textSoft;
         var sub = st.locked
             ? '需 ' + st.need + ' 条鱼解锁'
             : st.rarity === 'LEGEND'
@@ -233,7 +229,7 @@ function drawEggs(ctx, state, ease) {
 
         /* 第三行：平均能卖多少，帮助判断值不值 */
         ctx.font = '600 10.5px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(107,98,82,0.45)' : TT.textSoft;
+        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.45)' : TT.textSoft;
         var tip = st.locked
             ? '鱼越多解锁越快'
             : st.rarity === 'LEGEND'
@@ -247,7 +243,7 @@ function drawEggs(ctx, state, ease) {
         if (st.disabled) {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2, ink: 'rgba(184,144,78,0.28)', lw: 1.8, gloss: false
+                r: 12, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.8, gloss: false
             });
         } else {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
@@ -369,7 +365,7 @@ function drawPond(ctx, state, ease) {
         r: 18, depth: 4, ink: '#5f1e18', lw: 2.6
     } : {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 18, depth: 3, ink: 'rgba(184,144,78,0.3)', lw: 2, gloss: false
+        r: 18, depth: 3, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
     });
 
     ctx.textAlign = 'center';
@@ -471,7 +467,7 @@ function cellFrame(ctx, r, opt) {
     }
     Th.card(ctx, r.x, r.y, r.w, r.h, {
         r: 12, depth: 1.6,
-        ink: opt.ink || 'rgba(184,144,78,0.20)',
+        ink: opt.ink || 'rgba(90,59,49,0.20)',
         lw: 1.4
     });
     if (opt.line) {
@@ -485,7 +481,7 @@ function cellFrame(ctx, r, opt) {
 /* 空格子：只画一圈虚线感的淡框，让网格看得出「还有格子」 */
 function emptyCell(ctx, r) {
     roundRect(ctx, r.x, r.y, r.w, r.h, 12);
-    ctx.strokeStyle = 'rgba(184,144,78,0.13)';
+    ctx.strokeStyle = 'rgba(90,59,49,0.13)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 }
@@ -498,7 +494,7 @@ function selBadge(ctx, r, n) {
     ctx.arc(bx, by, 9, 0, 6.2832);
     ctx.fillStyle = TT.gold;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(6,10,24,0.6)';
+    ctx.strokeStyle = 'rgba(60,42,32,0.6)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
@@ -523,13 +519,13 @@ function drawBagTabs(ctx, session, ease) {
 
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
-                r: 14, depth: 2.5, ink: '#6f5220', lw: 2
+                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
+                r: 14, depth: 2.5, ink: TT.ink, lw: 2
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-                r: 14, depth: 2.5, ink: 'rgba(184,144,78,0.4)', lw: 1.8, gloss: false
+                top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
+                r: 14, depth: 2.5, ink: 'rgba(90,59,49,0.30)', lw: 1.8, gloss: false
             });
         }
 
@@ -537,7 +533,7 @@ function drawBagTabs(ctx, session, ease) {
         ctx.textBaseline = 'middle';
         if (on) {
             Th.textOutlined(ctx, BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 12.5,
-                TT.textOnDark, '#4a3610', 3);
+                TT.textOnDark, TT.ink, 3);
         } else {
             ctx.font = '700 12.5px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
@@ -545,15 +541,19 @@ function drawBagTabs(ctx, session, ease) {
         }
     }
 
-    /* 繁育：不在页签里，是「进去做一件事」的入口，所以用朱红区分 */
+    /* 繁育：不在页签里，是「进去做一件事」的入口，所以用珊瑚粉区分 */
     var br = L.bagBreedRect(ease);
     Th.jelly(ctx, br.x, br.y, br.w, br.h, {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 14, depth: 2.5, ink: '#5f1e18', lw: 2
+        top: '#ff9fae', bottom: '#ff6b82', deep: 'rgba(172,44,68,0.30)',
+        r: 14, depth: 2.5, ink: TT.ink, lw: 2
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
     ctx.font = '800 12.5px ' + TT.font;
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = 'rgba(90,40,40,0.7)';
+    ctx.strokeText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
     ctx.fillStyle = TT.textOnDark;
     ctx.fillText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
 }
@@ -584,7 +584,7 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
         r: 11, depth: 2, ink: '#5f1e18', lw: 1.8, gloss: true
     } : {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(184,144,78,0.42)', lw: 1.6, gloss: false
+        r: 11, depth: 2, ink: 'rgba(90,59,49,0.42)', lw: 1.6, gloss: false
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -601,7 +601,7 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
         r: 11, depth: 2, ink: '#6f5220', lw: 1.8, gloss: true
     } : {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(184,144,78,0.3)', lw: 1.6, gloss: false
+        r: 11, depth: 2, ink: 'rgba(90,59,49,0.3)', lw: 1.6, gloss: false
     });
     ctx.font = '800 11px ' + TT.font;
     ctx.fillStyle = can ? TT.textOnDark : TT.textSoft;
@@ -619,14 +619,14 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
  */
 function drawBagDetail(ctx, d, ease) {
     var c = L.bagDetailRect(ease);
-    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5, ink: 'rgba(184,144,78,0.34)', lw: 1.8 });
+    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5, ink: 'rgba(90,59,49,0.34)', lw: 1.8 });
 
     var ib = L.bagDetailIconRect(ease);
     roundRect(ctx, ib.x, ib.y, ib.w, ib.h, 14);
     /* 亮色主题下不要深色洞：用奶油底 + 金边，贴图放上去才干净 */
     ctx.fillStyle = 'rgba(255,246,226,0.95)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(184,144,78,0.42)';
+    ctx.strokeStyle = 'rgba(90,59,49,0.42)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
     if (d.draw) d.draw(ctx, ib);
@@ -698,7 +698,7 @@ function drawBagDetail(ctx, d, ease) {
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(184,144,78,0.28)', lw: 1.6, gloss: false
+                r: 14, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.6, gloss: false
             });
         }
         ctx.textAlign = 'center';
@@ -723,13 +723,13 @@ function drawBagEmptyDetail(ctx, ease, text) {
             var cy = box.y + box.h / 2;
             ctx.beginPath();
             ctx.arc(cx, cy, 17, 0, 6.2832);
-            ctx.strokeStyle = 'rgba(184,144,78,0.35)';
+            ctx.strokeStyle = 'rgba(90,59,49,0.35)';
             ctx.lineWidth = 1.6;
             ctx.stroke();
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = '800 16px ' + TT.font;
-            ctx.fillStyle = 'rgba(184,144,78,0.5)';
+            ctx.fillStyle = 'rgba(90,59,49,0.5)';
             ctx.fillText('?', cx, cy + 0.5);
         },
         name: '还没有选中',
@@ -1045,7 +1045,7 @@ function drawBagProps(ctx, state, ease, session) {
         cellFrame(ctx, r, { sel: sel, line: n > 0 ? U.hexA(d.color, 0.55) : null });
 
         roundRect(ctx, r.x + 8, r.y + 8, r.w - 16, r.w - 16, 12);
-        ctx.fillStyle = n > 0 ? d.bg : 'rgba(74,58,32,0.5)';
+        ctx.fillStyle = n > 0 ? d.bg : 'rgba(90,59,49,0.5)';
         ctx.fill();
         itemArt.draw(ctx, d.icon, r.x + r.w / 2, r.y + 8 + (r.w - 16) / 2, 30, n > 0 ? d.bg : TT.greyTop);
 
@@ -1169,7 +1169,7 @@ function drawBagEggs(ctx, state, ease, session) {
             ctx.fillText('在孵', r.x + r.w - 5, r.y + r.h - 12);
 
             roundRect(ctx, r.x + 5, r.y + r.h - 4, r.w - 10, 2.5, 1.25);
-            ctx.fillStyle = 'rgba(74,58,32,0.2)';
+            ctx.fillStyle = 'rgba(90,59,49,0.2)';
             ctx.fill();
             roundRect(ctx, r.x + 5, r.y + r.h - 4, Math.max(2, (r.w - 10) * e.progress), 2.5, 1.25);
             ctx.fillStyle = e.ready ? TT.gold : TT.sky;
@@ -1277,13 +1277,13 @@ function draw(ctx, state, session) {
 
     ctx.save();
     ctx.globalAlpha = ease;
-    /* 遮罩仍用深墨，压住纸面板后面的水面 */
-    ctx.fillStyle = 'rgba(6,10,24,0.66)';
+    /* 暖棕半透明遮罩：压住后面的水，但不要那种发黑的深蓝 */
+    ctx.fillStyle = 'rgba(60,42,32,0.46)';
     ctx.fillRect(0, 0, W, H);
 
     var top = L.sheetTop(ease);
 
-    /* 圆角面板 */
+    /* 圆角面板：所有页签统一奶白底，不再给图鉴单独铺一块旧纸色 */
     ctx.beginPath();
     ctx.moveTo(0, top + 24);
     ctx.arcTo(0, top, 24, top, 24);
@@ -1292,22 +1292,17 @@ function draw(ctx, state, session) {
     ctx.lineTo(W, H);
     ctx.lineTo(0, H);
     ctx.closePath();
-    var isCodex = session.sheetTab === 2;
     var bgG = ctx.createLinearGradient(0, top, 0, H);
-    if (isCodex) {
-        U.stop(bgG, 0, '#ead9b6');
-        U.stop(bgG, 1, '#dbc69e');
-    } else {
-        U.stop(bgG, 0, TT.cardTop);
-        U.stop(bgG, 1, TT.cardBottom);
-    }
+    U.stop(bgG, 0, TT.cardTop);
+    U.stop(bgG, 0.4, '#fff8ec');
+    U.stop(bgG, 1, TT.cardBottom);
     ctx.fillStyle = bgG;
     ctx.fill();
 
     /* 宣纸纤维：固定位置、低透明，逐帧不闪 */
     ctx.save();
     ctx.clip();
-    ctx.strokeStyle = 'rgba(138,106,47,0.05)';
+    ctx.strokeStyle = 'rgba(150,110,80,0.045)';
     ctx.lineWidth = 1;
     for (var fi = 0; fi < 22; fi++) {
         var fx = (fi * 67 + 23) % W;

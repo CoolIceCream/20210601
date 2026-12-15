@@ -14,6 +14,7 @@ var hud = require('./hud.js');
 var sheet = require('./sheet.js');
 var sell = require('./sell.js');
 var modal = require('./modal.js');
+var chest = require('./chest.js');
 var sysmenu = require('./sysmenu.js');
 var cloudRender = require('./cloud.js');
 var breedRender = require('./breed.js');
@@ -52,6 +53,12 @@ function stepSession(session, dt) {
     if (session.sysArmed > 0) {
         session.sysArmed = Math.max(0, session.sysArmed - dt);
     }
+
+    /* 开宝箱演出：定时推进，到点自动收起（freeze 只给截图/测试定格用） */
+    if (session.chest && session.chest.freeze !== true) {
+        session.chest.t += dt;
+        if (session.chest.t >= chest.DUR) session.chest = null;
+    }
 }
 
 /* 每一层单独兜住异常：
@@ -67,7 +74,7 @@ function draw(state, session, dt) {
 
     var ctx = C.ctx;
     /* 先把缸的底色铺满，水再画在玻璃里 */
-    diag.guard('framebase', function () { frame.base(ctx); });
+    diag.guard('framebase', function () { frame.base(ctx, state.t || 0); });
     /* 缸里的东西统一在玻璃范围内缩放：水、鱼、飘字、选中圈。
      * 1x 时也走同一条路径，只是 transform 是恒等变换，便于测试覆盖。 */
     diag.guard('scene', function () {
@@ -106,6 +113,8 @@ function draw(state, session, dt) {
     diag.guard('sysmenu', function () { sysmenu.draw(ctx, state, session); });
     /* 云存档盖在系统弹层之上：从系统层进来，属于「更里面一层」 */
     diag.guard('cloud', function () { cloudRender.draw(ctx, state, session); });
+    /* 开宝箱演出：全屏盖在最上层（弹窗之后、轻提示之前） */
+    diag.guard('chest', function () { chest.draw(ctx, state, session); });
     diag.guard('toast', function () { hud.drawToast(ctx, session); });
 
     /* 诊断条永远在最上面：上面的层全崩了，它也得能被看见 */

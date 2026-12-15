@@ -118,7 +118,7 @@ function drawTraitChips(ctx, f, x, y) {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.font = '600 10px ' + TT.font;
-        ctx.fillStyle = 'rgba(107,98,82,0.6)';
+        ctx.fillStyle = 'rgba(120,100,88,0.6)';
         ctx.fillText('无词条', x, y);
         return;
     }
@@ -134,10 +134,10 @@ function drawTraitChips(ctx, f, x, y) {
         var isKey = def.id === dragon.KEY_TRAIT;
         rr(ctx, cx, y - h / 2, w, h, 9);
         ctx.fillStyle = isKey
-            ? 'rgba(184,144,78,0.22)'
-            : ((cfg.traits.lvBg || [])[lv] || 'rgba(184,144,78,0.14)');
+            ? 'rgba(90,59,49,0.22)'
+            : ((cfg.traits.lvBg || [])[lv] || 'rgba(90,59,49,0.14)');
         ctx.fill();
-        ctx.strokeStyle = isKey ? 'rgba(184,144,78,0.7)' : 'rgba(184,144,78,0.3)';
+        ctx.strokeStyle = isKey ? 'rgba(90,59,49,0.7)' : 'rgba(90,59,49,0.3)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
@@ -222,7 +222,7 @@ function drawCard(ctx, state) {
         if (!on) {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(184,144,78,0.26)', lw: 1.8, gloss: false
+                r: 14, depth: 2, ink: 'rgba(90,59,49,0.26)', lw: 1.8, gloss: false
             });
         } else if (isDevour) {
             /* 吞噬用朱红：这是一条「不可逆」的操作，得比捞出更抢眼 */

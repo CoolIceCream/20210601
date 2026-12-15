@@ -92,14 +92,14 @@ function drawCard(ctx, item, r, t, ease) {
     if (found) {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: CARD_TOP, bottom: CARD_BOTTOM,
-            deep: 'rgba(74,58,32,0.35)',
-            r: 16, depth: 3, ink: 'rgba(184,144,78,0.65)', lw: 2
+            deep: 'rgba(90,59,49,0.35)',
+            r: 16, depth: 3, ink: 'rgba(90,59,49,0.65)', lw: 2
         });
     } else {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: TT.greyTop, bottom: TT.greyBottom,
-            deep: 'rgba(74,58,32,0.28)',
-            r: 16, depth: 2, ink: 'rgba(184,144,78,0.35)', lw: 1.6, gloss: false
+            deep: 'rgba(90,59,49,0.28)',
+            r: 16, depth: 2, ink: 'rgba(90,59,49,0.35)', lw: 1.6, gloss: false
         });
     }
 
@@ -108,9 +108,9 @@ function drawCard(ctx, item, r, t, ease) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
-    ctx.fillStyle = found ? TT.night : '#1c2a36';
+    ctx.fillStyle = found ? TT.bubble : '#e6dfd9';
     ctx.fill();
-    ctx.strokeStyle = found ? rank.ink : 'rgba(184,144,78,0.35)';
+    ctx.strokeStyle = found ? rank.ink : 'rgba(90,59,49,0.35)';
     ctx.lineWidth = 2.2;
     ctx.stroke();
     ctx.clip();
@@ -208,13 +208,13 @@ function drawDetail(ctx, state, session, ease) {
 
     ctx.save();
     ctx.globalAlpha = ease;
-    ctx.fillStyle = 'rgba(6,10,24,0.72)';
+    ctx.fillStyle = 'rgba(60,42,32,0.72)';
     ctx.fillRect(0, 0, W, H);
 
     var d = L.codexDetailRect(ease);
     Th.jelly(ctx, d.x, d.y, d.w, d.h, {
         top: TT.cardTop, bottom: TT.cardBottom,
-        deep: 'rgba(74,58,32,0.45)', r: 20, depth: 5,
+        deep: 'rgba(90,59,49,0.45)', r: 20, depth: 5,
         ink: INK, lw: 2.6
     });
 
@@ -234,7 +234,7 @@ function drawDetail(ctx, state, session, ease) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(box.cx, box.cy, box.r, 0, Math.PI * 2);
-    ctx.fillStyle = TT.night;
+    ctx.fillStyle = TT.bubble;
     ctx.fill();
     ctx.clip();
     if (item.found) {
@@ -273,7 +273,7 @@ function drawDetail(ctx, state, session, ease) {
         /* 隔行淡底，像图鉴的资料表格 */
         if (i % 2 === 0) {
             rr(ctx, d.x + 16, rowY - 12, d.w - 32, 24, 8);
-            ctx.fillStyle = 'rgba(184,144,78,0.12)';
+            ctx.fillStyle = 'rgba(90,59,49,0.12)';
             ctx.fill();
         }
         ctx.font = '700 12px ' + TT.font;
@@ -296,11 +296,11 @@ function drawDetail(ctx, state, session, ease) {
     /* 关闭按钮 */
     var cr = L.codexDetailClose(d);
     Th.jelly(ctx, cr.x, cr.y, cr.w, cr.h, {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: 'rgba(74,58,32,0.35)',
+        top: TT.greyTop, bottom: TT.greyBottom, deep: 'rgba(90,59,49,0.35)',
         r: cr.w / 2, depth: 2, ink: INK, lw: 2, gloss: false
     });
     ctx.textAlign = 'center';
-    ctx.font = '800 18px ' + TT.font;
+    ctx.font = '800 20px ' + TT.font;
     ctx.fillStyle = TT.text;
     ctx.fillText('×', cr.x + cr.w / 2, cr.y + cr.h / 2 + 1);
 
@@ -333,9 +333,9 @@ function draw(ctx, state, session) {
     var pg = codex.progress(state);
     var bar = L.codexProgressRect(ease);
     rr(ctx, bar.x, bar.y, bar.w, bar.h, bar.h / 2);
-    ctx.fillStyle = 'rgba(74,58,32,0.18)';
+    ctx.fillStyle = 'rgba(90,59,49,0.18)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(184,144,78,0.55)';
+    ctx.strokeStyle = 'rgba(90,59,49,0.55)';
     ctx.lineWidth = 1.6;
     ctx.stroke();
     var fillW = (bar.w - 96) * pg.percent;

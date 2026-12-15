@@ -56,14 +56,14 @@ function draw(ctx, modal) {
     if (!modal) return;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(6,10,24,0.68)';
+    ctx.fillStyle = 'rgba(60,42,32,0.68)';
     ctx.fillRect(0, 0, W, H);
 
     var c = cardRect(modal);
 
     /* 卡片：宣纸牌匾 + 描金边 + 柔和投影 */
     ctx.save();
-    ctx.shadowColor = 'rgba(4,8,20,0.7)';
+    ctx.shadowColor = 'rgba(60,40,28,0.7)';
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 8;
     roundRect(ctx, c.x, c.y, c.w, c.h, 24);
@@ -97,7 +97,7 @@ function draw(ctx, modal) {
     ctx.lineJoin = 'round';
     ctx.font = '800 42px ' + TT.font;
     ctx.lineWidth = 7;
-    ctx.strokeStyle = 'rgba(6,10,24,0.9)';
+    ctx.strokeStyle = 'rgba(60,42,32,0.9)';
     ctx.strokeText(big, W / 2, c.y + 112);
     var gg = ctx.createLinearGradient(0, c.y + 86, 0, c.y + 134);
     U.stop(gg, 0, TT.coral);

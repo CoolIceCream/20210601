@@ -106,8 +106,14 @@ function drawSpriteWave(ctx, img, box, o, t, ph) {
     var sw = iw / n;
     var wag = o.wag == null ? 0.8 : o.wag;
     /* 幅度跟着体长走：鱼苗摆得小，成鱼摆得开 */
-    var amp = box * 0.074 * (0.45 + wag * 0.55);
+    var amp = box * 0.086 * (0.45 + wag * 0.55);
     var wt = t * (4.6 + wag * 2.4) + ph;
+
+    /* 吃食时身体跟着咀嚼节奏鼓一点，整条鱼还有点向前一冲的感觉 */
+    var chew = o.chew || 0;
+    var surge = chew ? Math.sin(wt * 2.2) * amp * 0.18 * chew : 0;
+    /* 整体上下的鱼身波动：头尾一起轻轻起伏，比只有尾巴动更像活物 */
+    var bodyBob = Math.sin(wt * 0.5 + ph * 0.7) * amp * 0.16;
 
     for (var i = 0; i < n; i++) {
         var sx = i * sw;
@@ -118,7 +124,7 @@ function drawSpriteWave(ctx, img, box, o, t, ph) {
         if (norm < 0) norm = 0;
         /* 指数越大，身体越稳、尾巴越活 */
         var ramp = Math.pow(norm, 2.2);
-        var dy = Math.sin(wt - norm * 3.0) * amp * ramp;
+        var dy = Math.sin(wt - norm * 3.0) * amp * ramp + bodyBob + surge * (1 - norm * 0.5);
         /* 外层已经 scale(-1,1)，目的 x 取反才是「镜像后的这一条」 */
         ctx.drawImage(img, sx, 0, sw, ih, -(lx + w), -box / 2 + dy, w + 0.6, box);
     }
@@ -143,8 +149,11 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
     ctx.save();
     ctx.imageSmoothingEnabled = true;
     /* 呼吸：横向微微鼓一点、纵向压一点，和摆尾错开频率 */
-    var br = Math.sin(t * 2.1 + ph * 1.7) * 0.014;
-    ctx.scale(1 + br, 1 - br * 0.8);
+    var br = Math.sin(t * 2.1 + ph * 1.7) * 0.018;
+    /* 吃到了：短促地一口一口鼓腮 */
+    var chew = o.chew || 0;
+    var chewPulse = chew ? Math.sin(t * 19 + ph) * 0.06 * chew : 0;
+    ctx.scale(1 + br + chewPulse, 1 - br * 0.8 + chewPulse * 0.6);
     /* 素材朝左 → 翻到 +x（鱼头方向） */
     ctx.scale(-1, 1);
     drawSpriteWave(ctx, img, box, o, t, ph);
@@ -598,7 +607,7 @@ function draw(ctx, o) {
 /* 缩略图专用的贴图路径：按图片自身比例塞进外框。
  * 不能沿用 drawSpriteFish 的 1.9×L —— 那是给缸里游动的鱼调的，
  * 放到 58px 的格子里会比外框大一半，压到旁边的文字上。 */
-function drawSpriteThumb(ctx, sp, x, y, w, h, evo) {
+function drawSpriteThumb(ctx, sp, x, y, w, h, evo, opt) {
     var name = FISH_SPRITE[sp.id];
     if (!name) return false;
     if (evo >= 3) name = 'fish_gold_dragon';
@@ -618,7 +627,13 @@ function drawSpriteThumb(ctx, sp, x, y, w, h, evo) {
     /* 素材朝左，缩略图也和缸里一样翻到朝右 */
     ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    /* 有 t 就让它也摆尾：商店卡片、图鉴、仓库里的鱼不再是死图 */
+    if (opt && opt.t != null && Math.max(dw, dh) >= 30) {
+        var box = Math.max(dw, dh);
+        drawSpriteWave(ctx, img, box, { wag: 0.55 }, opt.t, opt.phase || 0);
+    } else {
+        ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
+    }
     ctx.restore();
     return true;
 }
@@ -631,7 +646,7 @@ function drawThumb(ctx, speciesId, x, y, w, h, opt) {
 
     /* 有卡通贴图就直接用（格子、图鉴、头像都走这条），
      * 没有就退回下面的矢量画法 */
-    if (drawSpriteThumb(ctx, sp, x, y, w, h, opt.evo || 0)) return;
+    if (drawSpriteThumb(ctx, sp, x, y, w, h, opt.evo || 0, opt)) return;
 
     /* 整鱼包围盒：头到 +a，尾到 -a*(1+len) */
     var half = lk.a * (2 + lk.len);

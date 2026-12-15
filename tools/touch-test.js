@@ -89,6 +89,17 @@ function setup() {
     session.toast = null;
     session.sysOpen = false;
     session.sysArmed = 0;
+    session.cloudOpen = false;
+    session.breedOpen = false;
+    session.breedMother = '';
+    session.breedFather = '';
+    session.breedPick = '';
+    session.chest = null;
+    session.bagTab = 2;
+    session.bagSels = [];
+    session.bagMode = false;
+    session.codexDetail = null;
+    session.pondTapAt = 0;
     session.debug.open = false;
     session.debug.tapTimes.length = 0;
 
@@ -326,6 +337,124 @@ test('选中态整帧渲染不报错（光圈 + 信息卡 + 五格底栏）', fu
     renderer.draw(env.state, session, 0.016);
     renderer.draw(env.state, session, 0.016);
     return '渲染两帧通过';
+});
+
+/* ---------------- 开宝箱演出（买鱼卵 = 开宝箱） ---------------- */
+
+test('买鱼卵成功：鱼进缸、扣钱，并弹出开宝箱演出', function () {
+    var env = setup();
+    var chestRender = require('../render/chest.js');
+    var shopCore = require('../core/shop.js');
+    env.state.coins.fish = 100000;
+    session.sheetOpen = true;
+    session.sheetTab = 1;
+    session.sheetEase = 1;
+
+    var eggs = shopCore.eggList(env.state);
+    assert(!eggs[0].locked, '前置条件：第一档鱼卵应已解锁');
+    var r = L.eggRect(0, 1);
+    var before = env.state.fish.length;
+    var price = eggs[0].price;
+    touch.tap(Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2), env);
+
+    assert(env.state.fish.length === before + 1, '应该抽到一条新鱼');
+    assert(env.state.coins.fish === 100000 - price, '应该扣掉一颗卵的钱');
+    assert(session.chest, '抽到鱼后应弹出开宝箱演出');
+    assert(session.chest.rarity === 'R', '品质应是 R，实际 ' + session.chest.rarity);
+    assert(session.chest.speciesId === env.state.fish[env.state.fish.length - 1].speciesId,
+        '宝箱展示的鱼种应和刚进缸的那条一致');
+    assert(session.chest.speciesName, '应带上鱼名给横幅用');
+    assert(session.chest.t === 0, '演出时间应从 0 开始');
+    assert(session.chest.dur === chestRender.DUR, '时长应与渲染层 DUR 一致');
+    return session.chest.rarity + ' · ' + session.chest.speciesName + ' · -' + price;
+});
+
+test('买鱼卵失败（鱼币不够）：不弹宝箱、不扣钱', function () {
+    var env = setup();
+    env.state.coins.fish = 0;
+    session.sheetOpen = true;
+    session.sheetTab = 1;
+    session.sheetEase = 1;
+
+    var r = L.eggRect(0, 1);
+    touch.tap(Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2), env);
+
+    assert(session.chest === null, '没成交不该弹开箱演出');
+    assert(env.state.coins.fish === 0, '余额不该变成负数');
+    assert(session.toast && session.toast.text === '鱼币不够', '应提示鱼币不够');
+    return 'toast=' + (session.toast && session.toast.text);
+});
+
+test('开宝箱期间点击：先跳到揭示帧，再点关闭；不误关面板、不误扣钱', function () {
+    var env = setup();
+    var chestRender = require('../render/chest.js');
+    session.sheetOpen = true;
+    session.sheetTab = 1;
+    session.sheetEase = 1;
+    session.chest = chestRender.start('SR', 'gold_koi', '金鲤');
+    var fishBefore = env.state.fish.length;
+    var coinsBefore = env.state.coins.fish;
+    var r = L.eggRect(0, 1);
+    var cx = Math.round(r.x + r.w / 2);
+    var cy = Math.round(r.y + r.h / 2);
+
+    /* 第一下：还在蓄力/开盖阶段，应快进到揭示帧而不是直接关掉 */
+    session.chest.t = 0.2;
+    touch.tap(cx, cy, env);
+    assert(session.chest, '第一下点击不该关掉演出');
+    assert(session.chest.t === chestRender.T_REVEAL, '应跳到揭示帧，实际 t=' + session.chest.t);
+    assert(session.sheetOpen === true, '不该顺手把商店面板关掉');
+    assert(env.state.fish.length === fishBefore && env.state.coins.fish === coinsBefore,
+        '开箱期间的点击不该穿透到面板下面');
+
+    /* 第二下：已过揭示帧，关掉演出 */
+    touch.tap(cx, cy, env);
+    assert(session.chest === null, '第二下应关掉演出');
+    assert(session.sheetOpen === true, '面板仍应保持打开');
+    return '跳过 → t=' + chestRender.T_REVEAL + ' → 关闭';
+});
+
+test('开宝箱按帧推进：到时长自动收起，freeze 时定格不动', function () {
+    var env = setup();
+    var renderer = require('../render/index.js');
+    var chestRender = require('../render/chest.js');
+    renderer.init(env.state);
+
+    session.chest = chestRender.start('R', 'gold_koi', '金鲤');
+    renderer.stepSession(session, 0.5);
+    assert(session.chest && Math.abs(session.chest.t - 0.5) < 1e-6, '0.5 秒后 t 应到 0.5');
+    renderer.stepSession(session, chestRender.DUR);
+    assert(session.chest === null, '超过时长应自动收起');
+
+    session.chest = chestRender.start('R', 'gold_koi', '金鲤');
+    session.chest.freeze = true;
+    renderer.stepSession(session, 2);
+    assert(session.chest && session.chest.t === 0, 'freeze 状态不应推进时间');
+    session.chest = null;
+    return '推进 → 自动收起 · freeze 定格';
+});
+
+test('开宝箱全流程整帧渲染：每个阶段都不产生运行异常', function () {
+    var env = setup();
+    var renderer = require('../render/index.js');
+    var chestRender = require('../render/chest.js');
+    var diag = require('../ui/diag.js');
+    renderer.init(env.state);
+    diag.reset();
+
+    session.sheetOpen = true;
+    session.sheetTab = 1;
+    session.sheetEase = 1;
+    session.chest = chestRender.start('SSR', 'gold_koi', '金鲤');
+
+    var frames = [0, 0.2, 0.5, 0.85, 1.02, 1.15, 1.4, 1.8, 2.6, 3.4];
+    for (var i = 0; i < frames.length; i++) {
+        session.chest.t = frames[i];
+        renderer.draw(env.state, session, 0.016);
+    }
+    assert(diag.state.count === 0, '渲染异常：' + JSON.stringify(diag.state.kinds));
+    session.chest = null;
+    return frames.length + ' 帧抽检 · 0 异常';
 });
 
 /* ---------------- 汇总 ---------------- */

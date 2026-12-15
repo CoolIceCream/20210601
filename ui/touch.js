@@ -9,6 +9,7 @@ var C = require('../render/canvas.js');
 var U = require('../render/util.js');
 var L = require('./layout.js');
 var modalRender = require('../render/modal.js');
+var chestRender = require('../render/chest.js');
 var sellRender = require('../render/sell.js');
 var sheetRender = require('../render/sheet.js');
 var debugPanel = require('./debug-panel.js');
@@ -313,6 +314,9 @@ function handleSheet(x, y, env) {
             if (!re.ok) {
                 if (re.reason === 'poor') session.showToast('鱼币不够');
                 else if (re.reason === 'full') session.showToast('鱼位满了，去升仓库扩位');
+            } else {
+                /* 抽到了：弹开宝箱演出（买鱼卵 = 开宝箱） */
+                session.chest = chestRender.start(st.rarity, re.species.id, re.species.name);
             }
             return;
         }
@@ -699,6 +703,12 @@ function tap(x, y, env) {
             session.modal = null;
             env.saveNow();
         }
+        return;
+    }
+
+    /* 1.2 开宝箱演出：盖在商店面板之上，点一下跳过 / 关掉 */
+    if (session.chest) {
+        chestRender.tap(session);
         return;
     }
 

@@ -59,7 +59,7 @@ function btn(ctx, r, label, opt) {
     });
     Th.textOutlined(ctx, label, r.x + r.w / 2, r.y + r.h / 2,
         opt.size || 14,
-        opt.disabled ? 'rgba(107,98,82,0.65)' : TT.text,
+        opt.disabled ? 'rgba(120,100,88,0.65)' : TT.text,
         TT.textOnDark, 2.2);
 }
 
@@ -70,13 +70,13 @@ function draw(ctx, state, session) {
 
     ctx.save();
 
-    ctx.fillStyle = 'rgba(6,10,24,0.78)';
+    ctx.fillStyle = 'rgba(60,42,32,0.78)';
     ctx.fillRect(0, 0, W, H);
 
     var c = L.cloudCardRect();
 
     ctx.save();
-    ctx.shadowColor = 'rgba(4,8,20,0.7)';
+    ctx.shadowColor = 'rgba(60,40,28,0.7)';
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
@@ -96,12 +96,12 @@ function draw(ctx, state, session) {
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('登录后换设备也能接着玩', c.x + c.w / 2, c.y + 58);
 
-    line(ctx, c.x + 24, c.y + 80, c.x + c.w - 24, c.y + 80, 'rgba(184,144,78,0.35)');
+    line(ctx, c.x + 24, c.y + 80, c.x + c.w - 24, c.y + 80, 'rgba(90,59,49,0.35)');
 
     /* 账号 */
     row(ctx, c, c.y + 104, '账号',
         st.user ? cloud.userLabel() : '未登录',
-        st.user ? TT.goldDeep : 'rgba(107,98,82,0.8)');
+        st.user ? TT.goldDeep : 'rgba(120,100,88,0.8)');
 
     /* 本机 */
     var localAt = cloud.localSavedAt();
@@ -115,7 +115,7 @@ function draw(ctx, state, session) {
 
     /* 云端 */
     var cloudTxt = '还没有云端存档';
-    var cloudColor = 'rgba(107,98,82,0.8)';
+    var cloudColor = 'rgba(120,100,88,0.8)';
     if (st.cloud && st.cloud.summary) {
         var sm = st.cloud.summary;
         cloudTxt = ago(st.cloud.savedAt) + ' · ' + sm.fish + ' 条鱼 · ' + wallet.format(sm.coins);
@@ -141,10 +141,10 @@ function draw(ctx, state, session) {
         ctx.fillStyle = TT.goldDeep;
         ctx.fillText('云端进度更新，可点下方载入', c.x + c.w / 2, c.y + 186);
     } else if (!cloud.available()) {
-        ctx.fillStyle = 'rgba(107,98,82,0.8)';
+        ctx.fillStyle = 'rgba(120,100,88,0.8)';
         ctx.fillText('当前环境不支持云存档', c.x + c.w / 2, c.y + 186);
     } else {
-        ctx.fillStyle = 'rgba(107,98,82,0.7)';
+        ctx.fillStyle = 'rgba(120,100,88,0.7)';
         ctx.fillText(st.user ? '已开启自动同步' : '微信内打开可一键登录', c.x + c.w / 2, c.y + 186);
     }
 
@@ -173,7 +173,7 @@ function draw(ctx, state, session) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 10.5px ' + TT.font;
-    ctx.fillStyle = 'rgba(107,98,82,0.72)';
+    ctx.fillStyle = 'rgba(120,100,88,0.72)';
     var tip = st.pending
         ? '载入会用云端进度替换本机，操作不可撤销'
         : '存档只保存在你自己的账号下，别人看不到';

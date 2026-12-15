@@ -26,6 +26,9 @@ module.exports = {
     /* 模态弹窗：{ type:'offline', seconds, gain, capped } */
     modal: null,
 
+    /* 开宝箱演出：{ rarity, speciesId, speciesName, t, dur }，t 由渲染循环推进 */
+    chest: null,
+
     /* 系统弹层（底栏「系统」按钮）：sysArmed > 0 表示清档已上膛，倒计时到 0 解除 */
     sysOpen: false,
     sysArmed: 0,

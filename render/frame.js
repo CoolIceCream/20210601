@@ -1,19 +1,13 @@
 /* ============================================================
- * render/frame.js · 鱼缸的缸体（细线勾出来的那只缸）
+ * render/frame.js · 鱼缸的缸体（可爱卡通玻璃缸）
  *
- * 造型按手绘稿走：一条外轮廓把整块屏幕框住，
- * 上面一条横带放读数，下面一条横带放按钮，
- * 中间是玻璃，玻璃两侧各一条竖线当缸壁 —— 两线之间的 7px
- * 就是缸壁的厚度，这就是「鱼缸」的全部视觉语言。
- *
- * 早前那版是厚奶油框 + 独立底座，像相框，不像缸：
- * 厚度一过 10px，框就会自己变成主体，把水挤成一张照片。
- * 所以这里只用线，不用块。
+ * 统一卡通风格后，缸体外圈从深蓝墨换成浅浅的天空蓝，
+ * 缸沿画一圈奶白厚玻璃 + 可可棕描边，像一个圆润的玩具鱼缸。
+ * 顶部仍放读数卡，底部水面一路延伸到屏幕底，按钮浮在沙地上。
  *
  * 时间轴（见 render/canvas.js）：
  *   12 .. TANK_TOP      读数带
  *   TANK_TOP .. BOTTOM  水体（scene.js 负责，这里只补缸壁与暗影）
- *   BOTTOM .. H         按钮带
  * ============================================================ */
 
 var C = require('./canvas.js');
@@ -25,14 +19,13 @@ var TOP = C.TANK_TOP;
 var BOT = C.TANK_BOTTOM;
 var FX = C.FRAME_X;
 
-var WOOD = '#c8a45c';       /* 描金 */
-var LINE = 'rgba(200,164,92,'; /* 金线前缀（和风描边） */
+var INK = '#5a3b31';
 var CARD_X = 5;
 
 /* ---------------- 外轮廓 ---------------- */
 
-function drawCard(ctx) {
-    var r = 22;
+function drawCard(ctx, t) {
+    var r = 24;
     ctx.beginPath();
     ctx.moveTo(CARD_X, H);
     ctx.lineTo(CARD_X, 12 + r);
@@ -43,29 +36,35 @@ function drawCard(ctx) {
     ctx.closePath();
 
     var g = ctx.createLinearGradient(0, 0, 0, H);
-    U.stop(g, 0, '#202a48');
-    U.stop(g, 0.5, '#18213c');
-    U.stop(g, 1, '#111a30');
+    U.stop(g, 0, '#c9f1ff');
+    U.stop(g, 0.35, '#a8e4fa');
+    U.stop(g, 1, '#8ad9f5');
     ctx.fillStyle = g;
     ctx.fill();
 
-    ctx.strokeStyle = WOOD;
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
     ctx.stroke();
+
+    /* 顶部空出来的那一小段：画几枚半透明泡泡当装饰，
+     * 顶栏卡片压在上面时像漂在气泡里，不显得空 */
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    var bub = [[0.5, 16, 5], [0.56, 28, 3], [0.66, 12, 7], [0.73, 34, 4]];
+    for (var i = 0; i < bub.length; i++) {
+        var bx = W * bub[i][0] + Math.sin((t || 0) * 0.5 + i) * 3;
+        var by = bub[i][1];
+        ctx.beginPath();
+        ctx.arc(bx, by, bub[i][2], 0, 6.2832);
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
-/* ---------------- 上下两条分隔线 ---------------- */
-
-function hair(ctx, y, alpha) {
-    ctx.beginPath();
-    ctx.moveTo(CARD_X + 1, y);
-    ctx.lineTo(W - CARD_X - 1, y);
-    ctx.strokeStyle = LINE + alpha + ')';
-    ctx.lineWidth = 1.7;
-    ctx.stroke();
-}
-
-/* ---------------- 缸壁（玻璃两侧的竖线） ---------------- */
+/* ---------------- 缸壁（奶白厚玻璃 + 可可棕描边） ---------------- */
 
 function drawWalls(ctx) {
     for (var s = 0; s < 2; s++) {
@@ -73,8 +72,11 @@ function drawWalls(ctx) {
         ctx.beginPath();
         ctx.moveTo(x, TOP);
         ctx.lineTo(x, BOT);
-        ctx.strokeStyle = LINE + '0.62)';
-        ctx.lineWidth = 1.7;
+        ctx.strokeStyle = 'rgba(255,253,246,0.85)';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(90,59,49,0.5)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
     }
 }
@@ -84,32 +86,19 @@ function drawWalls(ctx) {
 /* 水面被缸盖压住、沙底被缸底托住，两道影让水看着是「装在里面」的 */
 function drawGlassShade(ctx) {
     var g = ctx.createLinearGradient(0, TOP, 0, TOP + 14);
-    U.stop(g, 0, 'rgba(6,10,28,0.30)');
-    U.stop(g, 1, 'rgba(6,10,28,0)');
+    U.stop(g, 0, 'rgba(40,30,50,0.16)');
+    U.stop(g, 1, 'rgba(40,30,50,0)');
     ctx.fillStyle = g;
     ctx.fillRect(FX, TOP, W - FX * 2, 14);
 
     var g2 = ctx.createLinearGradient(0, BOT - 16, 0, BOT);
-    U.stop(g2, 0, 'rgba(6,10,28,0)');
-    U.stop(g2, 1, 'rgba(6,10,28,0.26)');
+    U.stop(g2, 0, 'rgba(40,30,50,0)');
+    U.stop(g2, 1, 'rgba(40,30,50,0.12)');
     ctx.fillStyle = g2;
     ctx.fillRect(FX, BOT - 16, W - FX * 2, 16);
-
-    /* 贴着缸壁的一窄条暗，玻璃厚度就出来了 */
-    var g3 = ctx.createLinearGradient(FX, 0, FX + 9, 0);
-    U.stop(g3, 0, 'rgba(6,10,28,0.22)');
-    U.stop(g3, 1, 'rgba(6,10,28,0)');
-    ctx.fillStyle = g3;
-    ctx.fillRect(FX, TOP, 9, BOT - TOP);
-
-    var g4 = ctx.createLinearGradient(W - FX, 0, W - FX - 9, 0);
-    U.stop(g4, 0, 'rgba(6,10,28,0.22)');
-    U.stop(g4, 1, 'rgba(6,10,28,0)');
-    ctx.fillStyle = g4;
-    ctx.fillRect(W - FX - 9, TOP, 9, BOT - TOP);
 }
 
-/* 一道很淡的斜反光：像手绘稿里玻璃上随手画的那道高光 */
+/* 一道很淡的斜反光：像卡通玻璃上的高光 */
 function drawGlare(ctx) {
     ctx.save();
     ctx.beginPath();
@@ -120,33 +109,41 @@ function drawGlare(ctx) {
     ctx.closePath();
     var g = ctx.createLinearGradient(FX + 16, 0, FX + 44, 0);
     U.stop(g, 0, 'rgba(255,255,255,0)');
-    U.stop(g, 0.5, 'rgba(255,255,255,0.16)');
+    U.stop(g, 0.5, 'rgba(255,255,255,0.18)');
     U.stop(g, 1, 'rgba(255,255,255,0)');
     ctx.fillStyle = g;
     ctx.fill();
     ctx.restore();
 }
 
-/* 底色要先铺：水画在它上面，所以分成 base / draw 两步。
- * 外圈那道木色是必须的 —— 水面只画在玻璃里，
- * 屏幕边缘这几个像素不铺满，真机上会留下上一帧的残影。 */
-function base(ctx) {
+/* 缸沿：玻璃四周一圈奶白厚边，再压一条可可棕细线，圆润像玩具缸 */
+function drawRim(ctx) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,253,246,0.92)';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(FX + 1, TOP + 1, W - FX * 2 - 2, BOT - TOP - 2);
+    ctx.strokeStyle = 'rgba(90,59,49,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(FX + 3.5, TOP + 2.5, W - FX * 2 - 7, BOT - TOP - 5);
+    ctx.restore();
+}
+
+/* 底色要先铺：水画在它上面，所以分成 base / draw 两步。 */
+function base(ctx, t) {
     var wall = ctx.createLinearGradient(0, 0, 0, H);
-    U.stop(wall, 0, '#101830');
-    U.stop(wall, 1, '#080d1e');
+    U.stop(wall, 0, '#bfeeff');
+    U.stop(wall, 1, '#8bdaf4');
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, H);
 
-    drawCard(ctx);
+    drawCard(ctx, t);
 }
 
 function draw(ctx) {
     drawGlassShade(ctx);
     drawGlare(ctx);
     drawWalls(ctx);
-    hair(ctx, TOP, 0.7);
-    /* 底部分隔线跟着底栏一起删掉了：缸体一直延伸到底，
-     * 再横一条金线会把「水到底」这句话说成「这里有个底座」 */
+    drawRim(ctx);
 }
 
 module.exports = {

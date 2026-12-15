@@ -69,7 +69,7 @@ function drawEgg(ctx, cx, cy, w, h, ready, twin, t) {
     ctx.ellipse(0, 0, w / 2, h / 2, 0, 0, 6.2832);
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = ready ? TT.gold : 'rgba(184,144,78,0.55)';
+    ctx.strokeStyle = ready ? TT.gold : 'rgba(90,59,49,0.55)';
     ctx.lineWidth = ready ? 2 : 1.4;
     ctx.stroke();
 
@@ -93,13 +93,13 @@ function drawEgg(ctx, cx, cy, w, h, ready, twin, t) {
 }
 
 function drawMask(ctx) {
-    ctx.fillStyle = 'rgba(6,10,24,0.74)';
+    ctx.fillStyle = 'rgba(60,42,32,0.74)';
     ctx.fillRect(0, 0, W, H);
 }
 
 function drawCard(ctx, c) {
     ctx.save();
-    ctx.shadowColor = 'rgba(4,8,20,0.7)';
+    ctx.shadowColor = 'rgba(60,40,28,0.7)';
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
@@ -148,7 +148,7 @@ function drawHatch(ctx, state, session, c) {
 
     ctx.textAlign = 'right';
     ctx.font = '600 9.5px ' + TT.font;
-    ctx.fillStyle = 'rgba(107,98,82,0.42)';
+    ctx.fillStyle = 'rgba(120,100,88,0.42)';
     ctx.fillText('到点自动进鱼篓', c.x + c.w - 14, c.y + L.BR_SLOT_LABEL_Y);
 
     for (var i = 0; i < total; i++) {
@@ -157,7 +157,7 @@ function drawHatch(ctx, state, session, c) {
 
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2,
-            ink: e && e.ready ? TT.gold : 'rgba(184,144,78,0.26)',
+            ink: e && e.ready ? TT.gold : 'rgba(90,59,49,0.26)',
             lw: e && e.ready ? 2 : 1.5
         });
 
@@ -166,7 +166,7 @@ function drawHatch(ctx, state, session, c) {
             ctx.save();
             ctx.beginPath();
             ctx.ellipse(r.x + r.w / 2, r.y + 24, 10, 13, 0, 0, 6.2832);
-            ctx.strokeStyle = 'rgba(184,144,78,0.2)';
+            ctx.strokeStyle = 'rgba(90,59,49,0.2)';
             ctx.lineWidth = 1.5;
             ctx.stroke();
             ctx.restore();
@@ -174,7 +174,7 @@ function drawHatch(ctx, state, session, c) {
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.font = '600 9.5px ' + TT.font;
-            ctx.fillStyle = 'rgba(107,98,82,0.3)';
+            ctx.fillStyle = 'rgba(120,100,88,0.3)';
             ctx.fillText('空位', r.x + r.w / 2, r.y + 48);
             continue;
         }
@@ -184,7 +184,7 @@ function drawHatch(ctx, state, session, c) {
         /* 进度条：贴格子下沿 */
         var bw = r.w - 16;
         rr(ctx, r.x + 8, r.y + r.h - 8, bw, 3.5, 1.75);
-        ctx.fillStyle = 'rgba(74,58,32,0.2)';
+        ctx.fillStyle = 'rgba(90,59,49,0.2)';
         ctx.fill();
         rr(ctx, r.x + 8, r.y + r.h - 8, Math.max(2, bw * e.progress), 3.5, 1.75);
         ctx.fillStyle = e.ready ? TT.gold : TT.sky;
@@ -208,7 +208,7 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 
     Th.card(ctx, r.x, r.y, r.w, r.h, {
         r: 16, depth: 3,
-        ink: f ? (fatigue > 0 ? 'rgba(184,144,78,0.34)' : TT.gold) : 'rgba(184,144,78,0.26)',
+        ink: f ? (fatigue > 0 ? 'rgba(90,59,49,0.34)' : TT.gold) : 'rgba(90,59,49,0.26)',
         lw: f ? 2 : 1.6
     });
 
@@ -249,7 +249,7 @@ function drawParentSlot(ctx, state, session, k, fishId) {
     /* 缩略图 */
     ctx.save();
     rr(ctx, r.x + 8, r.y + 24, 44, 44, 12);
-    ctx.fillStyle = 'rgba(74,58,32,0.16)';
+    ctx.fillStyle = 'rgba(90,59,49,0.16)';
     ctx.fill();
     ctx.restore();
     art.drawThumb(ctx, sp.id, r.x + 10, r.y + 26, 40, 40, { t: state.t, phase: k * 1.7 });
@@ -296,7 +296,7 @@ function drawParentSlot(ctx, state, session, k, fishId) {
         var tx = r.x + 58 + i * 54;
         var ty = r.y + r.h - 14;
         rr(ctx, tx, ty - 7, 50, 14, 7);
-        ctx.fillStyle = (cfg.traits.lvBg || [])[lv] || 'rgba(184,144,78,0.14)';
+        ctx.fillStyle = (cfg.traits.lvBg || [])[lv] || 'rgba(90,59,49,0.14)';
         ctx.fill();
         ctx.textAlign = 'center';
         ctx.font = '700 9px ' + TT.font;
@@ -310,7 +310,7 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 function drawPreview(ctx, state, session, c, chk) {
     var r = L.breedPreviewRect();
     rr(ctx, r.x, r.y, r.w, r.h, 10);
-    ctx.fillStyle = 'rgba(74,58,32,0.12)';
+    ctx.fillStyle = 'rgba(90,59,49,0.12)';
     ctx.fill();
 
     ctx.textBaseline = 'middle';
@@ -366,14 +366,14 @@ function drawGo(ctx, session, c, chk) {
         bottom: on ? TT.greenBottom : TT.greyBottom,
         deep: on ? TT.greenDeep : TT.greyDeep,
         r: 18, depth: on ? 4 : 2,
-        ink: on ? TT.goldDeep : 'rgba(184,144,78,0.24)',
+        ink: on ? TT.goldDeep : 'rgba(90,59,49,0.24)',
         lw: 2.2, gloss: on
     });
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 14px ' + TT.font;
-    ctx.fillStyle = on ? TT.textOnDark : 'rgba(107,98,82,0.4)';
+    ctx.fillStyle = on ? TT.textOnDark : 'rgba(120,100,88,0.4)';
     ctx.fillText(on ? '开始繁育' : (chk.text || '还不能繁育'), r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
@@ -457,14 +457,14 @@ function drawPicker(ctx, state, session) {
     if (pool.length > maxShow) {
         ctx.textAlign = 'center';
         ctx.font = '600 9.5px ' + TT.font;
-        ctx.fillStyle = 'rgba(107,98,82,0.5)';
+        ctx.fillStyle = 'rgba(120,100,88,0.5)';
         ctx.fillText('还有 ' + (pool.length - maxShow) + ' 条未显示', c.x + c.w / 2,
             L.pickRowRect(n - 1).y + 58);
     }
 
     ctx.textAlign = 'center';
     ctx.font = '600 10px ' + TT.font;
-    ctx.fillStyle = 'rgba(107,98,82,0.46)';
+    ctx.fillStyle = 'rgba(120,100,88,0.46)';
     ctx.fillText('Σlv 越高越值钱 · 同种繁育升级率 33%', c.x + c.w / 2, c.y + c.h - 78);
 
     /* 底部关闭 */
@@ -498,7 +498,7 @@ function draw(ctx, state, session) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 10px ' + TT.font;
-    ctx.fillStyle = 'rgba(107,98,82,0.46)';
+    ctx.fillStyle = 'rgba(120,100,88,0.46)';
     ctx.fillText('产出的蛋进仓库鱼卵 · 在仓库点「孵化」才占培育位',
         c.x + c.w / 2, c.y + L.BR_HINT_Y);
 

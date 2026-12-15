@@ -50,14 +50,14 @@ function draw(ctx, state, session) {
     ctx.save();
 
     /* 遮罩：点外面也能关，所以整屏都要拦光 */
-    ctx.fillStyle = 'rgba(6,10,24,0.72)';
+    ctx.fillStyle = 'rgba(60,42,32,0.72)';
     ctx.fillRect(0, 0, W, H);
 
     var c = L.sysCardRect();
 
     /* 牌匾：宣纸 + 描金，跟离线弹窗同一套 */
     ctx.save();
-    ctx.shadowColor = 'rgba(4,8,20,0.7)';
+    ctx.shadowColor = 'rgba(60,40,28,0.7)';
     ctx.shadowBlur = 22;
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
@@ -77,7 +77,7 @@ function draw(ctx, state, session) {
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('卡通鱼缸 · 自动存档', c.x + c.w / 2, c.y + 62);
 
-    line(ctx, c.x + 26, c.y + 84, c.x + c.w - 26, c.y + 84, 'rgba(184,144,78,0.35)');
+    line(ctx, c.x + 26, c.y + 84, c.x + c.w - 26, c.y + 84, 'rgba(90,59,49,0.35)');
 
     /* 三行状态 */
     var seen = codexLib.foundCount(state);
@@ -98,11 +98,11 @@ function draw(ctx, state, session) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = '800 13px ' + TT.font;
-    ctx.fillStyle = usable ? TT.text : 'rgba(107,98,82,0.7)';
+    ctx.fillStyle = usable ? TT.text : 'rgba(120,100,88,0.7)';
     ctx.fillText('云存档', cr.x + 16, cr.y + cr.h / 2);
 
     var csText = '未登录';
-    var csColor = 'rgba(107,98,82,0.75)';
+    var csColor = 'rgba(120,100,88,0.75)';
     if (!usable) {
         csText = '仅网页版';
     } else if (cs.busy) {
@@ -130,7 +130,7 @@ function draw(ctx, state, session) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 11px ' + TT.font;
-    ctx.fillStyle = session.sysArmed > 0 ? TT.coral : 'rgba(107,98,82,0.72)';
+    ctx.fillStyle = session.sysArmed > 0 ? TT.coral : 'rgba(120,100,88,0.72)';
     ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档只清本机，云端存档不受影响',
         c.x + c.w / 2, c.y + 252);
 
