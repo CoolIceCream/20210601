@@ -211,6 +211,24 @@ test('饥饿进食：饿鱼会追食，吃到后饱食与成长一起涨', funct
     return '饱食 20 → ' + a.fish.hunger.toFixed(1) + ' · 成长 60 → ' + a.fish.growth.toFixed(1);
 });
 
+test('游动节奏：巡游里有冲刺段（0.26 冲-滑）', function () {
+    var s = stateModule.bootstrapFresh();
+    var f = s.fish[0];
+    f.growth = 100;
+    f.hunger = 100;
+    f.mood = 100;
+    var lo = 1e9, hi = 0;
+    for (var i = 0; i < 700; i++) {
+        sim.step(s, 0.02, VP);
+        if (i < 40) continue;
+        var sp = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
+        if (sp < lo) lo = sp;
+        if (sp > hi) hi = sp;
+    }
+    assert(hi > lo * 1.6, '应有明显冲刺/滑行速度差，lo=' + lo.toFixed(1) + ' hi=' + hi.toFixed(1));
+    return '巡游 ' + lo.toFixed(0) + ' → 冲刺 ' + hi.toFixed(0) + ' px/s';
+});
+
 test('自然成长：不喂食也会随时间长大', function () {
     var s = stateModule.bootstrapFresh();
     var f = s.fish[0];

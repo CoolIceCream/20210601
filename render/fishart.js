@@ -93,7 +93,7 @@ function spriteRecord(name) {
         return spriteCache[name];
     }
     img.src = artAssets.get(name);
-    rec = spriteCache[name] = { img: img, tinted: {} };
+    rec = spriteCache[name] = { img: img, styled: {} };
     return rec;
 }
 
@@ -101,52 +101,75 @@ function spriteReady(img) {
     return !!(img && (img.naturalWidth || img.width) > 0);
 }
 
-/* 进化体的染色版：同一张图 + 同一个颜色只做一次 */
-function spriteTinted(rec, tint) {
-    if (rec.tinted[tint]) return rec.tinted[tint];
+/* 贴图预处理（每个物种只做一次，缓存在 rec 上）：
+ *   · tint   进化体染色（半透明金）
+ *   · 体积光 顶部暖光 → 底部水色暗部，再叠一团左上柔光；
+ *            平涂贴图被水色和光影包一层，不会再像硬邦邦的纸片。
+ * 离屏画布不可用时退回原图（Node 测试/老机型）。 */
+function spriteStyled(rec, tint) {
+    var key = tint || '_plain';
+    if (rec.styled && rec.styled[key]) return rec.styled[key];
+    if (!rec.styled) rec.styled = {};
     var w = rec.img.naturalWidth || rec.img.width;
     var h = rec.img.naturalHeight || rec.img.height;
     var cv = platform.createOffscreenCanvas(w, h);
     var c = cv && cv.getContext ? cv.getContext('2d') : null;
-    if (!c) {
-        rec.tinted[tint] = rec.img;
-        return rec.img;
-    }
+    if (!c) return rec.img;
     c.drawImage(rec.img, 0, 0);
     c.globalCompositeOperation = 'source-atop';
-    c.fillStyle = tint;
+    if (tint) {
+        c.fillStyle = tint;
+        c.fillRect(0, 0, w, h);
+    }
+    var g = c.createLinearGradient(0, 0, 0, h);
+    U.stop(g, 0, 'rgba(255,246,214,0.16)');
+    U.stop(g, 0.42, 'rgba(255,255,255,0)');
+    U.stop(g, 0.72, 'rgba(36,116,148,0.06)');
+    U.stop(g, 1, 'rgba(14,64,98,0.22)');
+    c.fillStyle = g;
     c.fillRect(0, 0, w, h);
-    rec.tinted[tint] = cv;
+    var rg = c.createRadialGradient(w * 0.42, h * 0.20, 1, w * 0.42, h * 0.20, w * 0.40);
+    U.stop(rg, 0, 'rgba(255,250,230,0.18)');
+    U.stop(rg, 1, 'rgba(255,250,230,0)');
+    c.fillStyle = rg;
+    c.fillRect(0, 0, w, h);
+    c.globalCompositeOperation = 'source-over';
+    rec.styled[key] = cv;
     return cv;
 }
 
-/* ---------------- 贴图游动：绕枢轴的分段摆动（0.24.0） ----------------
- * 0.22 的版本把贴图切成竖片、每片只做上下平移，像一排被拨动的百叶窗：
- * 身体是直的、只有边缘在抖，看起来发僵。
+/* ---------------- 贴图游动：沿脊柱的连续弯曲（0.26.0） ----------------
+ * 0.22 把贴图切成竖片、每片只做上下平移，像一排被拨动的百叶窗；
+ * 0.24 改成每片绕尾部枢轴各自旋转，片与片之间会张开楔形缝、
+ * 整条鱼像被掰弯的纸偶——「纸片感」的主要来源。
  *
- * 现在每片绕身体前部的枢轴转一个很小的角度：
- *   theta(u, t) = bend × u^1.6 × [sin(φ) + 0.22 sin(2φ + 0.6)]
+ * 现在让整条贴图沿一条「脊柱曲线」变形：
+ *   y(u, t) = A × u^1.55 × [sin(φ) + 0.26 sin(2φ + 0.5)]
  *   φ = wt - u × wave
- * u=0 是鱼头、u=1 是尾尖。头几乎不动，越往尾转得越多，尾鳍真的
- * 在左右「扫」而不是上下错位；二次谐波让摆动不那么机械正弦。
- * 切片足够细（22 片）+ 相邻片重叠，接缝看不出来。 */
+ * u=0 是鱼头（不动），u=1 是尾尖（摆幅最大），相位从头往尾推，
+ * 每片只沿 y 平移固定宽度的一列、相邻列大幅重叠 —— 没有旋转、
+ * 没有楔形缝，身体是一条连贯的 S 形曲线，尾巴有真实的跟随滞后。 */
 function drawSpriteWave(ctx, img, box, o, t, ph, st, slices) {
     var iw = img.naturalWidth || img.width;
     var ih = img.naturalHeight || img.height;
     if (!iw || !ih) return;
 
     st = st || STYLE.gold_fish;
-    var n = slices || (box > 92 ? 24 : 16);
+    var n = slices || (box > 92 ? 30 : 22);
     var sw = iw / n;
+    var w = box / n;
     var wag = o.wag == null ? 0.8 : o.wag;
 
     /* 摆尾频率：游得越快、尾巴越大的鱼摆得越开 */
-    var wt = t * (4.1 + wag * 2.2) * (st.freq || 1) + ph;
+    var wt = t * (4.6 + wag * 3.2) * (st.freq || 1) + ph;
+    var waveLen = st.wave || 3.2;
 
-    /* 尾尖最大转角（弧度）：0.24.0 加大到 16°~23°，
-     * 之前 11° 左右只看得见尾巴尖抖，整条鱼像贴纸平移。 */
-    var bend = (0.17 + 0.115 * wag) * (st.wag || 1);
-    if (bend > 0.40) bend = 0.40;
+    /* 尾尖最大摆幅（以体长 box 为基准） */
+    var amp = box * (0.045 + 0.085 * Math.min(1.35, wag)) * (st.wag || 1);
+    if (amp > box * 0.16) amp = box * 0.16;
+    var p = 1.9;
+    /* 转身 C 形打弯：尾巴先往内侧甩一下再回正，过渡不再像硬翻纸片 */
+    var turnBend = (o.turn || 0) * box * 0.13;
 
     /* 整条鱼的水中起伏 + 左右轻晃（不是只有尾巴动） */
     var baseAmp = box * 0.06 * (0.5 + wag * 0.5) * (st.bob || 1);
@@ -157,41 +180,22 @@ function drawSpriteWave(ctx, img, box, o, t, ph, st, slices) {
     var chew = o.chew || 0;
     var surge = chew ? Math.sin(wt * 2.1) * box * 0.022 * chew : 0;
 
-    var pivotX = box * 0.10;
-    var waveLen = st.wave || 3.2;
-
     for (var i = 0; i < n; i++) {
-        var sx = i * sw;
-        /* 素材朝左：源图最左那条是尾，映射到局部坐标的 -box/2 */
-        var lx = -box / 2 + (iw - (sx + sw)) / iw * box;
-        var w = sw / iw * box;
-        var u = (box / 2 - (lx + w / 2)) / box;
-        if (u < 0) u = 0;
-        if (u > 1) u = 1;
-
+        var u = (i + 0.5) / n;
         var phi = wt - u * waveLen;
-        var wave = Math.sin(phi) + 0.26 * Math.sin(phi * 2 + 0.5);
-        /* 1.35 次幂：前半身也跟着弯一点，不再只有尾巴在动 */
-        var theta = bend * Math.pow(u, 1.35) * wave;
+        var wave = Math.sin(phi) + 0.26 * Math.sin(2 * phi + 0.5);
+        var y = amp * Math.pow(u, p) * wave + turnBend * Math.pow(u, 2.0);
 
         var dx0 = swayX + surge * (1 - u * 0.35);
-        /* 外层 ctx.scale(-1,1) 已经把坐标镜像：数学局部 x=lx 的片要画在 -(lx+w)。
-         * 相邻片重叠 1px 左右，转身/摆动时不会露出透明细缝 */
-        var drawX = -(lx + w);
-        var ov = w * 0.36 + 0.9;
-
-        if (theta > -0.002 && theta < 0.002) {
-            ctx.drawImage(img, sx, 0, sw, ih,
-                drawX - ov * 0.5 + dx0, -box / 2 + bodyBob, w + ov, box);
-        } else {
-            ctx.save();
-            ctx.translate(-pivotX + dx0, bodyBob);
-            ctx.rotate(theta);
-            ctx.translate(pivotX, 0);
-            ctx.drawImage(img, sx, 0, sw, ih,
-                drawX - ov * 0.5, -box / 2, w + ov, box);
-            ctx.restore();
-        }
+        /* 素材朝左（source 左 = 鱼头）：外层 ctx.scale(-1,1) 之后，
+         * ctx 坐标 -box/2 是头、+box/2 是尾。每片按原顺序排开，
+         * 列间重叠 0.55 列宽度，弯曲时不会露出透明细缝。
+         * 只做竖向位移、不逐片旋转：塞满重叠后轮廓是一条连续曲线，
+         * 不会像纸偶关节那样出现锯齿和楔形缝。 */
+        var cx = -box / 2 + (i + 0.5) * w + dx0;
+        var ov = w * 0.55 + 0.8;
+        ctx.drawImage(img, i * sw, 0, sw, ih,
+            cx - w / 2 - ov / 2, -box / 2 + bodyBob + y, w + ov, box);
     }
 }
 
@@ -210,7 +214,9 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
 
     var img = rec.img;
     if (evo > 0 && evo < 3) {
-        img = spriteTinted(rec, 'rgba(255,214,110,0.12)');
+        img = spriteStyled(rec, 'rgba(255,214,110,0.12)');
+    } else {
+        img = spriteStyled(rec, '');
     }
 
     var box = Math.round(L * 1.9 * (st.scale || 1));
@@ -224,8 +230,8 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
     var chewPulse = chew ? Math.sin(t * 19 + ph) * 0.06 * chew : 0;
     /* 划水伸缩：尾巴发力时身体沿游向轻轻拉长，和摆尾同频 */
     var wag0 = o.wag == null ? 0.8 : o.wag;
-    var wt0 = t * (4.1 + wag0 * 2.2) * (st.freq || 1) + ph;
-    var swim = Math.sin(wt0 - 0.5) * 0.030;
+    var wt0 = t * (4.6 + wag0 * 3.2) * (st.freq || 1) + ph;
+    var swim = Math.sin(wt0 - 0.5) * 0.036;
     /* 物种比例：梭形鱼拉长压扁、圆胖鱼收窄拔高 */
     ctx.scale((1 + br + chewPulse) * (st.sx || 1) * (1 + swim),
         (1 - br * 0.8 + chewPulse * 0.6) * (st.sy || 1) * (1 - swim * 0.55));
@@ -267,6 +273,11 @@ var CREAM = '#fffdf3';
 
 function rgbOf(hex) {
     var s = hex.replace('#', '');
+    if (hex.indexOf('rgb') === 0) {
+        var m = hex.match(/\d+/g) || [0, 0, 0];
+        return [Number(m[0]) || 0, Number(m[1]) || 0, Number(m[2]) || 0];
+    }
+    if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
     return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
 }
 
@@ -690,7 +701,7 @@ function drawSpriteThumb(ctx, sp, x, y, w, h, evo, opt) {
     var rec = spriteRecord(name);
     if (!rec || rec.fail || !spriteReady(rec.img)) return false;
 
-    var img = rec.img;
+    var img = spriteStyled(rec, '');
     var iw = img.naturalWidth || img.width;
     var ih = img.naturalHeight || img.height;
     var s = Math.min(w / iw, h / ih);

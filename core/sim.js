@@ -245,7 +245,19 @@ function updateFish(state, f, dt, vp) {
         var m2 = Math.sqrt(f.tx * f.tx + f.ty * f.ty) || 1;
         wantX = f.tx / m2;
         wantY = f.ty / m2;
-        speed = speedBase * (f.hunger < 25 ? 0.6 : 1);
+        /* 0.26.0 游动节奏：慢速巡游 + 突然摆尾窜一下的「冲-滑」循环，
+         * 路线带一点弧度，不再像贴纸沿着直线匀速平移。
+         * 纯时间/相位函数（不改存档结构），同一时刻结果可复现。 */
+        var cyc = ((state.t + f.phase * 2.3) / (3.2 + (f.phase % 1) * 1.8)) % 1;
+        if (cyc < 0) cyc += 1;
+        var dart = cyc < 0.18 ? Math.sin(cyc / 0.18 * Math.PI) : 0;
+        var arc = Math.sin(state.t * 0.62 + f.phase * 2.1) * (0.14 + dart * 0.20);
+        var ca = Math.cos(arc), sa = Math.sin(arc);
+        var rx = wantX * ca - wantY * sa;
+        wantY = wantX * sa + wantY * ca;
+        wantX = rx;
+        speed = speedBase * (f.hunger < 25 ? 0.6 : 1) *
+            (0.72 + dart * 1.15 + Math.sin(state.t * 0.9 + f.phase) * 0.08);
     }
 
     /* 鱼群分离：所有鱼都冲向同一粒饲料时会叠成一坨，

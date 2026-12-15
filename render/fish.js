@@ -35,8 +35,8 @@ function facingOf(f, t) {
     var k = f._turnAt == null ? 1 : (t - f._turnAt) / TURN_SEC;
     if (k >= 1) return f._face;
     if (k <= 0) return f._face;
-    /* 1 → 0.38 → 1 的横向挤压 */
-    var s = 1 - 0.62 * Math.sin(Math.PI * k);
+    /* 1 → 0.50 → 1 的横向挤压（别压得太薄，否则像纸片翻面） */
+    var s = 1 - 0.50 * Math.sin(Math.PI * k);
     /* 前一半还是旧朝向，过了中点才换向 */
     var sign = k < 0.5 ? -f._face : f._face;
     return sign * s;
@@ -346,6 +346,64 @@ function drawEvoSparkles(ctx, f, L, t, ph) {
     ctx.restore();
 }
 
+/* 鱼的软阴影：贴图本身是平涂的，直接叠在亮蓝水面上像贴纸。
+ * 在身体正下方补两圈低透明度椭圆（外圈大而淡、内圈小而深），
+ * 把鱼「压」进水里，有光影落点，游起来也不再是悬空的纸片。 */
+function drawShadow(ctx, f, L, st, bob) {
+    var w = L * 0.56 * (st.sx || 1);
+    var h = Math.max(3.2, L * 0.12);
+    var cx = f.x - (f._face < 0 ? -1 : 1) * L * 0.04;
+    var cy = f.y + L * 0.40 + bob * 0.45;
+    ctx.save();
+    ctx.fillStyle = 'rgba(10,48,74,0.085)';
+    ctx.beginPath();
+    U.ellipse(ctx, cx, cy, w, h, 0);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(10,44,68,0.09)';
+    ctx.beginPath();
+    U.ellipse(ctx, cx, cy, w * 0.58, h * 0.6, 0);
+    ctx.fill();
+    ctx.restore();
+}
+
+/* 冲刺尾流：鱼突然加速时，尾后拖出一串小水泡，速度越快越明显 */
+function drawWake(ctx, f, L, dir, bob, t, ph, speed) {
+    if (speed < 52) return;
+    var k = Math.min(1, (speed - 52) / 45);
+    ctx.save();
+    for (var i = 0; i < 3; i++) {
+        var p = frac(t * 1.8 + ph * 0.37 + i * 0.34);
+        var a = Math.sin(Math.PI * p) * 0.36 * k;
+        if (a < 0.03) continue;
+        var wx = f.x - dir * (L * (0.56 + p * 0.50));
+        var wy = f.y + bob + Math.sin(p * 5 + ph + i * 1.7) * L * 0.10;
+        var r = (1.2 + i * 0.5) * (0.6 + p * 0.7);
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(wx, wy, r, 0, 6.2832);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+/* 鱼背上的流动水光：一点点会呼吸的湿亮高光，让平涂贴图有「水面反光」 */
+function drawSheen(ctx, f, L, dir, st, bob, t, ph, tilt) {
+    var sx = st.sx || 1, sy = st.sy || 1;
+    var a = 0.10 + 0.05 * Math.sin(t * 1.6 + ph * 1.3);
+    if (a < 0.04) return;
+    ctx.save();
+    ctx.translate(f.x + dir * L * 0.05 * sx, f.y + bob - L * 0.21 * sy);
+    ctx.rotate(dir * (tilt || 0) - 0.22);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,252,236,' + a.toFixed(3) + ')';
+    ctx.beginPath();
+    U.ellipse(ctx, 0, 0, L * 0.25 * sx, Math.max(1.4, L * 0.05), 0);
+    ctx.fill();
+    ctx.restore();
+}
+
 function drawOne(ctx, f, t) {
     var L = fishLib.sizeOf(f);
     var speed = Math.sqrt(f.vx * f.vx + f.vy * f.vy);
@@ -353,6 +411,10 @@ function drawOne(ctx, f, t) {
     var st = art.styleOf(f.speciesId);
     var flip = facingOf(f, t);
     var dir = flip >= 0 ? 1 : -1;
+    /* 转身中的时间进度（0→1）：给身体加一点「甩尾打弯」的过渡 */
+    var tk = f._turnAt == null ? 1 : (t - f._turnAt) / TURN_SEC;
+    var turnAmt = tk > 0 && tk < 1 ? Math.sin(Math.PI * tk) : 0;
+    var turnSign = tk < 0.5 ? -1 : 1;
 
     /* 吃到了没：饱食度比上一帧明显涨了，就记一下时间（只存渲染对象上） */
     var h = f.hunger == null ? 0 : f.hunger;
@@ -368,15 +430,24 @@ function drawOne(ctx, f, t) {
     /* 吃食时开心地蹦一下 */
     if (chew > 0) bob += Math.sin(Math.min(1, eatT / 0.3) * Math.PI) * 3 * (st.bob || 1);
 
+    /* 软阴影先落水，再画拖尾、吐泡、鱼身 */
+    drawShadow(ctx, f, L, st, bob);
+    drawWake(ctx, f, L, dir, bob, t, ph, speed);
     /* 鱼身后的特效先画：专属拖尾、进化星星、吐泡泡 */
     drawTrail(ctx, f, L, dir, bob, t, ph, speed);
     if (fishLib.evoOf(f) >= 2) drawEvoSparkles(ctx, f, L, t, ph);
     drawBubbleStream(ctx, f, L, dir, bob, t, ph);
 
-    /* 摆尾「划水」节奏：除了游速，再叠一点慢速的发力/滑行起伏 */
+    /* 摆尾「划水」节奏：慢悠悠巡游时轻摆，冲刺时幅度和频率一起拉满 */
     var stroke = 0.10 * Math.sin(t * 0.72 + ph * 2.0);
-    var wag = 0.45 + Math.min(speed / 140, 0.85) + stroke;
-    if (wag < 0.24) wag = 0.24;
+    var wag = 0.36 + Math.min(speed / 95, 1.05) + stroke * 0.8;
+    if (wag < 0.30) wag = 0.30;
+    if (wag > 1.40) wag = 1.40;
+
+    var tilt = U.clamp(f.vy / 140, -0.45, 0.45) + Math.sin(t * 1.15 + ph * 0.9) * 0.025;
+    var roll = Math.sin(t * 0.86 + ph * 1.3) * 0.05 * (st.roll || 1) +
+        Math.sin(t * 0.47 + ph * 0.6) * 0.018 * (st.roll || 1) +
+        turnAmt * 0.13 * turnSign;
 
     ctx.save();
     /* 悬停时也有一点前后轻晃（只改绘制位置，不干扰点击坐标） */
@@ -389,11 +460,12 @@ function drawOne(ctx, f, t) {
         phase: ph,
         dir: dir,
         flip: flip,
-        tilt: U.clamp(f.vy / 140, -0.45, 0.45) + Math.sin(t * 1.15 + ph * 0.9) * 0.025,
+        tilt: tilt,
         /* 慢摇：和摆尾、呼吸的频率错开，幅度由物种决定 */
-        roll: Math.sin(t * 0.86 + ph * 1.3) * 0.05 * (st.roll || 1) +
-            Math.sin(t * 0.47 + ph * 0.6) * 0.018 * (st.roll || 1),
+        roll: roll,
         wag: wag,
+        /* 转身时把尾巴向内侧甩一下，别像贴纸直接翻面 */
+        turn: turnAmt * turnSign,
         belly: f.belly || 0,
         growth: f.growth,
         hunger: f.hunger,
@@ -403,6 +475,8 @@ function drawOne(ctx, f, t) {
         glow: fishLib.traitSumOf(f) >= 4
     });
     ctx.restore();
+
+    drawSheen(ctx, f, L, dir, st, bob, t, ph, tilt);
 
     /* 吃到东西时嘴边飘出小爱心 */
     if (eatT >= 0 && eatT < 0.85) drawEatHearts(ctx, f, L, dir, bob, eatT);

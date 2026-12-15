@@ -417,7 +417,6 @@ function draw(ctx, state, decor) {
     ctx.fillRect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
 
     drawSurface(ctx, t);
-    drawLightBeams(ctx, t);
     drawMotes(ctx, decor);
     drawPlants(ctx, decor, t, 0);
     drawGround(ctx, decor);
@@ -425,6 +424,9 @@ function draw(ctx, state, decor) {
     drawPlants(ctx, decor, t, 1);
     drawFoods(ctx, state);
     fishRender.drawAll(ctx, state);
+    /* 光柱压在鱼身之上：让鱼真的泡在水里受光，
+     * 而不是贴在背景前的一张平图（0.26.0） */
+    drawLightBeams(ctx, t);
     drawBubbles(ctx, state);
     drawSakura(ctx, t);
 
