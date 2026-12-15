@@ -326,7 +326,9 @@ function handleSheet(x, y, env) {
                 if (re.reason === 'poor') session.showToast('鱼币不够');
                 else if (re.reason === 'full') session.showToast('鱼位满了，去升仓库扩位');
             } else {
-                /* 抽到了：弹开宝箱演出（买鱼卵 = 开宝箱） */
+                /* 抽到了：先把相机移到新鱼所在的那一段，再弹开宝箱演出 */
+                var nf = state.fish.length ? state.fish[state.fish.length - 1] : null;
+                if (nf) view.focusOn(nf.x);
                 session.chest = chestRender.start(st.rarity, re.species.id, re.species.name);
             }
             return;
@@ -417,6 +419,8 @@ function runBagAction(env, key) {
         if (!mv.ok) session.showToast('鱼缸满了，先清出鱼位');
         else {
             session.bagSels = [];
+            /* 新放进缸的鱼可能在屏幕外的水域，镜头跟过去 */
+            if (state.fish.length) view.focusOn(state.fish[state.fish.length - 1].x);
             session.showToast('放进鱼缸 · 点鱼可查看');
         }
         return;
@@ -761,6 +765,8 @@ function tap(x, y, env) {
                 return;
             }
             env.sim.setActiveTank(state, ti, C.viewport);
+            /* 换缸后相机回到新缸最左端，免得停在上一个缸滑到的位置 */
+            view.reset();
             return;
         }
     }
@@ -899,7 +905,8 @@ function attach(env) {
         var moved = dist(p, { clientX: drag.x, clientY: drag.y });
         if (moved < 8) return;
 
-        /* 单指在玻璃里滑动 = 平移（放大后才有实际位移，clamp 会兜住）。
+        /* 单指在玻璃里滑动 = 平移（0.24.0 起 1× 就能沿宽鱼缸左右滑；
+         * 放大后上下左右都能滑，clamp 会兜住边界）。
          * 一旦判定为拖动，这次抬手就不再当成点击（不会误撒食/误卖鱼）。 */
         var dx = p.clientX - drag.x;
         var dy = p.clientY - drag.y;

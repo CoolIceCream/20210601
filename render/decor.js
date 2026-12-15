@@ -35,6 +35,8 @@ function makeCoral(x, kind) {
 
 function build(W, H, ground, corals, top) {
     var d = { plants: [], pebbles: [], motes: [], corals: [] };
+    /* 宽鱼缸（W = 世界的 3 屏宽）里装饰总数按宽度放大，每屏密度不变 */
+    var k = Math.max(1, W / 390);
 
     var n = Math.round(W / 38) + 10;
     for (var i = 0; i < n; i++) {
@@ -51,13 +53,15 @@ function build(W, H, ground, corals, top) {
         });
     }
 
-    for (var p = 0; p < 18; p++) {
+    var nPeb = Math.round(18 * k);
+    for (var p = 0; p < nPeb; p++) {
         d.pebbles.push({ x: U.rand(0, W), r: U.rand(9, 26), dy: U.rand(-2, 12) });
     }
 
     /* 微粒只在玻璃里面飘：缸盖和底座上面不该有小白点 */
     var mTop = top || 0;
-    for (var m = 0; m < 34; m++) {
+    var nMote = Math.round(34 * k);
+    for (var m = 0; m < nMote; m++) {
         d.motes.push({
             x: U.rand(0, W),
             y: U.rand(mTop, H),

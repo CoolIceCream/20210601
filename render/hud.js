@@ -541,7 +541,7 @@ function drawFloaters(ctx, state) {
 function drawHint(ctx, state) {
     if (state.hint <= 0) return;
 
-    var txt = '点鱼查看 · 捞出到仓库';
+    var txt = '左右滑动看鱼缸 · 点鱼查看';
     ctx.save();
     ctx.globalAlpha = Math.min(1, state.hint);
     ctx.textAlign = 'center';
@@ -628,12 +628,62 @@ function drawZoom(ctx) {
     ctx.fillText(view.label(), r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
+/* ---------------- 宽鱼缸位置指示（0.24.0） ----------------
+ * 鱼缸向屏幕外左右各延伸一屏（共 3 屏）。左上角放一张小胶囊：
+ * 「左右滑动」+ 一条迷你轨道，滑块位置跟着相机走。
+ * 放在悬浮动作按钮左边（宽 118，x 到 132 为止），不挡按钮。 */
+function drawScrollCue(ctx) {
+    if (!view.pannable()) return;
+    var x = 14;
+    var y = C.TANK_TOP + 18;
+    var w = 118;
+    var h = 24;
+
+    Th.jelly(ctx, x, y, w, h, {
+        top: 'rgba(255,253,246,0.90)',
+        bottom: 'rgba(255,239,216,0.90)',
+        deep: 'rgba(70,48,20,0.20)',
+        r: 12,
+        depth: 2,
+        ink: 'rgba(90,59,49,0.55)',
+        lw: 1.6,
+        gloss: false
+    });
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 10px ' + TT.font;
+    ctx.fillStyle = TT.textSoft;
+    ctx.fillText('左右滑动', x + 10, y + h / 2 + 0.5);
+
+    /* 迷你轨道：整条鱼缸，滑块 = 当前视窗 */
+    var tx = x + 60;
+    var tw = 46;
+    var th = 5;
+    var ty = y + h / 2 - th / 2;
+    U.roundRect(ctx, tx, ty, tw, th, th / 2);
+    ctx.fillStyle = 'rgba(90,59,49,0.16)';
+    ctx.fill();
+
+    var screens = Math.max(1, view.world.screens || 3);
+    var thumbW = Math.max(12, tw / screens);
+    var p = view.progress();
+    var bx = tx + (tw - thumbW) * p;
+    U.roundRect(ctx, bx, ty, thumbW, th, th / 2);
+    var g = ctx.createLinearGradient(tx, 0, tx + tw, 0);
+    U.stop(g, 0, '#ffc55c');
+    U.stop(g, 1, '#ff9440');
+    ctx.fillStyle = g;
+    ctx.fill();
+}
+
 module.exports = {
     drawTopBar: drawTopBar,
     drawTankTabs: drawTankTabs,
     drawButtons: drawButtons,
     drawActionButtons: drawActionButtons,
     drawZoom: drawZoom,
+    drawScrollCue: drawScrollCue,
     drawFloaters: drawFloaters,
     drawHint: drawHint,
     drawVignette: drawVignette,

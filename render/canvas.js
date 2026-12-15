@@ -51,6 +51,16 @@ var GROUND = BTN_Y - 26;
 /* 玻璃左右各留 8px 作为缸壁（细线勾出来的那种，不是厚框） */
 var FRAME_X = 8;
 
+/* ---- 横向宽鱼缸（0.24.0）----
+ * 一屏放不下太多鱼：鱼位上限 32 条，全塞进 390px 宽会叠成一团。
+ * 鱼缸世界在屏幕外继续向左右延伸，总宽 = 3 屏：
+ *   world x 0 .. WORLD_W；屏幕只是架在世界上的一只「相机」。
+ * 逻辑层照常拿到 vp.w = WORLD_W，鱼/食物/气泡都在世界坐标里；
+ * 相机默认停在最左端（旧存档的鱼 x 都在 0..W，开局直接能看到），
+ * 单指左右滑就能看到延伸到屏幕外的另外两屏。 */
+var WORLD_SCREENS = 3;
+var WORLD_W = W * WORLD_SCREENS;
+
 var canvas = platform.createCanvas(W, H, DPR);
 if (!canvas) {
     throw new Error('createCanvas() 返回空（W=' + W + ' H=' + H + ' DPR=' + DPR + '）');
@@ -64,6 +74,8 @@ ctx.scale(DPR, DPR);
 module.exports = {
     canvas: canvas,
     FRAME_X: FRAME_X,
+    WORLD_SCREENS: WORLD_SCREENS,
+    WORLD_W: WORLD_W,
     ctx: ctx,
     W: W,
     H: H,
@@ -80,7 +92,16 @@ module.exports = {
     ground: GROUND,
     GROUND: GROUND,
     DPR: DPR,
-    /* 逻辑层需要的视口描述：鱼的上下边界以水体为准，
-     * h 用缸底而不是屏幕高，否则鱼会游到按钮底下 */
-    viewport: { w: W, h: TANK_BOTTOM, top: TANK_TOP, x0: FRAME_X, ground: GROUND }
+    /* 逻辑层需要的视口描述：鱼缸世界宽 WORLD_W，高仍是屏幕水体；
+     * w 用世界宽，鱼、食物、气泡才会分布到屏幕外的水域里。
+     * screenW 保留屏幕逻辑宽，给需要「一屏」概念的界面使用。 */
+    viewport: {
+        w: WORLD_W,
+        worldW: WORLD_W,
+        screenW: W,
+        h: TANK_BOTTOM,
+        top: TANK_TOP,
+        x0: FRAME_X,
+        ground: GROUND
+    }
 };

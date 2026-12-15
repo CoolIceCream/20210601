@@ -32,6 +32,36 @@ var PALETTE = [
     ['#b9c6d2', '#4a6276']    /* 8 鲨鱼墨灰 */
 ];
 
+/* ---------------- 物种外形/游动个性表（0.24.0） ----------------
+ * 贴图鱼里有好几条是同一套圆胖模板换色，尺寸也只差几个像素，
+ * 在缸里一眼分不清谁是谁。这里给每个物种一组视觉参数（只影响观感，
+ * 不改 sizeOf / 卖价 / 鱼位）：
+ *   scale       贴图框整体缩放
+ *   sx, sy      横向拉长 / 纵向拉高（梭形 vs 圆胖 vs 飘逸）
+ *   wag         摆尾角幅度倍率
+ *   freq        摆尾频率倍率
+ *   wave        从头到尾的波数（越大身体越像一条扭动的丝带）
+ *   bob / roll  浮沉、侧摇倍率（fish.js 读）
+ * 配合 fish.js 的专属拖尾（气泡/花瓣/光晕/丝带/速度线/金粉），
+ * 每条鱼既有不同的轮廓，也有不同的「游法」。 */
+var STYLE = {
+    gold_fish:   { scale: 1.00, sx: 1.00, sy: 1.00, wag: 1.00, freq: 1.00, wave: 3.1, bob: 1.00, roll: 1.00 },
+    blue_zebra:  { scale: 0.95, sx: 0.93, sy: 1.08, wag: 1.16, freq: 1.16, wave: 3.4, bob: 1.25, roll: 1.10 },
+    peach_koi:   { scale: 1.02, sx: 1.09, sy: 0.93, wag: 0.92, freq: 0.82, wave: 2.7, bob: 0.80, roll: 0.90 },
+    reef_shark:  { scale: 1.10, sx: 1.15, sy: 0.92, wag: 0.70, freq: 0.80, wave: 2.4, bob: 0.50, roll: 0.55 },
+    gold_lamp:   { scale: 0.93, sx: 0.89, sy: 1.11, wag: 1.08, freq: 1.05, wave: 3.2, bob: 1.25, roll: 1.05 },
+    violet:      { scale: 1.00, sx: 0.90, sy: 1.08, wag: 0.82, freq: 0.86, wave: 3.9, bob: 1.15, roll: 1.20 },
+    jade:        { scale: 1.05, sx: 1.06, sy: 0.96, wag: 1.02, freq: 0.95, wave: 3.0, bob: 0.90, roll: 0.95 },
+    dusk_betta:  { scale: 1.09, sx: 0.98, sy: 1.11, wag: 1.26, freq: 0.70, wave: 4.2, bob: 0.90, roll: 1.15 },
+    red_arrow:   { scale: 1.08, sx: 1.17, sy: 0.87, wag: 1.24, freq: 1.26, wave: 3.2, bob: 0.60, roll: 0.70 },
+    gold_dragon: { scale: 1.12, sx: 1.18, sy: 0.88, wag: 1.32, freq: 0.78, wave: 4.3, bob: 0.80, roll: 0.80 },
+    gold_koi:    { scale: 1.08, sx: 1.06, sy: 0.97, wag: 1.00, freq: 0.90, wave: 3.4, bob: 0.85, roll: 0.85 }
+};
+
+function styleOf(speciesId) {
+    return STYLE[speciesId] || STYLE.gold_fish;
+}
+
 /* ---------------- 卡通贴图（AI 素材） ----------------
  * 每个物种一张 192px 透明 PNG，画的时候等比缩到 1.9L 的方框里。
  * 素材朝左，而 +x 是鱼头方向，所以画之前先水平翻一次；
@@ -90,51 +120,90 @@ function spriteTinted(rec, tint) {
     return cv;
 }
 
-/* ---------------- 贴图游动：竖向切片正弦波 ----------------
- * 贴图是一整张静态图，直接画出来就是「贴纸平移」，很僵。
- * 这里把图切成 N 条竖片，每片按「从头到尾逐渐加大」的正弦波
- * 上下错位，画出一道在水里推进的波 —— 头几乎不动、尾鳍摆得最开，
- * 静态图就有了游动感，又不用把素材切成身体/尾巴两部分（会有接缝）。
+/* ---------------- 贴图游动：绕枢轴的分段摆动（0.24.0） ----------------
+ * 0.22 的版本把贴图切成竖片、每片只做上下平移，像一排被拨动的百叶窗：
+ * 身体是直的、只有边缘在抖，看起来发僵。
  *
- * 片与片之间留 0.6px 重叠，避免相邻片错位后露出透明细缝。 */
-function drawSpriteWave(ctx, img, box, o, t, ph) {
+ * 现在每片绕身体前部的枢轴转一个很小的角度：
+ *   theta(u, t) = bend × u^1.6 × [sin(φ) + 0.22 sin(2φ + 0.6)]
+ *   φ = wt - u × wave
+ * u=0 是鱼头、u=1 是尾尖。头几乎不动，越往尾转得越多，尾鳍真的
+ * 在左右「扫」而不是上下错位；二次谐波让摆动不那么机械正弦。
+ * 切片足够细（22 片）+ 相邻片重叠，接缝看不出来。 */
+function drawSpriteWave(ctx, img, box, o, t, ph, st, slices) {
     var iw = img.naturalWidth || img.width;
     var ih = img.naturalHeight || img.height;
     if (!iw || !ih) return;
 
-    var n = box > 92 ? 16 : 12;
+    st = st || STYLE.gold_fish;
+    var n = slices || (box > 92 ? 24 : 16);
     var sw = iw / n;
     var wag = o.wag == null ? 0.8 : o.wag;
-    /* 幅度跟着体长走：鱼苗摆得小，成鱼摆得开 */
-    var amp = box * 0.086 * (0.45 + wag * 0.55);
-    var wt = t * (4.6 + wag * 2.4) + ph;
 
-    /* 吃食时身体跟着咀嚼节奏鼓一点，整条鱼还有点向前一冲的感觉 */
+    /* 摆尾频率：游得越快、尾巴越大的鱼摆得越开 */
+    var wt = t * (4.1 + wag * 2.2) * (st.freq || 1) + ph;
+
+    /* 尾尖最大转角（弧度）：0.24.0 加大到 16°~23°，
+     * 之前 11° 左右只看得见尾巴尖抖，整条鱼像贴纸平移。 */
+    var bend = (0.17 + 0.115 * wag) * (st.wag || 1);
+    if (bend > 0.40) bend = 0.40;
+
+    /* 整条鱼的水中起伏 + 左右轻晃（不是只有尾巴动） */
+    var baseAmp = box * 0.06 * (0.5 + wag * 0.5) * (st.bob || 1);
+    var bodyBob = Math.sin(wt * 0.42 + ph * 0.7) * baseAmp * 0.42;
+    var swayX = Math.sin(wt - 0.6) * box * 0.009 * (0.45 + wag * 0.55);
+
+    /* 吃食：向前一冲，身体随咀嚼节奏前后涌 */
     var chew = o.chew || 0;
-    var surge = chew ? Math.sin(wt * 2.2) * amp * 0.18 * chew : 0;
-    /* 整体上下的鱼身波动：头尾一起轻轻起伏，比只有尾巴动更像活物 */
-    var bodyBob = Math.sin(wt * 0.5 + ph * 0.7) * amp * 0.16;
+    var surge = chew ? Math.sin(wt * 2.1) * box * 0.022 * chew : 0;
+
+    var pivotX = box * 0.10;
+    var waveLen = st.wave || 3.2;
 
     for (var i = 0; i < n; i++) {
         var sx = i * sw;
         /* 素材朝左：源图最左那条是尾，映射到局部坐标的 -box/2 */
         var lx = -box / 2 + (iw - (sx + sw)) / iw * box;
         var w = sw / iw * box;
-        var norm = (box / 2 - (lx + w / 2)) / box;
-        if (norm < 0) norm = 0;
-        /* 指数越大，身体越稳、尾巴越活 */
-        var ramp = Math.pow(norm, 2.2);
-        var dy = Math.sin(wt - norm * 3.0) * amp * ramp + bodyBob + surge * (1 - norm * 0.5);
-        /* 外层已经 scale(-1,1)，目的 x 取反才是「镜像后的这一条」 */
-        ctx.drawImage(img, sx, 0, sw, ih, -(lx + w), -box / 2 + dy, w + 0.6, box);
+        var u = (box / 2 - (lx + w / 2)) / box;
+        if (u < 0) u = 0;
+        if (u > 1) u = 1;
+
+        var phi = wt - u * waveLen;
+        var wave = Math.sin(phi) + 0.26 * Math.sin(phi * 2 + 0.5);
+        /* 1.35 次幂：前半身也跟着弯一点，不再只有尾巴在动 */
+        var theta = bend * Math.pow(u, 1.35) * wave;
+
+        var dx0 = swayX + surge * (1 - u * 0.35);
+        /* 外层 ctx.scale(-1,1) 已经把坐标镜像：数学局部 x=lx 的片要画在 -(lx+w)。
+         * 相邻片重叠 1px 左右，转身/摆动时不会露出透明细缝 */
+        var drawX = -(lx + w);
+        var ov = w * 0.36 + 0.9;
+
+        if (theta > -0.002 && theta < 0.002) {
+            ctx.drawImage(img, sx, 0, sw, ih,
+                drawX - ov * 0.5 + dx0, -box / 2 + bodyBob, w + ov, box);
+        } else {
+            ctx.save();
+            ctx.translate(-pivotX + dx0, bodyBob);
+            ctx.rotate(theta);
+            ctx.translate(pivotX, 0);
+            ctx.drawImage(img, sx, 0, sw, ih,
+                drawX - ov * 0.5, -box / 2, w + ov, box);
+            ctx.restore();
+        }
     }
 }
 
 function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
     var name = FISH_SPRITE[sp.id];
     if (!name) return false;
+    var st = styleOf(sp.id);
     /* 化龙之后直接换成金龙鱼那张，一眼看出阶数 */
-    if (evo >= 3) name = 'fish_gold_dragon';
+    if (evo >= 3) {
+        name = 'fish_gold_dragon';
+        st = STYLE.gold_dragon;
+    }
 
     var rec = spriteRecord(name);
     if (!rec || rec.fail || !spriteReady(rec.img)) return false;
@@ -144,7 +213,7 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
         img = spriteTinted(rec, 'rgba(255,214,110,0.12)');
     }
 
-    var box = Math.round(L * 1.9);
+    var box = Math.round(L * 1.9 * (st.scale || 1));
 
     ctx.save();
     ctx.imageSmoothingEnabled = true;
@@ -153,10 +222,16 @@ function drawSpriteFish(ctx, sp, L, o, evo, t, ph) {
     /* 吃到了：短促地一口一口鼓腮 */
     var chew = o.chew || 0;
     var chewPulse = chew ? Math.sin(t * 19 + ph) * 0.06 * chew : 0;
-    ctx.scale(1 + br + chewPulse, 1 - br * 0.8 + chewPulse * 0.6);
+    /* 划水伸缩：尾巴发力时身体沿游向轻轻拉长，和摆尾同频 */
+    var wag0 = o.wag == null ? 0.8 : o.wag;
+    var wt0 = t * (4.1 + wag0 * 2.2) * (st.freq || 1) + ph;
+    var swim = Math.sin(wt0 - 0.5) * 0.030;
+    /* 物种比例：梭形鱼拉长压扁、圆胖鱼收窄拔高 */
+    ctx.scale((1 + br + chewPulse) * (st.sx || 1) * (1 + swim),
+        (1 - br * 0.8 + chewPulse * 0.6) * (st.sy || 1) * (1 - swim * 0.55));
     /* 素材朝左 → 翻到 +x（鱼头方向） */
     ctx.scale(-1, 1);
-    drawSpriteWave(ctx, img, box, o, t, ph);
+    drawSpriteWave(ctx, img, box, o, t, ph, st);
     ctx.restore();
     return true;
 }
@@ -630,7 +705,8 @@ function drawSpriteThumb(ctx, sp, x, y, w, h, evo, opt) {
     /* 有 t 就让它也摆尾：商店卡片、图鉴、仓库里的鱼不再是死图 */
     if (opt && opt.t != null && Math.max(dw, dh) >= 30) {
         var box = Math.max(dw, dh);
-        drawSpriteWave(ctx, img, box, { wag: 0.55 }, opt.t, opt.phase || 0);
+        var tst = evo >= 3 ? STYLE.gold_dragon : styleOf(sp.id);
+        drawSpriteWave(ctx, img, box, { wag: 0.55 }, opt.t, opt.phase || 0, tst, 14);
     } else {
         ctx.drawImage(img, -dw / 2, -dh / 2, dw, dh);
     }
@@ -678,6 +754,8 @@ module.exports = {
     draw: draw,
     drawThumb: drawThumb,
     LOOK: LOOK,
+    STYLE: STYLE,
+    styleOf: styleOf,
     PALETTE: PALETTE,
     paletteOf: function (speciesId) {
         var sp = fishLib.speciesById(speciesId);

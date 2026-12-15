@@ -472,10 +472,14 @@ function step(state, dt, vp) {
         }
     }
 
-    /* 气泡 */
+    /* 气泡：宽鱼缸里按屏数加快生成，每屏的泡泡密度和单屏时一样 */
+    var worldK = 1;
+    if (vp && vp.screenW > 0 && vp.w > vp.screenW) {
+        worldK = Math.min(4, vp.w / vp.screenW);
+    }
     state.spawnBubbleT -= dt;
     if (state.spawnBubbleT <= 0) {
-        state.spawnBubbleT = rand(0.16, 0.5);
+        state.spawnBubbleT = rand(0.16, 0.5) / worldK;
         spawnBubble(state, null, null, vp);
     }
     for (var i = state.view.bubbles.length - 1; i >= 0; i--) {

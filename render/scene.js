@@ -11,6 +11,7 @@ var fishRender = require('./fish.js');
 var sprite = require('./sprite.js');
 
 var W = C.W;
+var WW = C.WORLD_W;      /* 鱼缸横向世界宽（0.24.0：屏幕的 3 倍） */
 var H = C.H;
 var ground = C.ground;
 var TOP = C.TANK_TOP;
@@ -26,9 +27,9 @@ function drawSurface(ctx, t) {
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(0, TOP - 2);
-    ctx.lineTo(W, TOP - 2);
-    ctx.lineTo(W, TOP + h);
-    for (var x = W; x >= 0; x -= 16) {
+    ctx.lineTo(WW, TOP - 2);
+    ctx.lineTo(WW, TOP + h);
+    for (var x = WW; x >= 0; x -= 16) {
         ctx.lineTo(x, TOP + h + Math.sin(x * 0.021 + t * 1.7) * 4.5 + Math.sin(x * 0.047 - t * 1.15) * 2.4);
     }
     ctx.closePath();
@@ -37,7 +38,7 @@ function drawSurface(ctx, t) {
     /* 波峰那条亮线：没有它，水像是直接糊在缸盖上 */
     ctx.save();
     ctx.beginPath();
-    for (var x2 = 0; x2 <= W; x2 += 12) {
+    for (var x2 = 0; x2 <= WW; x2 += 12) {
         var y2 = TOP + h + Math.sin(x2 * 0.021 + t * 1.7) * 4.5 + Math.sin(x2 * 0.047 - t * 1.15) * 2.4;
         if (x2 === 0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2);
     }
@@ -52,7 +53,7 @@ function drawSurface(ctx, t) {
     ctx.lineWidth = 1.4;
     for (var i = 0; i < 9; i++) {
         var y = TOP + 5 + i * 3.4;
-        var x0 = ((i * 137 + t * (14 + i * 3)) % (W + 120)) - 60;
+        var x0 = ((i * 137 + t * (14 + i * 3)) % (WW + 120)) - 60;
         ctx.beginPath();
         ctx.moveTo(x0, y);
         ctx.lineTo(x0 + 26 + (i % 3) * 10, y);
@@ -64,8 +65,11 @@ function drawSurface(ctx, t) {
 function drawLightBeams(ctx, t) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    for (var i = 0; i < 3; i++) {
-        var cx = W * (0.14 + i * 0.32) + Math.sin(t * 0.14 + i * 1.9) * 30;
+    /* 光柱按世界宽铺开：滑到屏幕外的那两屏也有同样的水下光 */
+    var cols = Math.max(3, Math.round(WW / W * 3));
+    var span = WW / cols;
+    for (var i = 0; i < cols; i++) {
+        var cx = (i + 0.5) * span + Math.sin(t * 0.14 + i * 1.9) * 30;
         for (var k = -2; k <= 2; k++) {
             var width = 30;
             var fade = 1 - Math.abs(k) * 0.34;
@@ -149,10 +153,10 @@ function drawGround(ctx, decor) {
 
     ctx.beginPath();
     ctx.moveTo(0, ground + 8);
-    for (var x = 0; x <= W; x += 28) {
+    for (var x = 0; x <= WW; x += 28) {
         ctx.lineTo(x, ground + Math.sin(x * 0.011) * 7 + Math.sin(x * 0.031 + 1.4) * 3);
     }
-    ctx.lineTo(W, BOT + 2);
+    ctx.lineTo(WW, BOT + 2);
     ctx.lineTo(0, BOT + 2);
     ctx.closePath();
     ctx.fill();
@@ -355,13 +359,14 @@ function drawBubbles(ctx, state) {
  * 花瓣画成一片带小缺口的椭圆，半透明，缓缓下落并左右摇。 */
 var SAKURA_N = 12;
 function drawSakura(ctx, t) {
+    var n = Math.max(SAKURA_N, Math.round(SAKURA_N * WW / W));
     ctx.save();
-    for (var i = 0; i < SAKURA_N; i++) {
+    for (var i = 0; i < n; i++) {
         var seed = i * 7.31;
         var speed = 16 + (i % 4) * 6;                    /* 下落速度错开 */
         var span = BOT - TOP + 40;
         var yy = TOP - 20 + ((seed * 11 + t * speed) % span);
-        var xx = 18 + ((seed * 37) % (W - 36)) + Math.sin(t * 0.8 + seed) * 14;
+        var xx = 18 + ((seed * 37) % (WW - 36)) + Math.sin(t * 0.8 + seed) * 14;
         var scale = 0.7 + (i % 3) * 0.22;
         var spin = t * 0.9 + seed;
         var alpha = 0.30 + (i % 3) * 0.12;
@@ -397,10 +402,10 @@ function draw(ctx, state, decor) {
 
     var theme = TANK_THEME[(state.activeTank || 0) % TANK_THEME.length] || TANK_THEME[0];
 
-    /* 只在玻璃里面画水：外面是缸盖和底座 */
+    /* 只在玻璃里面画水：clip 按整个世界宽来，屏幕外的两屏也要能画出来 */
     ctx.save();
     ctx.beginPath();
-    ctx.rect(C.FRAME_X, TOP, W - C.FRAME_X * 2, BOT - TOP);
+    ctx.rect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
     ctx.clip();
 
     var g = ctx.createLinearGradient(0, TOP, 0, BOT);
@@ -409,7 +414,7 @@ function draw(ctx, state, decor) {
     U.stop(g, 0.62, theme[2]);
     U.stop(g, 1, theme[3]);
     ctx.fillStyle = g;
-    ctx.fillRect(C.FRAME_X, TOP, W - C.FRAME_X * 2, BOT - TOP);
+    ctx.fillRect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
 
     drawSurface(ctx, t);
     drawLightBeams(ctx, t);

@@ -25,13 +25,14 @@ var view = require('../ui/view.js');
 var decor = null;
 
 function init(state) {
-    decor = decorLib.build(C.W, C.H, C.ground, state.corals, C.TANK_TOP);
+    /* 装饰按整个宽鱼缸世界铺开（0.24.0：宽 = 3 屏） */
+    decor = decorLib.build(C.WORLD_W, C.H, C.ground, state.corals, C.TANK_TOP);
 }
 
 /* 珊瑚数量变化时重建（购买后） */
 function syncCorals(state) {
     if (decor.corals.length !== state.corals) {
-        decor.corals = decorLib.buildCorals(C.W, state.corals);
+        decor.corals = decorLib.buildCorals(C.WORLD_W, state.corals);
     }
 }
 
@@ -68,7 +69,7 @@ function draw(state, session, dt) {
     if (!decor) diag.guard('init', function () { init(state); });
 
     diag.guard('decor', function () {
-        decorLib.updateMotes(decor, dt, C.W, C.H, C.TANK_TOP);
+        decorLib.updateMotes(decor, dt, C.WORLD_W, C.H, C.TANK_TOP);
         syncCorals(state);
     });
 
@@ -91,6 +92,8 @@ function draw(state, session, dt) {
     /* 缸盖 / 底座 / 玻璃压条：压在水面之上，把画面框成一只鱼缸 */
     diag.guard('frame', function () { frame.draw(ctx); });
     diag.guard('zoom', function () { hud.drawZoom(ctx); });
+    /* 宽鱼缸位置指示：左右滑动时告诉玩家现在在整条缸的哪一段 */
+    diag.guard('scrollcue', function () { hud.drawScrollCue(ctx); });
     diag.guard('hint', function () { hud.drawHint(ctx, state); });
     diag.guard('vignette', function () { hud.drawVignette(ctx); });
     diag.guard('topbar', function () { hud.drawTopBar(ctx, state); });

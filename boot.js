@@ -26,6 +26,7 @@ var cloudsave = require('./core/cloudsave.js');
 
 var session = require('./ui/session.js');
 var touch = require('./ui/touch.js');
+var view = require('./ui/view.js');
 var renderer = require('./render/index.js');
 var diag = require('./ui/diag.js');
 
@@ -48,7 +49,7 @@ function bootState() {
     }
 
     sim.ensurePlacement(state, vp);
-    sim.seedBubbles(state, vp, 14);
+    sim.seedBubbles(state, vp, 14 * screen.WORLD_SCREENS);
     return state;
 }
 
@@ -120,6 +121,7 @@ function start() {
             session.cloudOpen = false;
             session.bagSels = [];
             session.bagMode = false;
+            view.reset();
             renderer.init(env.state);
             env.saveNow();
         },
@@ -130,10 +132,11 @@ function start() {
             diag.guard('cloudsignout', function () { cloudsave.signOut(); }, false);
             env.state = stateModule.bootstrapFresh();
             sim.ensurePlacement(env.state, vp);
-            sim.seedBubbles(env.state, vp, 10);
+            sim.seedBubbles(env.state, vp, 10 * screen.WORLD_SCREENS);
             session.sheetOpen = false;
             session.modal = null;
             session.debug.open = false;
+            view.reset();
             renderer.init(env.state);
             env.saveNow();
             session.showToast('已重置');

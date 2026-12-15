@@ -135,19 +135,26 @@ test('缩放按钮已移除，布局里不再留命中区', function () {
     return '仅双指缩放 / 单指滑动';
 });
 
-test('平移被限制在玻璃内，1× 时不能拖动', function () {
+test('平移被限制在鱼缸边界内（1× 即可横滑整条宽鱼缸）', function () {
     setup();
     view.setZoom(2);
-    view.pan(1000, -1000);
+    view.pan(100000, -100000);
     var g = view.glass;
-    var mx = (g.x1 - g.x0) * (1 - 1 / view.state.zoom) / 2;
-    var my = (g.y1 - g.y0) * (1 - 1 / view.state.zoom) / 2;
-    near(view.state.x, mx, 0.001, 'x 应被夹到上限');
-    near(view.state.y, -my, 0.001, 'y 应被夹到下限');
+    /* 放大后纵向可移范围 = (z-1) × 玻璃高 / 2（世界以缸心为缩放中心） */
+    var my = (g.y1 - g.y0) * (view.state.zoom - 1) / 2;
+    near(view.state.x, view.bounds().xMax, 0.001, '2× x 应被夹到右边界');
+    near(view.state.y, -my, 0.001, '2× y 应被夹到下限');
+    view.pan(-1e6, 1e6);
+    near(view.state.x, view.bounds().xMin, 0.001, '2× x 应被夹到左边界');
+    near(view.state.y, my, 0.001, '2× y 应被夹到上限');
     view.reset();
     view.pan(50, 50);
-    assert(view.state.x === 0 && view.state.y === 0, '1× 不该有偏移');
-    return 'x ≤ ' + mx.toFixed(1) + ' · |y| ≤ ' + my.toFixed(1);
+    near(view.state.x, 0, 0.001, '1× 在最左端再往右拖应停在边界');
+    near(view.state.y, 0, 0.001, '1× 纵向不可移');
+    view.pan(-1e6, -1e6);
+    near(view.state.x, view.world.screenW - view.world.w, 0.001, '1× 应能一路滑到最右端');
+    near(view.state.y, 0, 0.001, '1× 纵向仍不动');
+    return '1× x∈[' + (view.world.screenW - view.world.w) + ',0] · |y| ' + my.toFixed(1);
 });
 
 test('屏幕 ↔ 缸内坐标互逆（含放大和平移）', function () {
@@ -219,12 +226,21 @@ test('惯性：抬手后继续滑一段并逐渐衰减', function () {
     return 'x ' + x0.toFixed(1) + ' → ' + xEnd.toFixed(1);
 });
 
-test('1× 时滑动不会留下偏移（没有可移动空间）', function () {
+test('1× 时向左滑动沿宽鱼缸移动、纵向不动，抬手带惯性', function () {
     var env = setup();
-    gesture([200, 300], [280, 340], [280, 340]);
-    assert(view.state.x === 0 && view.state.y === 0, '1× 不该有偏移');
-    assert(view.vel.x === 0 && view.vel.y === 0, '1× 不该保留惯性');
-    return '偏移被夹紧到 0';
+    var foodsBefore = env.state.foods.length;
+    near(view.state.x, 0, 1e-6, '初始应停在最左端');
+    gesture([280, 340], [200, 300], [200, 300]);
+    assert(view.state.x < -40, '1× 向左拖应把视角往右带，实际 ' + view.state.x);
+    near(view.state.y, 0, 1e-6, '1× 拖动不该产生纵向偏移');
+    assert(view.vel.y === 0, '1× 不该保留纵向惯性');
+    assert(env.state.foods.length === foodsBefore, '滑动不该掉饲料');
+    assert(!env.state.view.selFish, '滑动不该选中鱼');
+    assert(view.progress() > 0, '进度应离开最左端');
+    var x1 = view.state.x;
+    view.update(0.02);
+    assert(view.state.x < x1, '惯性应继续向右滑');
+    return 'x=' + x1.toFixed(0) + ' → ' + view.state.x.toFixed(0) + ' · progress=' + view.progress().toFixed(2);
 });
 
 test('放大后拖动只平移，不撒食也不选中', function () {
@@ -276,6 +292,131 @@ test('放大平移后点鱼仍能选中（命中走逆变换）', function () {
     return '屏幕 (' + sx + ',' + sy + ') → 鱼 ' + f.id;
 });
 
+/* ---------------- 宽鱼缸（0.24.0：3 屏世界 + 相机） ---------------- */
+
+test('世界宽 = 3 屏，bounds 对称，progress 0→0.5→1', function () {
+    setup();
+    assert(view.world.screens === 3 && view.world.w === view.world.screenW * 3, '世界应宽 3 屏');
+    assert(view.pannable(), '1× 即可横向滑动');
+    var b = view.bounds();
+    near(b.xMin, view.world.screenW - view.world.w, 1e-6, '1× 左边界应为 -(世界宽-屏宽)');
+    near(b.xMax, 0, 1e-6, '1× 默认停在最左端');
+    near(b.yMin, 0, 1e-6, '1× 纵向不可移');
+    near(b.yMax, 0, 1e-6, '1× 纵向不可移');
+    near(view.progress(), 0, 1e-6, '默认 progress=0');
+    view.pan(-(view.world.w - view.world.screenW) / 2, 0);
+    near(view.progress(), 0.5, 1e-6, '滑到中点 progress=0.5');
+    view.pan(-1e6, 0);
+    near(view.progress(), 1, 1e-6, '滑到最右端 progress=1');
+    view.setZoom(2);
+    var b2 = view.bounds();
+    near(b2.xMax, view.glass.cx, 1e-6, '2× xMax = CX');
+    near(b2.xMin, view.glass.cx + view.world.screenW - 2 * view.world.w, 1e-6, '2× xMin 公式');
+    near(b2.xMax - b2.xMin, 2 * view.world.w - view.world.screenW, 1e-6, '2× 可滑距离 = 2W - 屏宽');
+    return 'W=' + view.world.w + ' · 屏宽=' + view.world.screenW + ' · 2× 可滑 ' + (b2.xMax - b2.xMin).toFixed(0) + 'px';
+});
+
+test('focusOn 把新鱼带到屏幕中间，越界时夹到边界', function () {
+    setup();
+    view.focusOn(585);
+    near(view.state.x, -(585 - view.glass.cx), 1e-6, '世界中心的鱼应落在屏幕中心');
+    near(view.progress(), 0.5, 1e-6, 'focusOn(585) → progress 0.5');
+    view.focusOn(10);
+    near(view.state.x, 0, 1e-6, '左端鱼 → 停在最左端');
+    view.focusOn(view.world.w - 10);
+    near(view.state.x, view.world.screenW - view.world.w, 1e-6, '右端鱼 → 停在最右端');
+    view.focusOn(975);
+    near(view.progress(), 1, 1e-6, '975 已到最右端视角');
+    view.setZoom(2);
+    view.focusOn(585);
+    near(view.state.x, -(585 - view.glass.cx) * 2, 1e-6, '2× 下依然居中');
+    view.fling(300, 300);
+    view.focusOn(300);
+    assert(view.vel.x === 0 && view.vel.y === 0, '定位后不应残留惯性');
+    return 'focusOn(585) → x=' + (-(585 - view.glass.cx)) + ' · progress 0→0.5→1';
+});
+
+test('1× 横滑惯性衰减后会停在鱼缸边界内', function () {
+    setup();
+    view.pan(-300, 0);
+    view.fling(-400, 120);
+    near(view.vel.y, 0, 1e-9, '1× 不保留纵向惯性');
+    assert(view.vel.x < 0, '横向余速应保留');
+    var x0 = view.state.x;
+    view.update(0.05);
+    assert(view.state.x < x0, '横向惯性应继续');
+    for (var i = 0; i < 120; i++) view.update(0.016);
+    assert(view.vel.x === 0, '惯性应停下');
+    var b = view.bounds();
+    assert(view.state.x >= b.xMin - 1e-6 && view.state.x <= b.xMax + 1e-6, '不能滑出鱼缸');
+    // 已经贴边时再给反向惯性，不应被夹出洞
+    view.pan(-1e6, 0);
+    view.fling(-900, 0);
+    view.update(0.05);
+    near(view.state.x, b.xMin, 1e-6, '贴左边界后不应继续偏移');
+    return 'x ' + x0.toFixed(1) + ' → ' + view.state.x.toFixed(1);
+});
+
+test('滑到第二段鱼缸后点屏上的鱼仍能选中', function () {
+    var env = setup();
+    view.pan(-600, 0);
+    var f = env.state.fish[0];
+    f.x = 900;
+    f.y = 400;
+    var g = view.glass;
+    var sx = g.cx + (f.x - g.cx) * view.state.zoom + view.state.x;
+    var sy = g.cy + (f.y - g.cy) * view.state.zoom + view.state.y;
+    assert(sx > 0 && sx < 390, '鱼应落在当前屏幕内，实际 ' + sx);
+    gesture([sx, sy]);
+    assert(env.state.view.selFish === f.id, '应选中滑过来的那条鱼，实际 ' + env.state.view.selFish);
+    return '世界 (' + f.x + ',' + f.y + ') → 屏幕 (' + sx.toFixed(0) + ',' + sy.toFixed(0) + ')';
+});
+
+test('物种动作风格表：11 种齐全，体型/摆尾/波长各不相同', function () {
+    var art = require('../render/fishart.js');
+    var species = require('../config/species.js');
+    assert(species.length === 11, '应有 11 个物种，实际 ' + species.length);
+    var shapes = {}, wags = {}, waves = {};
+    for (var i = 0; i < species.length; i++) {
+        var id = species[i].id;
+        var st = art.STYLE[id];
+        assert(st, '缺少样式：' + id);
+        var keys = ['scale', 'sx', 'sy', 'wag', 'freq', 'wave', 'bob', 'roll'];
+        for (var k = 0; k < keys.length; k++) {
+            var v = st[keys[k]];
+            assert(typeof v === 'number' && isFinite(v) && v > 0, id + '.' + keys[k] + ' 应为正数');
+        }
+        shapes[st.sx + '/' + st.sy] = 1;
+        wags[st.wag] = 1;
+        waves[st.wave] = 1;
+    }
+    assert(art.styleOf('gold_fish') === art.STYLE.gold_fish, 'styleOf 应返回对应样式');
+    assert(art.styleOf('no_such_species') === art.STYLE.gold_fish, '未知物种应回落到小金鱼');
+    assert(art.styleOf(undefined) === art.STYLE.gold_fish, '空值应回落到小金鱼');
+    assert(Object.keys(shapes).length >= 8, '至少 8 种不同体型比例，实际 ' + Object.keys(shapes).length);
+    assert(Object.keys(wags).length >= 8, '至少 8 种不同摆尾幅度，实际 ' + Object.keys(wags).length);
+    assert(Object.keys(waves).length >= 7, '至少 7 种不同身体波长，实际 ' + Object.keys(waves).length);
+    assert(art.STYLE.reef_shark.wag < art.STYLE.gold_fish.wag, '鲨鱼摆尾应比小金鱼沉稳');
+    assert(art.STYLE.dusk_betta.wag > art.STYLE.gold_fish.wag, '斗鱼摆尾应比小金鱼活跃');
+    assert(art.STYLE.gold_dragon.wave > art.STYLE.gold_fish.wave, '金龙游动波长应更长');
+    assert(art.STYLE.reef_shark.bob < art.STYLE.blue_zebra.bob, '鲨鱼浮沉应比蓝泡泡小');
+    return '11 种 · 体型 ' + Object.keys(shapes).length + ' 组 · 摆尾 ' + Object.keys(wags).length + ' 档 · 波长 ' + Object.keys(waves).length + ' 档';
+});
+
+test('物种拖尾：11 种全覆盖且互不相同', function () {
+    var fishRender = require('../render/fish.js');
+    var species = require('../config/species.js');
+    var kinds = {};
+    for (var i = 0; i < species.length; i++) {
+        var k = fishRender.TRAIL[species[i].id];
+        assert(typeof k === 'string' && k.length > 0, '缺少拖尾：' + species[i].id);
+        kinds[k] = (kinds[k] || 0) + 1;
+    }
+    var uniq = Object.keys(kinds).length;
+    assert(uniq === species.length, '每种鱼都应有专属拖尾，实际 ' + uniq + '/' + species.length);
+    return '11 种鱼 → ' + uniq + ' 种拖尾样式';
+});
+
 /* ---------------- 珊瑚摆件（0.22.1 卡通贴图） ---------------- */
 
 test('珊瑚摆件：数量正确，多株自动分前后两排且不越界', function () {
@@ -325,6 +466,36 @@ test('带珊瑚的鱼缸整帧渲染无异常（矢量降级 + 气泡）', funct
     assert(diag.state.count === 0, '渲染异常：' + JSON.stringify(diag.state.kinds));
     assert(env.state.fish.length === 2, '前置条件：缸里有两条鱼');
     return '6 株珊瑚 · 3 帧 · 0 异常';
+});
+
+test('宽鱼缸：滑到中/右段渲染整帧无异常（剪裁覆盖整个世界）', function () {
+    var env = setup();
+    var renderer = require('../render/index.js');
+    var diag = require('../ui/diag.js');
+    var fishLib = require('../core/fish.js');
+    env.state.corals = 6;
+    var spots = [120, 585, 1050];
+    for (var i = 0; i < spots.length; i++) {
+        var f = fishLib.create(['gold_fish', 'dusk_betta', 'gold_dragon'][i], { growth: 60 });
+        f.x = spots[i];
+        env.state.fish.push(f);
+    }
+    renderer.init(env.state);
+    diag.reset();
+    var frames = 0;
+    var pans = [0, -390, -780];
+    for (var p = 0; p < pans.length; p++) {
+        view.reset();
+        view.pan(pans[p], 0);
+        for (var k = 0; k < 2; k++) {
+            env.state.t = 1.2 + frames * 0.37;
+            renderer.draw(env.state, session, 0.016);
+            frames += 1;
+        }
+    }
+    assert(diag.state.count === 0, '渲染异常：' + JSON.stringify(diag.state.kinds));
+    view.reset();
+    return '3 段视角 · ' + frames + ' 帧 · 0 异常';
 });
 
 /* ---------------- 汇总 ---------------- */
