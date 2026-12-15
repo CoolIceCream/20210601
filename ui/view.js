@@ -126,7 +126,7 @@ function update(dt) {
 }
 
 /* 把相机横向移到某条鱼（世界 x）附近，让它出现在当前屏幕中间。
- * 新鱼入缸 / 买卵开箱后用，免得鱼随机落在屏幕外看不见。 */
+ * 新鱼入缸 / 买苗开箱后用，免得鱼随机落在屏幕外看不见。 */
 function focusOn(worldX) {
     if (!(worldX === worldX)) return;
     var z = state.zoom;

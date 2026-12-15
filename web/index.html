@@ -610,7 +610,7 @@ module.exports = {
  *
  * 所有数值都在这里调。core 层只读取，不写死。
  *
- * 核心循环（M3 起）：买卵 → 养大 → 卖鱼换金币 → 再买卵
+ * 核心循环（M3 起）：买苗 → 养大 → 卖鱼换金币 → 再买苗
  *
  *   鱼不再自动产币。金币唯一来源是「卖鱼」，
  *   所以「这条鱼值多少钱」= 它成年后能长到多大、
@@ -618,14 +618,14 @@ module.exports = {
  *
  *   sellPrice = baseRate × 鱼种.incomeMul × 成鱼耗时 × sell.factor
  *               × 成长折价(growth) × 词条加成
- *   卵价     = 该品质所有鱼的平均卖价 × sell.eggDiscount
+ *   苗价     = 该品质所有鱼的平均卖价 × sell.eggDiscount
  *
- *   卵价低于平均卖价（0.78），所以「养大一卖」整体是赚的，
+ *   苗价低于平均卖价（0.78），所以「养大一卖」整体是赚的，
  *   赚多少取决于抽到哪一条 —— 抽到档内最贵的鱼收益最高。
  * ============================================================ */
 
 module.exports = {
-    /* 开局资源：够买 2 颗 R 卵，但不至于一上来就无脑抽 */
+    /* 开局资源：够买 2 颗 R 鱼苗，但不至于一上来就无脑抽 */
     start: {
         fishCoin: 600,
         sCoin: 0
@@ -692,10 +692,10 @@ module.exports = {
         pity: 20
     },
 
-    /* ---------------- 卖鱼与鱼卵（M3 · 取消自动产币） ----------------
+    /* ---------------- 卖鱼与鱼苗（M3 · 取消自动产币） ----------------
      * 鱼不产币之后，价格必须锚在「鱼的养育成本」上，否则会出现两种崩坏：
-     *   · 卖价 >> 卵价  → 买卵卖鱼无限套利
-     *   · 卖价 << 卵价  → 没人愿意养，经济停摆
+     *   · 卖价 >> 苗价  → 买苗卖鱼无限套利
+     *   · 卖价 << 苗价  → 没人愿意养，经济停摆
      *
      * 锚点选「这条鱼从鱼苗养到成鱼要多久」：
      *   卖价 = 成鱼满额产出 × 成鱼耗时 × factor
@@ -718,7 +718,7 @@ module.exports = {
          * 这里保留 0 只为兼容老代码读数，实际卖价不走这个字段。 */
         traitBonus: 0,
 
-        /* 卵价 = 该品质加权平均卖价 × 这个系数。
+        /* 苗价 = 该品质加权平均卖价 × 这个系数。
          * < 1 才有正期望；0.78 留 22% 的利润空间给「养大再卖」。 */
         eggDiscount: 0.78,
 
@@ -726,20 +726,20 @@ module.exports = {
         step: 5,
 
         /* 招财贝壳：卖鱼加成，下标 = 贝壳等级（0=没买）。
-         * 只作用在「卖鱼成交价」和鱼身上的价签，不进卵价公式 ——
-         * 否则卵价跟着涨、加成又被卵价吃掉，等于白送。 */
+         * 只作用在「卖鱼成交价」和鱼身上的价签，不进苗价公式 ——
+         * 否则苗价跟着涨、加成又被苗价吃掉，等于白送。 */
         shellBonus: [1, 1.3, 1.4, 1.5]
     },
 
-    /* 传奇鱼卵：不走品质权重、不走解锁，固定 10 万金币。
+    /* 传奇鱼苗：不走品质权重、不走解锁，固定 10 万金币。
      * M14 起不再「必出小鲨鱼」：90% 小鲨鱼，10% 金鲤鱼。
-     * 普通鱼卵里仍保留 0.1% 的小鲨鱼彩蛋。 */
+     * 普通鱼苗里仍保留 0.1% 的小鲨鱼彩蛋。 */
     legendEgg: {
         id: 'LEGEND',
-        name: '传奇鱼卵',
+        name: '传奇鱼苗',
         price: 100000,
         speciesId: 'reef_shark',
-        /* 第二档产出：金鲤鱼是化龙的起点，也是传奇卵唯一值钱的那 10% */
+        /* 第二档产出：金鲤鱼是化龙的起点，也是传奇鱼苗唯一值钱的那 10% */
         bonus: { speciesId: 'gold_koi', rate: 0.10 }
     },
 
@@ -860,10 +860,10 @@ module.exports = {
  *   matureSeconds 从鱼苗长到成鱼的自然耗时（秒），不喂食也会长
  *   feedMul       喂食加速效率，越稀有越低（成鱼越难靠喂食速成）
  *   drawWeight    抽取权重，同品质内可调，总量决定稀有度概率
- *   eggRate       隐藏彩蛋：不参与常规权重，每颗该品质卵独立按这个概率出
+ *   eggRate       隐藏彩蛋：不参与常规权重，每颗该品质鱼苗独立按这个概率出
  *   secret        展示时不列入「可能出几种 / 卖价区间」，保留惊喜
  *   predator      捕食者：见 config/economy.js 的 predator
- *   （卵价不写死在这里：由 incomeMul × 品质回收时间算出，见 config/economy.js 的 egg）
+ *   （苗价不写死在这里：由 incomeMul × 品质回收时间算出，见 config/economy.js 的 egg）
  *
  * 曲线设计（放置类通用做法）
  *   R   ：几分钟成鱼，产出低，用来跑通现金流
@@ -899,13 +899,13 @@ module.exports = [
         desc: '圆滚滚的蜜糖球，吃食或开心时会鼓成小刺球'
     },
     {
-        /* 0.1% 彩蛋：不按权重抽，也不出现在鱼卵卡的「可能出几种」里。
+        /* 0.1% 彩蛋：不按权重抽，也不出现在鱼苗卡的「可能出几种」里。
          * 不吃饲料，靠吃缸里别的鱼长大 —— 养它要留神。
-         * 想稳定拿到它可以直接买「传奇鱼卵」。 */
+         * 想稳定拿到它可以直接买「传奇鱼苗」。 */
         id: 'reef_shark', name: '小鲨鱼', rarity: 'R', palette: 8, sport: 'grapple',
         sizeScale: 1.45, incomeMul: 6.0, matureSeconds: 300, feedMul: 0,
         drawWeight: 0, eggRate: 0.001, secret: true, predator: true,
-        desc: '普通鱼卵里 0.1% 的意外之喜，只吃鱼、不吃鱼饵'
+        desc: '普通鱼苗里 0.1% 的意外之喜，只吃鱼、不吃鱼饵'
     },
 
     /* ---------- SR · 中期（成鱼 7-11 分钟） ---------- */
@@ -963,19 +963,19 @@ module.exports = [
     },
 
     /* ---------- 传奇 · 金鲤鱼（M14） ----------
-     * 只从「传奇鱼卵」里 10% 掉出，不进任何普通卵池、也钓不到。
+     * 只从「传奇鱼苗」里 10% 掉出，不进任何普通鱼苗池、也钓不到。
      * 它身上可能带专属词条「龙鳞」：带龙鳞的金鲤鱼能吞噬同族，
      * 每吞一条升一阶，第三阶化龙。
      *
      * evo 字段就是进化阶梯：
-     *   mul      卖价 / 产出倍率（卵价不吃这一层，只影响成体）
+     *   mul      卖价 / 产出倍率（苗价不吃这一层，只影响成体）
      *   sizeMul  体型倍率（观感 + sizeOf）
-     * 数值定得比金龙鱼高一档 —— 它是「传奇」，也是四条传奇卵才养得起的产物。 */
+     * 数值定得比金龙鱼高一档 —— 它是「传奇」，也是四条传奇鱼苗才养得起的产物。 */
     {
         id: 'gold_koi', name: '金鲤鱼', rarity: 'SSR', palette: 3, sport: 'jump',
         sizeScale: 1.32, incomeMul: 150.0, matureSeconds: 2700, feedMul: 0.26,
         drawWeight: 0, eggRate: 0, secret: true, legendOnly: true,
-        desc: '传奇鱼卵 10% 的稀客 · 带「龙鳞」的可吞噬同族，三阶化龙',
+        desc: '传奇鱼苗 10% 的稀客 · 带「龙鳞」的可吞噬同族，三阶化龙',
         evo: {
             stages: [
                 { name: '金鲤鱼', mul: 1.0, sizeMul: 1.0 },
@@ -1002,7 +1002,7 @@ module.exports = [
  *   原来是「每条词条 +60% 卖价」，一旦每条鱼都带词条，
  *   那就是全服 +60% 保底收入，利润率会从 28% 直接跳到 105%（实测）。
  *   改成 1 + 0.06 × Σlv 之后，平均只 +8.8%（R）/ +17.6%（SR/SSR），
- *   而卵价同步乘以同一个期望值，利润率回到 28%，繁育满配才有 41–74%。
+ *   而苗价同步乘以同一个期望值，利润率回到 28%，繁育满配才有 41–74%。
  *
  * 六条词条里只有「金鳞」影响卖价，其余五条只影响行为
  * （成长 / 饱食 / 繁育），避免多套加成叠乘失控。
@@ -1023,11 +1023,11 @@ module.exports = {
     maxLv: { R: 3, SR: 4, SSR: 5 },
 
     /* 金鲤鱼的第一槽有多少概率直接是「龙鳞」（M14）。
-     * 金鲤鱼本来就只有传奇卵 10% 才出，再让它按 1/7 池子去碰龙鳞，
+     * 金鲤鱼本来就只有传奇鱼苗 10% 才出，再让它按 1/7 池子去碰龙鳞，
      * 等于几千块才见到一条能进化的鱼。定 55%：一半多的金鲤能开进化线。 */
     koiDragonRate: 0.55,
 
-    /* 新鱼（买卵 / 钓鱼直出）的等级分布，累加必须为 1。
+    /* 新鱼（买苗 / 钓鱼直出）的等级分布，累加必须为 1。
      * L5 缺席是故意的：只能靠繁育爬上去。 */
     rollLv: [
         { lv: 1, p: 0.65 },
@@ -1138,7 +1138,7 @@ module.exports = {
  * ============================================================ */
 
 module.exports = [
-    /* 鱼类不再放在道具页：所有鱼都从「鱼卵」页按品质购买（随机出该品质的一条） */
+    /* 鱼类不再放在道具页：所有鱼都从「鱼苗」页按品质购买（随机出该品质的一条） */
 
     /* 鱼饵：消耗品，按个买、钓一次扣一个。consumable 让 shop 走
      * 「固定价、不封顶、显示持有数」的分支，而不是等级制。 */
@@ -1224,7 +1224,7 @@ module.exports = [
  * 所以 20 个鱼饵下场，通常能带回来两三条鱼苗，不再是稳赚。
  * 珍珠贝不再从鱼塘产出，只能通过小鱼运动会拿（金牌奖励）。
  *
- * 鱼塘等级和鱼卵一样按品质分档，目前只开放第 1 档（普通）。
+ * 鱼塘等级和鱼苗一样按品质分档，目前只开放第 1 档（普通）。
  * 后续开放 SR / SSR 塘时，只改 openMax 与解锁价即可，
  * 逻辑层按 levels[].rarity 自动筛选可钓的鱼种。
  * ============================================================ */
@@ -1298,7 +1298,7 @@ module.exports = {
  *   · 继承后等级会涨/跌：+1 25%（同种 33%，再加「亲缘」）、−1 8%
  *   · L5 只能靠繁育得到（自然掉落最高 L4）
  *
- * 0.25.0 流程简化（去掉鱼卵 / 孵化栏 / 培育缸）：
+ * 0.25.0 流程简化（去掉鱼苗 / 孵化栏 / 培育缸）：
  *   配一次种 → 鱼苗直接进鱼篓（仓库「鱼」页），双生要 2 个空位。
  *
  * 成本必须按「雌方稀有度」定价：
@@ -1515,15 +1515,15 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '1.0.0',
+    version: '1.0.1',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
      * v5 = M9 鱼塘/仓库（pondLv / bag / caught）
      * v6 = M12 繁育（鱼的 sex、词条 {id,lv}、hatchery / nursery / nurseryLv）
      * v7 = M14 金鲤鱼进化（鱼的 evo 进化阶、龙鳞词条）
-     * v8 = M16 删培育缸（hatchery 改成培育栏位、新增 eggs 仓库鱼卵）
-     * v9 = 0.25.0 删鱼卵 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
+     * v8 = M16 删培育缸（hatchery 改成培育栏位、新增 eggs 仓库鱼苗）
+     * v9 = 0.25.0 删鱼苗 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
      *      老档的 eggs / hatchery / nursery 读档时统一转成鱼苗）
      * v10 = 0.30.0 小鱼运动会（state.sports：今日次数 / 最佳成绩 / 奖牌） */
     saveVersion: 10,
@@ -2126,8 +2126,8 @@ function matureValueOf(sp) {
  * 故意不看饱食/心情：饿鱼只是长得慢，不该按「状态不好」再砍一刀。
  *
  * shellLv 可选（0-3，默认 0）：招财贝壳的卖价倍率。
- * 只在「卖鱼」这一端乘，matureValueOf / avgSellOf（卵价基准）不碰，
- * 否则卵价会跟着水涨船高，加成等于白给。
+ * 只在「卖鱼」这一端乘，matureValueOf / avgSellOf（苗价基准）不碰，
+ * 否则苗价会跟着水涨船高，加成等于白给。
  */
 function sellPriceOf(f, shellLv) {
     var S = cfg.economy.sell;
@@ -2150,9 +2150,9 @@ function shellMulOf(shellLv) {
     return list[lv] || 1;
 }
 
-/* ---------------- 卵价的词条期望（M12） ----------------
- * 「每条鱼都带词条」之后，卵价必须把词条的期望加成算进去，
- * 否则「买卵 → 养大 → 卖」会变成 105% 的无风险套利（实测）。
+/* ---------------- 苗价的词条期望（M12） ----------------
+ * 「每条鱼都带词条」之后，苗价必须把词条的期望加成算进去，
+ * 否则「买苗 → 养大 → 卖」会变成 105% 的无风险套利（实测）。
  * 期望 = 槽位数 × E[等级]，E[等级] 按 config/traits.js 的 rollLv 分布算。
  */
 function expectedTraitSum(rarity) {
@@ -2176,7 +2176,7 @@ function traitExpectMulOf(sp) {
     return 1 + per * expectedTraitSum(sp && sp.rarity);
 }
 
-/** 卵价基准：成鱼价 × 平均词条期望 */
+/** 苗价基准：成鱼价 × 平均词条期望 */
 function eggValueOf(sp) {
     return matureValueOf(sp) * traitExpectMulOf(sp);
 }
@@ -2289,7 +2289,7 @@ module.exports = {
  *   { speciesId: { n: 累计获得条数, t: 首次获得时间戳 } }
  *
  * 收录时机：
- *   - 买卵开出鱼   → shop.buyEgg 调 mark()
+ *   - 买苗开出鱼   → shop.buyEgg 调 mark()
  *   - 开局第一条鱼 → bootstrapFresh 调 mark()
  *   - 老档读进来   → save.deserialize 调 syncFromFish() 补录
  * ============================================================ */
@@ -2366,13 +2366,13 @@ function list(state) {
 }
 
 function sourceOf(sp) {
-    /* 金鲤鱼是传奇卵的第二档产出，普通卵里完全没有 */
-    if (sp.legendOnly) return '传奇鱼卵 10%';
-    if (sp.secret) return '普通鱼卵 0.1% · 传奇鱼卵 90%';
-    if (sp.rarity === 'R') return '普通鱼卵';
-    if (sp.rarity === 'SR') return '稀有鱼卵';
-    if (sp.rarity === 'SSR') return '传说鱼卵';
-    return '鱼卵';
+    /* 金鲤鱼是传奇鱼苗的第二档产出，普通鱼苗里完全没有 */
+    if (sp.legendOnly) return '传奇鱼苗 10%';
+    if (sp.secret) return '普通鱼苗 0.1% · 传奇鱼苗 90%';
+    if (sp.rarity === 'R') return '普通鱼苗';
+    if (sp.rarity === 'SR') return '稀有鱼苗';
+    if (sp.rarity === 'SSR') return '传说鱼苗';
+    return '鱼苗';
 }
 
 function progress(state) {
@@ -2450,7 +2450,7 @@ function create() {
         caught: [],
 
         /* ---- M12 繁育 ----
-         * 0.25.0 起不再有鱼卵 / 孵化栏 / 培育缸：繁育直接产鱼苗进 caught（鱼篓）。
+         * 0.25.0 起不再有鱼苗 / 孵化栏 / 培育缸：繁育直接产鱼苗进 caught（鱼篓）。
          * 老档里的 eggs / hatchery / nursery 在读档时统一转成鱼苗并入鱼篓，不再保留。 */
 
         /* ---- 0.30.0 小鱼运动会 ----
@@ -2598,7 +2598,7 @@ function slotsPerTank(state) {
     return list[levelOf(state) - 1] || 0;
 }
 
-/* 总鱼位 = 单缸鱼位 × 缸数。买鱼/买卵都看这个数 */
+/* 总鱼位 = 单缸鱼位 × 缸数。买鱼/买苗都看这个数 */
 function slotsOf(state) {
     return slotsPerTank(state) * tankCountOf(state);
 }
@@ -2850,7 +2850,7 @@ function deserializeV2(raw) {
     /* 0.30.0 小鱼运动会：老档没有这个字段，补默认值就等于迁移 */
     s.sports = packSports(raw.sports);
 
-    /* M12 繁育的旧容器：0.25.0 起鱼卵 / 培育栏位 / 培育缸都不再存在，
+    /* M12 繁育的旧容器：0.25.0 起鱼苗 / 培育栏位 / 培育缸都不再存在，
      * 老档里的蛋（含双生）和旧培育缸里的鱼苗一律转成鱼苗并入鱼篓，老玩家不丢子代。 */
     var babyG = (cfg.breed && cfg.breed.babyGrowth) || 5;
 
@@ -3075,7 +3075,7 @@ function findPrey(state, hunter) {
         if (o === hunter || o.eaten) continue;
         if ((o.tank || 0) !== (hunter.tank || 0)) continue;
         if (isPredator(o)) continue;
-        /* 带龙鳞的金鲤鱼是化龙的种子（传奇卵 10% + 55% 才凑齐），
+        /* 带龙鳞的金鲤鱼是化龙的种子（传奇鱼苗 10% + 55% 才凑齐），
          * 被 AI 一口吞掉太伤，直接列为不可捕食。普通金鲤鱼照吃。 */
         if (o.speciesId === 'gold_koi' && fishLib.hasTrait(o, 'dragon_scale')) continue;
 
@@ -3371,19 +3371,19 @@ module.exports = {
  *
  * 两个货架：
  *   道具  config/items.js    —— 饲料、摆件、喂食器、仓库、鱼缸
- *   鱼卵  config/species.js  —— 按品质买，随机开出该品质的一条
+ *   鱼苗  config/species.js  —— 按品质买，随机开出该品质的一条
  *
- * 鱼卵不再「指哪买哪」：只能选 R / SR / SSR，
+ * 鱼苗不再「指哪买哪」：只能选 R / SR / SSR，
  * 具体是哪条鱼靠抽。同一档里的卖价差好几倍，
- * 抽到贵的就赚得多 —— 这让「买卵」有赌的成分，
- * 但期望始终是正的（卵价 = 平均卖价 × 0.78）。
+ * 抽到贵的就赚得多 —— 这让「买苗」有赌的成分，
+ * 但期望始终是正的（苗价 = 平均卖价 × 0.78）。
  *
- * M8 起多一款「传奇鱼卵」：固定 10 万金币，不受解锁条件影响。
+ * M8 起多一款「传奇鱼苗」：固定 10 万金币，不受解锁条件影响。
  * M14 起它拆成两档产出：90% 小鲨鱼 / 10% 金鲤鱼（化龙线的起点）。
  *
  * 价格规则：
  *   道具  base × mul ^ 已购次数
- *   鱼卵  该品质平均成鱼卖价 × eggDiscount（不随购买次数上涨）
+ *   鱼苗  该品质平均成鱼卖价 × eggDiscount（不随购买次数上涨）
  * ============================================================ */
 
 var cfg = require('../config/index.js');
@@ -3570,13 +3570,13 @@ function buy(state, id) {
     return { ok: true, reason: '', name: item.name, price: st.price };
 }
 
-/* ---------------- 鱼卵：按品质买，随机出该品质的一条 ---------------- */
+/* ---------------- 鱼苗：按品质买，随机出该品质的一条 ---------------- */
 
 var RARITY_LIST = ['R', 'SR', 'SSR', 'LEGEND'];
 var LEGEND = 'LEGEND';
 
 function legendCfg() {
-    return cfg.economy.legendEgg || { id: LEGEND, name: '传奇鱼卵', price: 100000, speciesId: 'reef_shark' };
+    return cfg.economy.legendEgg || { id: LEGEND, name: '传奇鱼苗', price: 100000, speciesId: 'reef_shark' };
 }
 
 function isLegend(rarity) {
@@ -3622,7 +3622,7 @@ function secretPool(rarity) {
     return list;
 }
 
-/* 该品质的平均成鱼卖价 —— 卵价的基准。
+/* 该品质的平均成鱼卖价 —— 苗价的基准。
  * 彩蛋鱼虽然不在常规池里，期望价值仍要算进去，
  * 否则 1% 的高价鱼会变成白送的漏洞。 */
 function avgSellOf(rarity) {
@@ -3655,9 +3655,9 @@ function avgSellOf(rarity) {
 }
 
 /**
- * 卵价 = 该品质平均卖价 × eggDiscount
+ * 苗价 = 该品质平均卖价 × eggDiscount
  * 不随购买次数上涨：限制玩家的是鱼位，不是价格。
- * 价格通胀只会让低品质卵迅速失效，把玩家卡在「买不起下一档」的死角。
+ * 价格通胀只会让低品质鱼苗迅速失效，把玩家卡在「买不起下一档」的死角。
  */
 function eggPriceOf(rarity) {
     if (isLegend(rarity)) return legendCfg().price;
@@ -3667,7 +3667,7 @@ function eggPriceOf(rarity) {
     return Math.max(step, Math.round(p / step) * step);
 }
 
-/* 该品质需要多少条鱼才解锁（传奇卵恒为 0） */
+/* 该品质需要多少条鱼才解锁（传奇鱼苗恒为 0） */
 function eggUnlockAt(rarity) {
     if (isLegend(rarity)) return 0;
     var at = cfg.economy.gacha.unlockAt || [0];
@@ -3757,7 +3757,7 @@ function eggStatusOf(state, rarity) {
     };
 }
 
-/* 三档卵，固定的先后顺序 */
+/* 三档鱼苗，固定的先后顺序 */
 function eggList(state) {
     var out = [];
     for (var i = 0; i < RARITY_LIST.length; i++) out.push(eggStatusOf(state, RARITY_LIST[i]));
@@ -3769,7 +3769,7 @@ function eggList(state) {
 function rollInRarity(rarity) {
     if (isLegend(rarity)) {
         var L = legendCfg();
-        /* 传奇卵的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
+        /* 传奇鱼苗的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
         if (L.bonus && L.bonus.speciesId && Math.random() < (L.bonus.rate || 0)) {
             return fishLib.speciesById(L.bonus.speciesId);
         }
@@ -3792,7 +3792,7 @@ function rollInRarity(rarity) {
 }
 
 /**
- * 买一颗卵：付该品质的钱，随机得到该品质里的一条鱼。
+ * 买一颗鱼苗：付该品质的钱，随机得到该品质里的一条鱼。
  * 返回 { ok, reason, species, price, need, tank }
  * reason: 'locked' | 'full' | 'poor' | 'unknown' | ''
  */
@@ -3821,7 +3821,7 @@ function buyEgg(state, rarity) {
 
 /**
  * 卖掉一条鱼，换回它现在的身价。
- * 卖完鱼位立刻空出来，可以再去买卵 —— 这就是 M3 的主循环。
+ * 卖完鱼位立刻空出来，可以再去买苗 —— 这就是 M3 的主循环。
  */
 function sellFish(state, fishId) {
     var idx = -1;
@@ -4023,7 +4023,7 @@ function buy(state, id) {
     return r;
 }
 
-/* 买鱼卵：按品质买，开出哪条靠抽 —— 所以提示要报出「中了什么」 */
+/* 买鱼苗：按品质买，开出哪条靠抽 —— 所以提示要报出「中了什么」 */
 function buyEgg(state, rarity) {
     var r = shop.buyEgg(state, rarity);
     if (r.ok) {
@@ -4843,7 +4843,7 @@ module.exports = {
     /* 商店 */
     sheetOpen: false,
     sheetEase: 0,
-    sheetTab: 0,        /* 0=商店 1=鱼卵 2=图鉴 3=鱼塘 4=仓库 */
+    sheetTab: 0,        /* 0=商店 1=鱼苗 2=图鉴 3=鱼塘 4=仓库 */
     codexDetail: null,  /* 图鉴详情条目的序号（0 基），null = 不显示 */
     bagTab: 1,          /* 仓库子页：0=道具 1=鱼（默认落在鱼） */
     bagSels: [],        /* 仓库页选中的 key 列表（鱼 id / item:xxx） */
@@ -5033,7 +5033,7 @@ module.exports = {
  *
  * 商店分两页：
  *   tab 0  道具（config/items.js，单列）
- *   tab 1  鱼卵（config/species.js，两列卡片）
+ *   tab 1  鱼苗（config/species.js，两列卡片）
  * 面板高度取两页的较大值，切页时不会跳动。
  * ============================================================ */
 
@@ -5196,7 +5196,7 @@ var ITEM_H = 70;
 var ITEM_GAP = 9;
 var ITEM_TOP = 92;          /* 标题 + tab 之下 */
 
-/* 鱼卵页：普通 / 稀有 / 传说 / 传奇，竖排四张宽卡。
+/* 鱼苗页：普通 / 稀有 / 传说 / 传奇，竖排四张宽卡。
  * 每张卡要放下「文字名 + 可能开出哪些鱼 + 卖价区间 + 买按钮」，
  * 3 列小卡塞不下，所以改成整行卡片。 */
 var EGG_ROWS = 4;
@@ -5206,7 +5206,7 @@ var EGG_TOP = 92;
 
 /* ---- 图鉴页：第三个页签 ----
  * 两列 × N 行，10 条鱼（含隐藏款）刚好 5 行。
- * 卡片要放缩略图 + 名字 + 稀有度，比鱼卵卡扁一些。 */
+ * 卡片要放缩略图 + 名字 + 稀有度，比鱼苗卡扁一些。 */
 var CODEX_COLS = 2;
 var CODEX_CARD_H = 86;
 var CODEX_GAP = 9;
@@ -5241,7 +5241,7 @@ var BAG_TOP = 92;                  /* 子页签行（相对面板顶部） */
 var BAG_SUB_H = 28;
 var BAG_SUB_GAP = 7;
 var BAG_BREED_W = 60;              /* 右侧「繁育」胶囊 */
-/* 0.25.0 去掉了鱼卵子页，只剩「道具 / 鱼」两页 */
+/* 0.25.0 去掉了鱼苗子页，只剩「道具 / 鱼」两页 */
 var BAG_SUB_COUNT = 2;
 var BAG_SUB_W = (W - 36 - BAG_BREED_W - 10 - BAG_SUB_GAP * (BAG_SUB_COUNT - 1)) / BAG_SUB_COUNT;
 
@@ -5682,7 +5682,7 @@ function cloudBtnRect(k) {
  * 不进页签（页签已经 5 个、宽度见底），做成盖在仓库页上的全屏卡片。
  * 入口是仓库页标题行右侧的「繁育」小按钮。
  *
- * 0.25.0 去掉鱼卵 / 孵化栏 / 培育缸：配种直接产鱼苗进鱼篓。
+ * 0.25.0 去掉鱼苗 / 孵化栏 / 培育缸：配种直接产鱼苗进鱼篓。
  * 卡内从上到下：
  *   亲本槽 ×2（已选雌 / 雄）→ 消耗预览 → 开始繁育 → 一行规则
  *   → 「可繁殖的鱼」直接列出的 2 列鱼卡（点鱼即可选为母/父）
@@ -5959,6 +5959,7 @@ module.exports = {
  * ============================================================ */
 
 var platform = require('../platform.js');
+var U = require('./util.js');
 
 var T = {
     pixel: false,
@@ -5966,9 +5967,15 @@ var T = {
     /* 线条与文字：可可棕，比纯黑柔和，和卡通贴图描边同族 */
     ink: '#5a3b31',
     inkLight: '#a98a7a',
+    inkSoft: 'rgba(90,59,49,0.32)',   /* 禁用 / 次要描边，统一半透明可可棕 */
+    line: 'rgba(90,59,49,0.50)',
     text: '#4e382f',
     textSoft: '#a08476',
     textOnDark: '#fffdf6',
+
+    /* 统一按钮 / 边框规格：全站同一套描边粗细，按钮 2.6、禁用 2.0 */
+    btnLw: 2.6,
+    lineLw: 2.6,
 
     /* 卡片：暖奶油面板（0.31.0 手绘暖阳风：偏奶油/原木色） */
     cardTop: '#fffbf0',
@@ -6057,7 +6064,7 @@ function jelly(ctx, x, y, w, h, opt) {
 
     if (opt.ink !== null) {
         ctx.strokeStyle = opt.ink || T.ink;
-        ctx.lineWidth = opt.lw || 2.6;
+        ctx.lineWidth = opt.lw || T.lineLw;
         ctx.lineJoin = 'round';
         ctx.stroke();
     }
@@ -6078,13 +6085,13 @@ function jelly(ctx, x, y, w, h, opt) {
 function card(ctx, x, y, w, h, opt) {
     opt = opt || {};
     jelly(ctx, x, y, w, h, {
-        r: opt.r == null ? 20 : opt.r,
+        r: opt.r == null ? 16 : opt.r,
         depth: opt.depth == null ? 3 : opt.depth,
         top: opt.top || T.cardTop,
         bottom: opt.bottom || T.cardBottom,
         deep: opt.deep || T.cardDeep,
         ink: opt.ink === undefined ? T.ink : opt.ink,
-        lw: opt.lw || 2.4,
+        lw: opt.lw || T.lineLw,
         gloss: false
     });
 }
@@ -6139,12 +6146,87 @@ function text(ctx, txt, x, y, size, color, weight) {
     ctx.fillText(txt, x, y);
 }
 
+/* ---------------- 统一按钮规范 ----------------
+ * 全站按钮共用：同一套描边（可可棕 2.6 / 禁用半透明 2.0）、同一套文字居中
+ * （彩色底 = 奶白字 + 可可棕描边；浅色底 = 可可棕字；禁用 = 淡棕字）。 */
+
+/** 按钮文字：统一水平 + 垂直居中 */
+function label(ctx, txt, cx, cy, size, mode) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = '800 ' + (size || 14) + 'px ' + T.font;
+    var s = String(txt == null ? '' : txt);
+    if (mode === 'onColor') {
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = T.ink;
+        ctx.strokeText(s, cx, cy + 1);
+        ctx.fillStyle = T.textOnDark;
+    } else if (mode === 'disabled') {
+        ctx.fillStyle = T.textSoft;
+    } else {
+        ctx.fillStyle = T.text;
+    }
+    ctx.fillText(s, cx, cy + 1);
+    ctx.restore();
+}
+
+/**
+ * 统一按钮（果冻厚块 + 居中文字，可带一行副标题）
+ * r = {x,y,w,h}
+ * opt: pal 'yellow' | 'green' | 'red' | 'grey' | 'card'
+ *      enabled(默认 true) · r 圆角 · depth · size 字号 · subSize
+ */
+function button(ctx, r, txt, sub, opt) {
+    opt = opt || {};
+    var on = opt.enabled !== false;
+    var pal = opt.pal || 'yellow';
+    if (!on) pal = 'grey';
+    var P = {
+        yellow: { top: T.yellowTop, bottom: T.yellowBottom, deep: T.yellowDeep },
+        green: { top: T.greenTop, bottom: T.greenBottom, deep: T.greenDeep },
+        red: { top: T.coral, bottom: T.vermilion, deep: 'rgba(150,58,40,0.30)' },
+        grey: { top: T.greyTop, bottom: T.greyBottom, deep: T.greyDeep },
+        card: { top: T.cardTop, bottom: T.cardBottom, deep: T.cardDeep }
+    }[pal] || { top: T.yellowTop, bottom: T.yellowBottom, deep: T.yellowDeep };
+    var soft = pal === 'grey' || pal === 'card';
+    var rad = opt.r != null ? opt.r : Math.min(18, r.h * 0.42);
+    jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: P.top, bottom: P.bottom, deep: P.deep,
+        r: rad,
+        depth: opt.depth != null ? opt.depth : (on ? 3 : 2),
+        ink: on ? T.ink : T.inkSoft,
+        lw: on ? T.btnLw : 2,
+        gloss: on && opt.gloss !== false && !soft
+    });
+
+    var cx = r.x + r.w / 2;
+    var cy = r.y + r.h / 2;
+    var size = opt.size || (r.h >= 46 ? 17 : 14);
+    var mode = !on ? 'disabled' : (soft ? 'onLight' : 'onColor');
+    if (sub) {
+        label(ctx, txt, cx, cy - 8, size, mode);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 ' + (opt.subSize || 9.5) + 'px ' + T.font;
+        ctx.fillStyle = mode === 'onColor' ? 'rgba(255,255,255,0.92)' : T.textSoft;
+        ctx.fillText(U.fitText(ctx, String(sub), r.w - 14), cx, cy + 11);
+        ctx.restore();
+    } else {
+        label(ctx, txt, cx, cy, size, mode);
+    }
+}
+
 module.exports = {
     T: T,
     rr: rr,
     jelly: jelly,
     badge: badge,
     card: card,
+    label: label,
+    button: button,
     textOutlined: textOutlined,
     text: text
 };
@@ -6229,7 +6311,7 @@ function draw(ctx, modal) {
     ctx.restore();
 
     ctx.strokeStyle = TT.ink;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = TT.lineLw;
     roundRect(ctx, c.x, c.y, c.w, c.h, 24);
     ctx.stroke();
 
@@ -6286,12 +6368,7 @@ function draw(ctx, modal) {
 
     /* 收下按钮 */
     var b = btnRect(modal);
-    Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 24, depth: 5, ink: '#5f1e18', lw: 2.8
-    });
-    ctx.lineJoin = 'round';
-    Th.textOutlined(ctx, '知道了', b.x + b.w / 2, b.y + b.h / 2, 17, TT.textOnDark, '#5f1e18', 3.2);
+    Th.button(ctx, b, '知道了', '', { r: 24, depth: 5 });
 
     ctx.restore();
 }
@@ -8388,10 +8465,12 @@ function drawThumb(ctx, speciesId, x, y, w, h, opt) {
     /* 圆盘 / 圆球太宽或太高时补一点余量 */
     if (lk.body === 'disc') spanY = Math.max(spanY, bC * (topH + botH + 1.0));
 
-    var S = Math.min(w / spanX, h / spanY) * 0.98;
+    var S = Math.min(w / spanX, h / spanY) * 0.94;
     var L = S / 1.32;
-    /* 包围盒中心相对原点的偏移：把整条鱼（含尾）摆正 */
-    var cxLocal = aC * (tailSpan - 0.26) / 2;
+    /* 包围盒中心相对原点的偏移：把整条鱼（含尾）摆正
+     * 身体占 +1.0a 侧、尾鳍伸到 -tailSpan·a 侧，中点 = (1 - tailSpan) / 2
+     * （尾尖再算上摆动余量 1.02，0.32.0 起修正以前整体偏右约 0.38a 的问题） */
+    var cxLocal = aC * (tailSpan - (lk.tail === 'curl' ? 0.26 : 1.02)) / 2;
     var cyLocal = bC * (topH - botH) / 2;
 
     ctx.save();
@@ -8433,9 +8512,9 @@ module.exports = {
 
   defs["render/chest.js"] = function (module, exports, require) {
 /* ============================================================
- * render/chest.js · 开宝箱特效（买鱼卵抽到鱼的全屏演出）
+ * render/chest.js · 开宝箱特效（买鱼苗抽到鱼的全屏演出）
  *
- * 买鱼卵前脚刚扣钱、鱼已经进缸，这里补一段「开箱」演出：
+ * 买鱼苗前脚刚扣钱、鱼已经进缸，这里补一段「开箱」演出：
  *   0.00–0.45  宝箱从天上掉下来，落地弹两下
  *   0.45–1.00  箱体左右抖动蓄力，箱缝漏出金光
  *   1.00–1.50  盖子「啵」地弹开：光束 + 闪屏 + 星星彩带炸开
@@ -8464,10 +8543,10 @@ var T_REVEAL = 1.18;   /* 点早了直接跳到这里 */
 var T_BANNER = 1.55;
 
 var RARITY = {
-    R: { name: '普通鱼卵', top: '#9fe8cb', bottom: '#4fc59a', deep: '#237a5c', glow: '140,230,180', stars: 1 },
-    SR: { name: '稀有鱼卵', top: '#a8d8ff', bottom: '#5aa8f0', deep: '#22608f', glow: '140,205,255', stars: 2 },
-    SSR: { name: '传说鱼卵', top: '#ffc08a', bottom: '#ff8a4a', deep: '#a8481c', glow: '255,190,120', stars: 3 },
-    LEGEND: { name: '传奇鱼卵', top: '#ffe38a', bottom: '#ffb32e', deep: '#9a6412', glow: '255,225,130', stars: 4 }
+    R: { name: '普通鱼苗', top: '#9fe8cb', bottom: '#4fc59a', deep: '#237a5c', glow: '140,230,180', stars: 1 },
+    SR: { name: '稀有鱼苗', top: '#a8d8ff', bottom: '#5aa8f0', deep: '#22608f', glow: '140,205,255', stars: 2 },
+    SSR: { name: '传说鱼苗', top: '#ffc08a', bottom: '#ff8a4a', deep: '#a8481c', glow: '255,190,120', stars: 3 },
+    LEGEND: { name: '传奇鱼苗', top: '#ffe38a', bottom: '#ffb32e', deep: '#9a6412', glow: '255,225,130', stars: 4 }
 };
 
 /* 彩带粒子：固定种子，逐帧按 t 算位置，不用存数组 */
@@ -8916,7 +8995,7 @@ function draw(ctx, state, session) {
 
         Th.jelly(ctx, -bw / 2, -19, bw, 40, {
             top: info.top, bottom: info.bottom, deep: 'rgba(90,59,49,0.30)',
-            r: 20, depth: 4, ink: TT.ink, lw: 2.8
+            r: 20, depth: 4, ink: TT.ink, lw: TT.lineLw
         });
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -9513,7 +9592,7 @@ module.exports = {
  *   金鲤鱼 → 金纹鲤 → 蛟 → 真龙，吃完第三条就是龙。
  *
  * 为什么允许吃仓库里的鱼：
- *   金鲤鱼只从传奇鱼卵 10% 出，攒 4 条本来就很贵。
+ *   金鲤鱼只从传奇鱼苗 10% 出，攒 4 条本来就很贵。
  *   如果只能吃缸里的，玩家还得先把鱼一条条放进本来就紧张的鱼位，
  *   等于给一条已经很长的链再加一道手续。
  *   所以吞噬优先吃仓库（不占鱼位、也不心疼），仓库没有才吃缸里的。
@@ -9910,18 +9989,18 @@ function drawCard(ctx, state) {
         if (!on) {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(90,59,49,0.26)', lw: 1.8, gloss: false
+                r: 14, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
             });
         } else if (isDevour) {
             /* 吞噬用朱红：这是一条「不可逆」的操作，得比捞出更抢眼 */
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 14, depth: 3, ink: '#5f1e18', lw: 2.2
+                r: 14, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
-                r: 14, depth: 3, ink: TT.goldDeep, lw: 2.2
+                r: 14, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         }
 
@@ -9933,11 +10012,8 @@ function drawCard(ctx, state) {
             ctx.font = '800 12.5px ' + TT.font;
             ctx.fillText(U.fitText(ctx, list[i].label, b.w - 46), b.x + 42, b.y + b.h / 2 + 1);
         } else {
-            ctx.textAlign = 'center';
-            ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
-            ctx.font = '800 12.5px ' + TT.font;
-            ctx.fillText(U.fitText(ctx, list[i].label, b.w - 16),
-                b.x + b.w / 2, b.y + b.h / 2 + 1);
+            Th.label(ctx, U.fitText(ctx, list[i].label, b.w - 16), b.x + b.w / 2, b.y + b.h / 2,
+                12.5, on ? 'onColor' : 'disabled');
         }
     }
 
@@ -10007,7 +10083,7 @@ function curLevel(state) {
     return levelCfg(state.pondLv || 1);
 }
 
-/* 该鱼塘能钓到的鱼池：同稀有度、排除秘密鱼（小鲨鱼只能开卵/传奇卵拿） */
+/* 该鱼塘能钓到的鱼池：同稀有度、排除秘密鱼（小鲨鱼只能开鱼苗/传奇鱼苗拿） */
 function poolOf(state) {
     var L = curLevel(state);
     var out = [];
@@ -10020,7 +10096,7 @@ function poolOf(state) {
     return out;
 }
 
-/* 按权重从鱼池抽一条（档内加权，和买卵同一套权重） */
+/* 按权重从鱼池抽一条（档内加权，和买苗同一套权重） */
 function rollFish(state) {
     var pool = poolOf(state);
     if (!pool.length) return null;
@@ -10423,13 +10499,13 @@ function drawCard(ctx, item, r, t, ease) {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: CARD_TOP, bottom: CARD_BOTTOM,
             deep: 'rgba(90,59,49,0.35)',
-            r: 16, depth: 3, ink: 'rgba(90,59,49,0.65)', lw: 2
+            r: 16, depth: 3, ink: TT.ink, lw: TT.lineLw
         });
     } else {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: TT.greyTop, bottom: TT.greyBottom,
             deep: 'rgba(90,59,49,0.28)',
-            r: 16, depth: 2, ink: 'rgba(90,59,49,0.35)', lw: 1.6, gloss: false
+            r: 16, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
         });
     }
 
@@ -10545,7 +10621,7 @@ function drawDetail(ctx, state, session, ease) {
     Th.jelly(ctx, d.x, d.y, d.w, d.h, {
         top: TT.cardTop, bottom: TT.cardBottom,
         deep: 'rgba(90,59,49,0.45)', r: 20, depth: 5,
-        ink: INK, lw: 2.6
+        ink: INK, lw: TT.lineLw
     });
 
     /* 顶部色带 */
@@ -10627,7 +10703,7 @@ function drawDetail(ctx, state, session, ease) {
     var cr = L.codexDetailClose(d);
     Th.jelly(ctx, cr.x, cr.y, cr.w, cr.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: 'rgba(90,59,49,0.35)',
-        r: cr.w / 2, depth: 2, ink: INK, lw: 2, gloss: false
+        r: cr.w / 2, depth: 2, ink: INK, lw: TT.lineLw, gloss: false
     });
     ctx.textAlign = 'center';
     ctx.font = '800 20px ' + TT.font;
@@ -10700,7 +10776,7 @@ module.exports = {
  * render/sheet.js · 商店面板（两页）
  *
  *   道具页  数据来自 core/shop.js · list()（价格、满级、买得起吗）
- *   鱼卵页  数据来自 core/shop.js · eggList()（按品种定价、品质锁）
+ *   鱼苗页  数据来自 core/shop.js · eggList()（按品种定价、品质锁）
  *
  * 这一层只负责画，不判断能不能买 —— disable 状态由 core 给。
  * ============================================================ */
@@ -10726,8 +10802,8 @@ var H = C.H;
 var roundRect = U.roundRect;
 
 var RARITY = cfg.rarityColor;
-var TAB_NAME = ['商店', '鱼卵', '图鉴', '鱼塘', '仓库'];
-var TAB_TITLE = ['商店', '鱼卵', '鱼类图鉴', '鱼塘', '仓库'];
+var TAB_NAME = ['商店', '鱼苗', '图鉴', '鱼塘', '仓库'];
+var TAB_TITLE = ['商店', '鱼苗', '鱼类图鉴', '鱼塘', '仓库'];
 
 /* ---------------- 页签 ---------------- */
 
@@ -10740,22 +10816,20 @@ function drawTabs(ctx, session, ease) {
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 15, depth: 3, ink: TT.ink, lw: 2.4
+                r: 15, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-                r: 15, depth: 3, ink: 'rgba(90,59,49,0.35)', lw: 2, gloss: false
+                r: 15, depth: 3, ink: TT.inkSoft, lw: 2, gloss: false
             });
         }
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        if (on) {
-            Th.textOutlined(ctx, TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 14,
-                TT.textOnDark, TT.ink, 3);
-        } else {
+        if (on) Th.label(ctx, TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2, 14, 'onColor');
+        else {
             ctx.font = '700 14px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
             ctx.fillText(TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
@@ -10822,36 +10896,22 @@ function drawItems(ctx, state, ease) {
         var maxDescW = r.w - 66 - 98;
         ctx.fillText(U.fitText(ctx, st.desc, maxDescW), r.x + 66, r.y + 47);
 
-        /* 价格按钮 */
+        /* 价格按钮：统一果冻按钮（同描边 / 圆角 / 居中文字） */
         var br = L.buyRect(i, ease);
-        if (st.disabled) {
-            Th.jelly(ctx, br.x, br.y, br.w, 38, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2.5, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
-            });
-        } else {
-            Th.jelly(ctx, br.x, br.y, br.w, 38, {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 12, depth: 3, ink: '#5f1e18', lw: 2.4
-            });
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 14px ' + TT.font;
-        ctx.fillStyle = st.disabled ? TT.textSoft : TT.textOnDark;
-        ctx.fillText(st.label, br.x + br.w / 2, br.y + 19.5);
+        Th.button(ctx, { x: br.x, y: br.y, w: br.w, h: 38 }, st.label, '', {
+            pal: st.disabled ? 'grey' : 'yellow', enabled: !st.disabled
+        });
     }
 }
 
-/* ---------------- 鱼卵页 ---------------- */
+/* ---------------- 鱼苗页 ---------------- */
 
-/* 四种卵都只写中文名，不再显示 R / SR / SSR 字母角标 */
+/* 四档鱼苗都只写中文名，不再显示 R / SR / SSR 字母角标 */
 var EGG_NAME = {
-    R: '普通鱼卵',
-    SR: '稀有鱼卵',
-    SSR: '传说鱼卵',
-    LEGEND: '传奇鱼卵'
+    R: '普通鱼苗',
+    SR: '稀有鱼苗',
+    SSR: '传说鱼苗',
+    LEGEND: '传奇鱼苗'
 };
 
 function drawEggs(ctx, state, ease) {
@@ -10860,33 +10920,34 @@ function drawEggs(ctx, state, ease) {
     for (var i = 0; i < list.length; i++) {
         var st = list[i];
         var r = L.eggRect(i, ease);
+        var locked = !!st.locked;
 
-        /* 卡片 */
-        if (st.locked) {
-            Th.card(ctx, r.x, r.y, r.w, r.h, {
-                r: 16, depth: 2.5, top: '#f7f2ec', bottom: '#ebe2d8',
-                deep: 'rgba(90,59,49,0.16)', ink: 'rgba(90,59,49,0.30)', lw: 2
-            });
-        } else {
-            Th.card(ctx, r.x, r.y, r.w, r.h, { r: 16, depth: 2.5 });
-        }
+        /* 卡片：和商店道具卡同一套奶白底 + 可可棕 2.6 描边，不再另起一套灰框 */
+        Th.card(ctx, r.x, r.y, r.w, r.h, { r: 16, depth: 2.5 });
 
-        /* 左侧：该档卖价最高的那条鱼当「代言人」 */
+        /* 左侧：该档卖价最高的那条鱼当「代言人」，画在正方形缩略框里并居中 */
         var th = L.eggThumbRect(i, ease);
-        ctx.globalAlpha = ease * (st.locked ? 0.30 : 1);
-        art.drawThumb(ctx, st.rep.id, th.x, th.y - 1, th.w, th.h + 2, {
+        ctx.save();
+        ctx.globalAlpha = ease * (locked ? 0.30 : 1);
+        art.drawThumb(ctx, st.rep.id, th.x, th.y + (th.h - 54) / 2, th.w, 54, {
             t: state.t || 0,
             phase: i * 1.7
         });
-        ctx.globalAlpha = ease;
+        ctx.restore();
 
-        var tx = r.x + 78;
+        /* 文案块：整体垂直居中，三行等距排开，绝不压到左边的鱼 */
+        var tx = th.x + th.w + 10;
+        var bcx = r.x + r.w / 2, bcy = r.y + r.h / 2;
+        var btn = L.eggBuyRect(i, ease);
+        var tw = Math.max(40, btn.x - 10 - tx);
+        var cyT = bcy - 22;
 
-        /* 标题：只留中文文字名，不再画 R / SR / SSR 字母角标。
-         * 传奇卵用一枚小星点做视觉区分，但同样是图形不是字母。 */
+        /* 标题：传奇鱼苗用一枚小星点做视觉区分（图形不是字母） */
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
         if (st.rarity === 'LEGEND') {
             ctx.save();
-            ctx.translate(tx + 6, r.y + 21);
+            ctx.translate(tx + 7, cyT);
             ctx.fillStyle = TT.gold;
             ctx.beginPath();
             for (var k = 0; k < 10; k++) {
@@ -10898,61 +10959,44 @@ function drawEggs(ctx, state, ease) {
             }
             ctx.closePath();
             ctx.fill();
-            ctx.strokeStyle = '#5f1e18';
-            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = TT.ink;
+            ctx.lineWidth = 1.4;
             ctx.stroke();
             ctx.restore();
         }
-
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
         ctx.font = '800 15px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.55)' : TT.text;
-        ctx.fillText(EGG_NAME[st.rarity] || st.rarity,
-            tx + (st.rarity === 'LEGEND' ? 20 : 0), r.y + 26);
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.56)' : TT.text;
+        ctx.fillText(U.fitText(ctx, EGG_NAME[st.rarity] || st.rarity, tw - (st.rarity === 'LEGEND' ? 20 : 0)),
+            tx + (st.rarity === 'LEGEND' ? 20 : 0), cyT);
 
         /* 副信息：这一档能开出哪些鱼，以及卖价区间 */
         ctx.font = '600 11px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.5)' : TT.textSoft;
-        var sub = st.locked
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.5)' : TT.textSoft;
+        var sub = locked
             ? '需 ' + st.need + ' 条鱼解锁'
             : st.rarity === 'LEGEND'
                 ? st.secretHint
-                : st.count + ' 种' + (st.secretHint ? ' + ' + st.secretHint : '') +
+                : st.count + ' 种' + (st.secretHint ? '+隐藏款' : '') +
                   ' · 卖 ' + wallet.format(Math.round(st.minSell)) + '~' +
                   wallet.format(Math.round(st.maxSell));
-        ctx.fillText(U.fitText(ctx, sub, r.w - 176), tx, r.y + 48);
+        ctx.fillText(U.fitText(ctx, sub, tw), tx, bcy);
 
         /* 第三行：平均能卖多少，帮助判断值不值 */
         ctx.font = '600 10.5px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.45)' : TT.textSoft;
-        var tip = st.locked
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.45)' : TT.textSoft;
+        var tip = locked
             ? '鱼越多解锁越快'
             : st.rarity === 'LEGEND'
                 ? '固定价 · 成鱼卖 ' + wallet.format(Math.round(st.avgSell))
-                : '平均卖 ' + wallet.format(Math.round(st.avgSell)) + ' · 卵价打 ' +
-                  Math.round((st.price / Math.max(1, st.avgSell)) * 100) + ' 折';
-        ctx.fillText(U.fitText(ctx, tip, r.w - 176), tx, r.y + 74);
+                : (st.secretHint ? st.secretHint + ' · ' : '平均卖 ' + wallet.format(Math.round(st.avgSell)) + ' · ') +
+                  '苗价打 ' + Math.round((st.price / Math.max(1, st.avgSell)) * 100) + ' 折';
+        ctx.fillText(U.fitText(ctx, tip, tw), tx, bcy + 22);
 
-        /* 价格按钮 */
-        var b = L.eggBuyRect(i, ease);
-        if (st.disabled) {
-            Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.8, gloss: false
-            });
-        } else {
-            Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 12, depth: 3, ink: '#5f1e18', lw: 2.2
-            });
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 13px ' + TT.font;
-        ctx.fillStyle = st.disabled ? TT.textSoft : TT.textOnDark;
-        ctx.fillText(st.locked ? '未解锁' : st.full ? '鱼位满' : st.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+        /* 价格按钮：和道具页同一套统一按钮 */
+        var label = st.locked ? '未解锁' : st.full ? '鱼位满' : st.label;
+        Th.button(ctx, btn, label, '', {
+            pal: st.disabled ? 'grey' : 'yellow', enabled: !st.disabled, depth: 3
+        });
     }
 }
 
@@ -11059,28 +11103,14 @@ function drawPond(ctx, state, ease) {
     /* 抛竿按钮：0.32.0 起要攒够 20 个鱼饵才能下场抛竿（百鬼夜行式） */
     var b = L.pondCastRect(ease);
     var on = st.canCast;
-    Th.jelly(ctx, b.x, b.y, b.w, b.h, on ? {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 18, depth: 4, ink: '#5f1e18', lw: 2.6
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
-    });
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 18px ' + TT.font;
-    ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(on ? '抛竿钓鱼' : '还没法抛竿', b.x + b.w / 2, b.y + b.h / 2 - 7);
-    ctx.font = '600 11px ' + TT.font;
-    /* 朱橙底上用奶白，别用原来的米黄（在橙底上几乎看不见） */
-    ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : TT.textSoft;
     var castSub;
     if (on) castSub = '鱼饵 ×' + st.bait + ' · 每次抛竿扣 1 个';
     else if (st.bait < st.minBait) castSub = '需要 ' + st.minBait + ' 个鱼饵（当前 ×' + st.bait + '）· 去商店买';
     else if (st.bagFull) castSub = '鱼篓满了 · 去仓库放缸或卖几条';
     else castSub = '这个鱼塘暂时没鱼可钓';
-    ctx.fillText(castSub, b.x + b.w / 2, b.y + b.h / 2 + 13);
+    Th.button(ctx, b, on ? '抛竿钓鱼' : '还没法抛竿', castSub, {
+        pal: on ? 'yellow' : 'grey', enabled: on, depth: 4, size: 18, subSize: 11
+    });
 
     /* 概率小字：挪到信息行右侧，给下面的运动会按钮腾位置 */
     ctx.textAlign = 'right';
@@ -11089,20 +11119,12 @@ function drawPond(ctx, state, ease) {
     ctx.fillText('命中后 ' + Math.round((st.captureRate || 0) * 100) + '% 上钩 · 只出鱼苗',
         W - 18, iy + 21);
 
-    /* 小鱼运动会入口（0.30.0）：糖果蓝按钮，和橙色抛竿按钮并排成上下两颗 */
+    /* 小鱼运动会入口：统一嫩草绿果冻按钮 */
     var sr = L.pondSportRect(ease);
-    Th.jelly(ctx, sr.x, sr.y, sr.w, sr.h, {
-        top: '#b0d99b', bottom: '#6ea95c', deep: 'rgba(44,84,36,0.28)',
-        r: 18, depth: 4, ink: '#5a3b31', lw: 2.6
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    Th.textOutlined(ctx, '小鱼运动会', sr.x + sr.w / 2, sr.y + sr.h / 2 - 8, 18,
-        '#fffdf6', '#3f6a2e', 2.4);
-    ctx.font = '600 11px ' + TT.font;
-    ctx.fillStyle = 'rgba(255,255,255,0.94)';
     var limitN = (cfg.sports && cfg.sports.dailyLimit) || 5;
-    ctx.fillText('选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', sr.x + sr.w / 2, sr.y + sr.h / 2 + 14);
+    Th.button(ctx, sr, '小鱼运动会', '选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', {
+        pal: 'green', depth: 4, size: 18, subSize: 11
+    });
 }
 
 /* ---------------- 仓库页（两子页：道具 / 鱼） ----------------
@@ -11181,7 +11203,7 @@ function cellFrame(ctx, r, opt) {
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2.5,
             top: TT.greenTop, bottom: TT.greenBottom,
-            ink: TT.goldDeep, lw: 2.2
+            ink: TT.ink, lw: TT.lineLw
         });
         return;
     }
@@ -11240,21 +11262,19 @@ function drawBagTabs(ctx, session, ease) {
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 14, depth: 2.5, ink: TT.ink, lw: 2
+                r: 14, depth: 2.5, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-                r: 14, depth: 2.5, ink: 'rgba(90,59,49,0.30)', lw: 1.8, gloss: false
+                r: 14, depth: 2.5, ink: TT.inkSoft, lw: 2, gloss: false
             });
         }
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        if (on) {
-            Th.textOutlined(ctx, BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 12.5,
-                TT.textOnDark, TT.ink, 3);
-        } else {
+        if (on) Th.label(ctx, BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2, 12.5, 'onColor');
+        else {
             ctx.font = '700 12.5px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
             ctx.fillText(BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
@@ -11263,19 +11283,7 @@ function drawBagTabs(ctx, session, ease) {
 
     /* 繁育：不在页签里，是「进去做一件事」的入口，所以用珊瑚粉区分 */
     var br = L.bagBreedRect(ease);
-    Th.jelly(ctx, br.x, br.y, br.w, br.h, {
-        top: '#ff9fae', bottom: '#ff6b82', deep: 'rgba(172,44,68,0.30)',
-        r: 14, depth: 2.5, ink: TT.ink, lw: 2
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.font = '800 12.5px ' + TT.font;
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = 'rgba(90,40,40,0.7)';
-    ctx.strokeText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
-    ctx.fillStyle = TT.textOnDark;
-    ctx.fillText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
+    Th.button(ctx, br, '繁育', '', { pal: 'red', r: 14, depth: 2.5 });
 }
 
 /* 容量行：「鱼篓 12/20」+ 批量 / 全选两枚小胶囊 */
@@ -11299,33 +11307,18 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
     /* 批量开关 */
     var c0 = L.bagChipRect(0, ease);
     var mode = !!session.bagMode;
-    Th.jelly(ctx, c0.x, c0.y, c0.w, c0.h, mode ? {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 11, depth: 2, ink: '#5f1e18', lw: 1.8, gloss: true
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(90,59,49,0.42)', lw: 1.6, gloss: false
+    Th.button(ctx, c0, mode ? '批量中' : '批量', '', {
+        pal: mode ? 'yellow' : 'grey', enabled: mode, r: 11, depth: 2, size: 11
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 11px ' + TT.font;
-    ctx.fillStyle = mode ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(mode ? '批量中' : '批量', c0.x + c0.w / 2, c0.y + c0.h / 2 + 0.5);
 
     /* 全选 / 清空：只在有东西可选的时候亮起来 */
     var c1 = L.bagChipRect(1, ease);
     var allOn = total > 0 && selCount >= total;
     var can = total > 0;
-    Th.jelly(ctx, c1.x, c1.y, c1.w, c1.h, (allOn || (mode && can)) ? {
-        top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
-        r: 11, depth: 2, ink: '#6f5220', lw: 1.8, gloss: true
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(90,59,49,0.3)', lw: 1.6, gloss: false
+    var c1on = allOn || (mode && can);
+    Th.button(ctx, c1, allOn ? '清空' : '全选', '', {
+        pal: c1on ? 'green' : 'grey', enabled: c1on, r: 11, depth: 2, size: 11
     });
-    ctx.font = '800 11px ' + TT.font;
-    ctx.fillStyle = can ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(allOn ? '清空' : '全选', c1.x + c1.w / 2, c1.y + c1.h / 2 + 0.5);
 }
 
 /* ---------------- 详情卡（三页共用同一套版式） ----------------
@@ -11339,7 +11332,7 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
  */
 function drawBagDetail(ctx, d, ease) {
     var c = L.bagDetailRect(ease);
-    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5, ink: 'rgba(90,59,49,0.34)', lw: 1.8 });
+    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5 });
 
     var ib = L.bagDetailIconRect(ease);
     roundRect(ctx, ib.x, ib.y, ib.w, ib.h, 14);
@@ -11405,33 +11398,10 @@ function drawBagDetail(ctx, d, ease) {
     for (var b = 0; b < n; b++) {
         var btn = d.buttons[b];
         var r = L.bagDetailBtnRect(b, n, ease);
-        if (btn.on) {
-            var scheme = btn.kind === 'red' ? {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep, ink: '#5f1e18'
-            } : {
-                top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep, ink: '#6f5220'
-            };
-            Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: scheme.top, bottom: scheme.bottom, deep: scheme.deep,
-                r: 14, depth: 3, ink: scheme.ink, lw: 2.2
-            });
-        } else {
-            Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.6, gloss: false
-            });
-        }
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 14px ' + TT.font;
-        ctx.fillStyle = btn.on ? '#ffffff' : TT.textSoft;
-        ctx.fillText(btn.label, r.x + r.w / 2, r.y + r.h / 2 + (btn.sub ? -7 : 0.5));
-        if (btn.sub) {
-            /* 副标题贴着按钮下沿会被描边切掉，抬高到中心线下方 7px */
-            ctx.font = '600 9px ' + TT.font;
-            ctx.fillStyle = btn.on ? 'rgba(255,255,255,0.88)' : TT.textSoft;
-            ctx.fillText(U.fitText(ctx, btn.sub, r.w - 12), r.x + r.w / 2, r.y + r.h / 2 + 7);
-        }
+        Th.button(ctx, r, btn.label, btn.sub || '', {
+            pal: btn.on ? (btn.kind === 'red' ? 'yellow' : 'green') : 'grey',
+            enabled: !!btn.on, r: 14, depth: 3, size: 14, subSize: 9
+        });
     }
 }
 
@@ -11880,13 +11850,9 @@ function draw(ctx, state, session) {
     var cr = L.closeRect(ease);
     Th.jelly(ctx, cr.x, cr.y, 32, 32, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 16, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 20px ' + TT.font;
-    ctx.fillStyle = TT.goldDeep;
-    ctx.fillText('×', cr.x + 16, cr.y + 16.5);
+    Th.label(ctx, '×', cr.x + 16, cr.y + 16, 20, 'onLight');
 
     /* 五页 */
     drawTabs(ctx, session, ease);
@@ -11899,7 +11865,7 @@ function draw(ctx, state, session) {
     /* 底部提示：独立纸底页脚，避免压在最后一张卡片上 */
     var tips = [
         '鱼饵 10 金币 · 长按购买键可连续买',
-        '传奇卵 10% 出金鲤鱼 · 带「龙鳞」可吞噬同族化龙',
+        '传奇鱼苗 10% 出金鲤鱼 · 带「龙鳞」可吞噬同族化龙',
         '点开任意一条鱼查看资料 · 卖掉也会保留收录',
         '钓上来的鱼先进仓库 · 放缸养大更值钱',
         '点格子选中 · 鱼可放缸或卖出 · 右上角「繁育」直接挑鱼配种'
@@ -11907,7 +11873,7 @@ function draw(ctx, state, session) {
     var tipY = H - C.SAFE_BOTTOM - 2;
     Th.jelly(ctx, 16, tipY, W - 32, 24, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 12, depth: 2, ink: TT.ink, lw: 1.6, gloss: false
+        r: 12, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -13404,7 +13370,7 @@ module.exports = {
  *   · 词条按槽继承：母 40% / 父 40% / 全新 20%
  *   · 继承后等级会动：+1（25%，同种 33%，「亲缘」再加）、−1（8%）
  *
- * 0.25.0 起不再有鱼卵 / 孵化栏 / 培育缸：
+ * 0.25.0 起不再有鱼苗 / 孵化栏 / 培育缸：
  *   配一次种 → 鱼苗**直接进鱼篓**（state.caught，仓库「鱼」页）
  *   双生要鱼篓有 2 个空位，只有 1 个空位时只出 1 条。
  *
@@ -13890,7 +13856,7 @@ function update(dt) {
 }
 
 /* 把相机横向移到某条鱼（世界 x）附近，让它出现在当前屏幕中间。
- * 新鱼入缸 / 买卵开箱后用，免得鱼随机落在屏幕外看不见。 */
+ * 新鱼入缸 / 买苗开箱后用，免得鱼随机落在屏幕外看不见。 */
 function focusOn(worldX) {
     if (!(worldX === worldX)) return;
     var z = state.zoom;
@@ -14502,7 +14468,7 @@ function handleSheet(x, y, env) {
         return;
     }
 
-    /* 切换页签：商店 / 鱼卵 / 图鉴 / 鱼塘 / 仓库 */
+    /* 切换页签：商店 / 鱼苗 / 图鉴 / 鱼塘 / 仓库 */
     for (var t = 0; t < 5; t++) {
         if (U.inRect(x, y, L.tabRect(t, ease))) {
             session.sheetTab = t;
@@ -14559,7 +14525,7 @@ function handleSheet(x, y, env) {
         return;
     }
 
-    /* 鱼卵页：只卖三档品质，整张卡片都算买（点哪都是抽） */
+    /* 鱼苗页：只卖三档品质，整张卡片都算买（点哪都是抽） */
     if (session.sheetTab === 1) {
         var eggs = shop.eggList(state);
         for (var i = 0; i < eggs.length; i++) {
@@ -14621,7 +14587,7 @@ function runBagAction(env, key) {
         return;
     }
 
-    /* 仓库鱼卵与孵化栏已在 0.25.0 去掉：育鱼只走「配种 → 鱼苗直接进鱼篓」 */
+    /* 仓库鱼苗与孵化栏已在 0.25.0 去掉：育鱼只走「配种 → 鱼苗直接进鱼篓」 */
 
     if (key === 'break') {
         var br = pondCore.breakOyster(state);
@@ -17028,7 +16994,7 @@ function drawPlayerCard(ctx, state) {
         r: 18,
         depth: 3,
         ink: TT.ink,
-        lw: 2.2,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -17121,7 +17087,7 @@ function pillBase(ctx, r) {
         r: r.h / 2,
         depth: 2.5,
         ink: TT.ink,
-        lw: 2.1,
+        lw: TT.lineLw,
         gloss: true
     });
 }
@@ -17217,7 +17183,7 @@ function drawTankTabs(ctx, state) {
         Th.badge(ctx, cx, cy, 9.5, {
             top: on ? '#ffd36b' : (owned ? TT.cardTop : '#dbe6ee'),
             bottom: on ? '#ff9d3d' : (owned ? TT.cardBottom : '#c9d6e0'),
-            ink: owned ? TT.ink : 'rgba(90,59,49,0.35)',
+            ink: owned ? TT.ink : TT.inkSoft,
             lw: 2,
             gloss: on
         });
@@ -17382,7 +17348,7 @@ function drawActionButton(ctx, k, r, o, badge, t) {
         deep: on ? col.deep : TT.greyDeep,
         r: r.h / 2,
         depth: 3,
-        ink: on ? TT.ink : 'rgba(90,59,49,0.34)',
+        ink: on ? TT.ink : TT.inkSoft,
         lw: 2.2,
         gloss: on
     });
@@ -17486,7 +17452,7 @@ function drawHint(ctx, state) {
         r: 17,
         depth: 2.5,
         ink: TT.ink,
-        lw: 1.8,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -17515,7 +17481,7 @@ function drawToast(ctx, session) {
         r: 21,
         depth: 3,
         ink: TT.ink,
-        lw: 2.4
+        lw: TT.lineLw
     });
 
     ctx.textAlign = 'center';
@@ -17541,7 +17507,7 @@ function drawZoom(ctx) {
         r: 10,
         depth: 2,
         ink: TT.ink,
-        lw: 1.8,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -17569,8 +17535,8 @@ function drawScrollCue(ctx) {
         deep: 'rgba(70,48,20,0.20)',
         r: 12,
         depth: 2,
-        ink: 'rgba(90,59,49,0.55)',
-        lw: 1.6,
+        ink: TT.ink,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -17790,7 +17756,7 @@ function drawCloseBtn(ctx) {
     var r = L.sportsCloseRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: r.w / 2, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: r.w / 2, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     text(ctx, '✕', r.x + r.w / 2, r.y + r.h / 2 + 1, 15, TT.text, 'center', '800');
 }
@@ -17805,42 +17771,11 @@ function drawHeader(ctx, session, title, sub) {
 
 function drawButton(ctx, r, label, sub, opt) {
     opt = opt || {};
-    var on = opt.enabled !== false;
-    var pal = opt.pal || (on ? 'yellow' : 'grey');
-    var top, bottom, deep, ink, fill, inkTxt;
-    if (!on) {
-        top = TT.greyTop; bottom = TT.greyBottom; deep = TT.greyDeep;
-        ink = 'rgba(90,59,49,0.35)'; fill = TT.textSoft; inkTxt = TT.textSoft;
-    } else if (pal === 'green') {
-        top = TT.greenTop; bottom = TT.greenBottom; deep = TT.greenDeep;
-        ink = '#2b6b55'; fill = '#fffdf6'; inkTxt = '#2b6b55';
-    } else if (pal === 'sky') {
-        top = '#b0d99b'; bottom = '#6ea95c'; deep = 'rgba(44,84,36,0.28)';
-        ink = '#3f6a2e'; fill = '#fffdf6'; inkTxt = '#3f6a2e';
-    } else if (pal === 'card') {
-        top = TT.cardTop; bottom = TT.cardBottom; deep = TT.cardDeep;
-        ink = TT.ink; fill = TT.text; inkTxt = TT.text;
-    } else {
-        top = TT.yellowTop; bottom = TT.yellowBottom; deep = TT.yellowDeep;
-        ink = '#5f1e18'; fill = '#fffdf6'; inkTxt = '#5f1e18';
-    }
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: top, bottom: bottom, deep: deep,
-        r: Math.min(20, r.h * 0.42), depth: on ? 4 : 3,
-        ink: ink, lw: on ? 2.4 : 2, gloss: on
-    });
-    var hasSub = !!sub;
-    var cy = r.y + r.h / 2;
-    if (hasSub) {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, inkTxt, 2.2);
-        text(ctx, sub, r.x + r.w / 2, cy + 11, 9.5,
-            fill === TT.text ? TT.textSoft : (on ? 'rgba(255,255,255,0.92)' : TT.textSoft),
-            'center', '600', r.w - 10);
-    } else {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy + 1, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy + 1, 16, fill, inkTxt, 2.4);
-    }
+    /* 按钮样式统一走 theme.button（同一套描边 / 圆角 / 居中文字） */
+    var o = {};
+    for (var k in opt) o[k] = opt[k];
+    if (o.pal === 'sky') o.pal = 'green';
+    Th.button(ctx, r, label, sub, o);
 }
 
 /* ---------------- 报名页 ---------------- */
@@ -17870,10 +17805,10 @@ function drawEventCard(ctx, state, sp, k, t) {
 
     Th.jelly(ctx, r.x, r.y, r.w, r.h, active ? {
         top: '#fffdf7', bottom: '#ffe8c4', deep: TT.cardDeep,
-        r: 18, depth: 3, ink: TT.goldDeep, lw: 3
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     } : {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.45)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     /* 项目徽章 */
@@ -17998,7 +17933,7 @@ function drawPagerBtn(ctx, r, txt, on) {
         top: on ? TT.cardTop : TT.greyTop,
         bottom: on ? TT.cardBottom : TT.greyBottom,
         deep: TT.cardDeep, r: r.w / 2, depth: 2,
-        ink: on ? TT.ink : 'rgba(90,59,49,0.3)', lw: 1.8, gloss: false
+        ink: on ? TT.ink : TT.inkSoft, lw: on ? TT.lineLw : 2, gloss: false
     });
     text(ctx, txt, r.x + r.w / 2, r.y + r.h / 2 + 1, 16, on ? TT.text : TT.textSoft, 'center', '800');
 }
@@ -18052,7 +17987,7 @@ function drawPickCell(ctx, state, sp, item, i, t) {
 function drawLineupHint(ctx, state, sp, curEv) {
     var r = L.sportsHintRect();
     Th.card(ctx, r.x, r.y, r.w, r.h, {
-        r: 14, depth: 2, ink: 'rgba(90,59,49,0.35)', lw: 1.6
+        r: 14, depth: 2, ink: TT.inkSoft, lw: 2
     });
     var fid = sp.pick[curEv.id];
     var f = fid ? sports.findCaught(state, fid) : null;
@@ -18228,7 +18163,7 @@ function drawRace(ctx, state, session, sp, t) {
     /* 底部冲刺板 */
     var padR = L.sportsPadRect();
     Th.card(ctx, padR.x, padR.y, padR.w, padR.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     var bx = padR.x + 16, by = padR.y + 22, bw = padR.w - 32, bh = 12;
@@ -18256,7 +18191,7 @@ function drawRace(ctx, state, session, sp, t) {
     var br = { x: padR.x + 14, y: areaY + Math.round((areaH - bh) / 2), w: padR.w - 28, h: bh };
     Th.jelly(ctx, br.x, br.y, br.w, br.h, {
         top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 22, depth: 5, ink: '#5f1e18', lw: 2.6
+        r: 22, depth: 5, ink: TT.ink, lw: TT.lineLw
     });
     /* 按钮里铺一圈淡淡的点击涟漪，空白大按钮不至于太单调 */
     ctx.save();
@@ -18365,7 +18300,7 @@ function drawJump(ctx, state, session, sp, t) {
     var ar = L.sportsJumpArenaRect();
     Th.card(ctx, ar.x, ar.y, ar.w, ar.h, {
         r: 20, depth: 3, top: '#fffdf7', bottom: '#ffe9ef',
-        ink: 'rgba(90,59,49,0.5)', lw: 2
+        ink: TT.ink, lw: TT.lineLw
     });
 
     var cx = ar.x + ar.w / 2 + 18;
@@ -18492,7 +18427,7 @@ function drawJump(ctx, state, session, sp, t) {
 function drawJumpBoard(ctx, ev) {
     var b = L.sportsJumpBoardRect();
     Th.card(ctx, b.x, b.y, b.w, b.h, {
-        r: 16, depth: 2, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw
     });
     text(ctx, '队伍', b.x + 12, b.y + 14, 9.5, TT.textSoft, 'left', '700');
     text(ctx, '第 1 跳', b.x + b.w * 0.50, b.y + 14, 9.5, TT.textSoft, 'center', '700');
@@ -18524,7 +18459,7 @@ function drawJumpBoard(ctx, ev) {
 function drawJumpPad(ctx, ev, t) {
     var pad = L.sportsJumpPadRect();
     Th.card(ctx, pad.x, pad.y, pad.w, pad.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
     var c = ev.holding ? ev.charge : (ev.lastCharge || 0);
     var verdict = ev.holding ? '' : (ev.lastVerdict || '');
@@ -18627,7 +18562,7 @@ function shortName(ent) {
 function drawBracket(ctx, ev) {
     var b = L.sportsGrappleBracketRect();
     Th.card(ctx, b.x, b.y, b.w, b.h, {
-        r: 16, depth: 2, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw
     });
     var B = ev.bracket;
     var E = ev.entrants;
@@ -18675,7 +18610,7 @@ function drawGrapple(ctx, state, session, sp, t) {
     var ar = L.sportsGrappleArenaRect();
     Th.card(ctx, ar.x, ar.y, ar.w, ar.h, {
         r: 20, depth: 3, top: '#fffdf7', bottom: '#ffe9d6',
-        ink: 'rgba(90,59,49,0.5)', lw: 2
+        ink: TT.ink, lw: TT.lineLw
     });
 
     var cx = ar.x + ar.w / 2;
@@ -18849,7 +18784,7 @@ function drawPowerPill(ctx, cx, y, str) {
 function drawGrapplePad(ctx, ev, t) {
     var pad = L.sportsGrapplePadRect();
     Th.card(ctx, pad.x, pad.y, pad.w, pad.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
     var me = ev.entrants[ev.playerId];
     var opp = ev.entrants[ev.opponentId];
@@ -18890,7 +18825,7 @@ function drawGrapplePad(ctx, ev, t) {
     var br = { x: pad.x + 14, y: areaY3 + Math.round((areaH3 - bh3) / 2), w: pad.w - 28, h: bh3 };
     Th.jelly(ctx, br.x, br.y, br.w, br.h, {
         top: '#ff9fb6', bottom: '#ff6a87', deep: 'rgba(150,30,60,0.26)',
-        r: 22, depth: 5, ink: '#6a1e35', lw: 2.6
+        r: 22, depth: 5, ink: TT.ink, lw: TT.lineLw
     });
     ctx.save();
     rr(ctx, br.x, br.y, br.w, br.h, 22);
@@ -18908,7 +18843,7 @@ function drawGrapplePad(ctx, ev, t) {
     ctx.save();
     ctx.translate(br.x + br.w / 2, br.y + br.h / 2);
     ctx.scale(pulse, pulse);
-    outlined(ctx, '连 点 推 !', 0, -6, Math.min(28, br.h * 0.24), '#fffdf6', '#6a1e35', 3);
+    outlined(ctx, '连 点 推 !', 0, -6, Math.min(28, br.h * 0.24), '#fffdf6', TT.ink, 3);
     text(ctx, '点屏幕任意位置都算 · 已推 ' + (ev.taps || 0) + ' 下', 0, 22, 10.5, 'rgba(255,255,255,0.94)', 'center', '600');
     ctx.restore();
 }
@@ -18928,7 +18863,7 @@ function drawEventEnd(ctx, state, session, sp, t) {
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     Th.card(ctx, card.x, card.y, card.w, card.h, {
-        r: 22, depth: 4, ink: TT.ink, lw: 2.6
+        r: 22, depth: 4, ink: TT.ink, lw: TT.lineLw
     });
     ctx.restore();
 
@@ -19002,7 +18937,7 @@ function drawMeetEnd(ctx, state, session, sp, t) {
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     Th.card(ctx, card.x, card.y, card.w, card.h, {
-        r: 22, depth: 4, ink: TT.ink, lw: 2.6
+        r: 22, depth: 4, ink: TT.ink, lw: TT.lineLw
     });
     ctx.restore();
 
@@ -19226,48 +19161,18 @@ function drawCloseBtn(ctx) {
     var r = L.pondGameCloseRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: r.w / 2, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: r.w / 2, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     text(ctx, '✕', r.x + r.w / 2, r.y + r.h / 2 + 2, 15, TT.text, 'center', '800');
 }
 
 function drawButton(ctx, r, label, sub, opt) {
     opt = opt || {};
-    var on = opt.enabled !== false;
-    var pal = opt.pal || (on ? 'yellow' : 'grey');
-    var top, bottom, deep, ink, fill, inkTxt;
-    if (!on) {
-        top = TT.greyTop; bottom = TT.greyBottom; deep = TT.greyDeep;
-        ink = 'rgba(90,59,49,0.35)'; fill = TT.textSoft; inkTxt = TT.textSoft;
-    } else if (pal === 'green') {
-        top = TT.greenTop; bottom = TT.greenBottom; deep = TT.greenDeep;
-        ink = '#2b6b55'; fill = '#fffdf6'; inkTxt = '#2b6b55';
-    } else if (pal === 'sky') {
-        top = '#b0d99b'; bottom = '#6ea95c'; deep = 'rgba(44,84,36,0.28)';
-        ink = '#3f6a2e'; fill = '#fffdf6'; inkTxt = '#3f6a2e';
-    } else if (pal === 'card') {
-        top = TT.cardTop; bottom = TT.cardBottom; deep = TT.cardDeep;
-        ink = TT.ink; fill = TT.text; inkTxt = TT.text;
-    } else {
-        top = TT.yellowTop; bottom = TT.yellowBottom; deep = TT.yellowDeep;
-        ink = '#5f1e18'; fill = '#fffdf6'; inkTxt = '#5f1e18';
-    }
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: top, bottom: bottom, deep: deep,
-        r: Math.min(20, r.h * 0.42), depth: on ? 4 : 3,
-        ink: ink, lw: on ? 2.4 : 2, gloss: on
-    });
-    var cy = r.y + r.h / 2;
-    if (sub) {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, inkTxt, 2.2);
-        text(ctx, sub, r.x + r.w / 2, cy + 11, 9.5,
-            fill === TT.text ? TT.textSoft : (on ? 'rgba(255,255,255,0.92)' : TT.textSoft),
-            'center', '600', r.w - 10);
-    } else {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy + 1, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy + 1, 16, fill, inkTxt, 2.4);
-    }
+    var o = {};
+    for (var k in opt) o[k] = opt[k];
+    if (o.pal === 'sky') o.pal = 'green';
+    if (o.size == null) o.size = r.h >= 46 ? 17 : 15;
+    Th.button(ctx, r, label, sub, o);
 }
 
 /* ---------------- 池塘 ---------------- */
@@ -19546,7 +19451,7 @@ function drawInfo(ctx, state, game, t) {
     var r = L.pondGameInfoRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 18, depth: 3, ink: TT.ink, lw: 2.2, gloss: false
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
 
     var tLeft = Math.max(0, game.duration - game.t);
@@ -19796,7 +19701,7 @@ function draw(ctx, state, session) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 
@@ -19826,7 +19731,7 @@ function draw(ctx, state, session) {
     var usable = cloudsave.available();
     Th.jelly(ctx, cr.x, cr.y, cr.w, cr.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 16, depth: 3, ink: TT.ink, lw: 2
+        r: 16, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     ctx.textAlign = 'left';
@@ -19873,23 +19778,10 @@ function draw(ctx, state, session) {
     var b1 = L.sysBtnRect(1);
     var armed = session.sysArmed > 0;
 
-    Th.jelly(ctx, b0.x, b0.y, b0.w, b0.h, {
-        top: armed ? TT.coral : TT.yellowTop,
-        bottom: armed ? TT.vermilion : TT.yellowBottom,
-        deep: TT.yellowDeep,
-        r: 20, depth: 4, ink: '#5f1e18', lw: 2.4
+    Th.button(ctx, b0, armed ? '确认清档' : '清档重开', '', {
+        pal: armed ? 'red' : 'yellow', r: 20, depth: 4
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 13.5px ' + TT.font;
-    ctx.fillStyle = TT.textOnDark;
-    ctx.fillText(armed ? '确认清档' : '清档重开', b0.x + b0.w / 2, b0.y + b0.h / 2);
-
-    Th.jelly(ctx, b1.x, b1.y, b1.w, b1.h, {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 20, depth: 4, ink: TT.ink, lw: 2.4
-    });
-    Th.textOutlined(ctx, '关闭', b1.x + b1.w / 2, b1.y + b1.h / 2, 14, TT.text, TT.textOnDark, 2.5);
+    Th.button(ctx, b1, '关闭', '', { pal: 'grey', r: 20, depth: 4 });
 
     ctx.restore();
 }
@@ -19954,16 +19846,10 @@ function row(ctx, c, y, label, value, color) {
 
 function btn(ctx, r, label, opt) {
     opt = opt || {};
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: opt.disabled ? TT.greyTop : (opt.primary ? TT.yellowTop : TT.greyTop),
-        bottom: opt.disabled ? TT.greyBottom : (opt.primary ? TT.yellowBottom : TT.greyBottom),
-        deep: opt.disabled ? TT.greyDeep : (opt.primary ? TT.yellowDeep : TT.greyDeep),
-        r: 18, depth: 4, ink: TT.ink, lw: 2.2
+    Th.button(ctx, r, label, '', {
+        pal: opt.disabled ? 'grey' : (opt.primary ? 'yellow' : 'grey'),
+        enabled: !opt.disabled, r: 18, depth: 4, size: opt.size || 14
     });
-    Th.textOutlined(ctx, label, r.x + r.w / 2, r.y + r.h / 2,
-        opt.size || 14,
-        opt.disabled ? 'rgba(120,100,88,0.65)' : TT.text,
-        TT.textOnDark, 2.2);
 }
 
 function draw(ctx, state, session) {
@@ -19984,7 +19870,7 @@ function draw(ctx, state, session) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 
@@ -20099,7 +19985,7 @@ module.exports = {
  * 再塞一个就装不下四个字。繁育是「偶尔进来做一次」的操作，
  * 用一个盖在仓库页上的全屏卡片更合适。
  *
- * 0.25.0 去掉了鱼卵 / 孵化栏 / 培育缸：
+ * 0.25.0 去掉了鱼苗 / 孵化栏 / 培育缸：
  *   配种 → 鱼苗直接进鱼篓（仓库「鱼」页），没有倒计时和中间容器。
  * 繁育面板也不再藏一层「选亲本」弹窗：直接把可繁殖的成鱼列出来，
  * 点一条雌鱼 = 选母方、点一条雄鱼 = 选父方；饿着 / 疲劳的鱼会
@@ -20167,7 +20053,7 @@ function drawCard(ctx, c) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 }
@@ -20186,7 +20072,7 @@ function drawHeader(ctx, c) {
     /* 关闭 */
     var r = L.breedCloseRect();
     Th.badge(ctx, r.x + r.w / 2, r.y + r.h / 2, r.w / 2, {
-        top: TT.greyTop, bottom: TT.greyBottom, ink: TT.ink, lw: 2
+        top: TT.greyTop, bottom: TT.greyBottom, ink: TT.ink, lw: TT.lineLw
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -20214,8 +20100,8 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 
     Th.card(ctx, r.x, r.y, r.w, r.h, {
         r: 16, depth: 3,
-        ink: f ? (bad ? TT.coral : TT.gold) : 'rgba(90,59,49,0.26)',
-        lw: f ? 2 : 1.6
+        ink: f ? (bad ? TT.coral : TT.ink) : TT.inkSoft,
+        lw: f ? TT.lineLw : 2
     });
 
     /* 槽位标签 */
@@ -20367,22 +20253,9 @@ function drawPreview(ctx, state, session, c, chk) {
 function drawGo(ctx, session, c, chk) {
     var r = L.breedGoRect();
     var on = chk.ok;
-
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: on ? TT.greenTop : TT.greyTop,
-        bottom: on ? TT.greenBottom : TT.greyBottom,
-        deep: on ? TT.greenDeep : TT.greyDeep,
-        r: 18, depth: on ? 4 : 2,
-        ink: on ? TT.goldDeep : 'rgba(90,59,49,0.24)',
-        lw: 2.2, gloss: on
+    Th.button(ctx, r, on ? '开始繁育' : (chk.text || '还不能繁育'), '', {
+        pal: on ? 'green' : 'grey', enabled: on, r: 18, depth: on ? 4 : 2, size: 14
     });
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 14px ' + TT.font;
-    ctx.fillStyle = on ? TT.textOnDark : 'rgba(120,100,88,0.4)';
-    ctx.fillText(U.fitText(ctx, on ? '开始繁育' : (chk.text || '还不能繁育'), r.w - 24),
-        r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
 /* ---------------- 可繁殖的鱼：直接列出来 ---------------- */
@@ -20429,8 +20302,8 @@ function drawList(ctx, state, session, c) {
 
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2,
-            ink: picked ? (isMom ? '#d2799f' : '#6b9ad0') : (st.ok ? TT.gold : 'rgba(90,59,49,0.22)'),
-            lw: picked ? 2.2 : 1.5
+            ink: picked ? (isMom ? '#d2799f' : '#6b9ad0') : (st.ok ? TT.ink : TT.inkSoft),
+            lw: picked ? TT.lineLw : 2
         });
 
         ctx.save();

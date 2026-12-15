@@ -473,8 +473,8 @@ function matureValueOf(sp) {
  * 故意不看饱食/心情：饿鱼只是长得慢，不该按「状态不好」再砍一刀。
  *
  * shellLv 可选（0-3，默认 0）：招财贝壳的卖价倍率。
- * 只在「卖鱼」这一端乘，matureValueOf / avgSellOf（卵价基准）不碰，
- * 否则卵价会跟着水涨船高，加成等于白给。
+ * 只在「卖鱼」这一端乘，matureValueOf / avgSellOf（苗价基准）不碰，
+ * 否则苗价会跟着水涨船高，加成等于白给。
  */
 function sellPriceOf(f, shellLv) {
     var S = cfg.economy.sell;
@@ -497,9 +497,9 @@ function shellMulOf(shellLv) {
     return list[lv] || 1;
 }
 
-/* ---------------- 卵价的词条期望（M12） ----------------
- * 「每条鱼都带词条」之后，卵价必须把词条的期望加成算进去，
- * 否则「买卵 → 养大 → 卖」会变成 105% 的无风险套利（实测）。
+/* ---------------- 苗价的词条期望（M12） ----------------
+ * 「每条鱼都带词条」之后，苗价必须把词条的期望加成算进去，
+ * 否则「买苗 → 养大 → 卖」会变成 105% 的无风险套利（实测）。
  * 期望 = 槽位数 × E[等级]，E[等级] 按 config/traits.js 的 rollLv 分布算。
  */
 function expectedTraitSum(rarity) {
@@ -523,7 +523,7 @@ function traitExpectMulOf(sp) {
     return 1 + per * expectedTraitSum(sp && sp.rarity);
 }
 
-/** 卵价基准：成鱼价 × 平均词条期望 */
+/** 苗价基准：成鱼价 × 平均词条期望 */
 function eggValueOf(sp) {
     return matureValueOf(sp) * traitExpectMulOf(sp);
 }

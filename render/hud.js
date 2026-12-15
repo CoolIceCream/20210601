@@ -104,7 +104,7 @@ function drawPlayerCard(ctx, state) {
         r: 18,
         depth: 3,
         ink: TT.ink,
-        lw: 2.2,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -197,7 +197,7 @@ function pillBase(ctx, r) {
         r: r.h / 2,
         depth: 2.5,
         ink: TT.ink,
-        lw: 2.1,
+        lw: TT.lineLw,
         gloss: true
     });
 }
@@ -293,7 +293,7 @@ function drawTankTabs(ctx, state) {
         Th.badge(ctx, cx, cy, 9.5, {
             top: on ? '#ffd36b' : (owned ? TT.cardTop : '#dbe6ee'),
             bottom: on ? '#ff9d3d' : (owned ? TT.cardBottom : '#c9d6e0'),
-            ink: owned ? TT.ink : 'rgba(90,59,49,0.35)',
+            ink: owned ? TT.ink : TT.inkSoft,
             lw: 2,
             gloss: on
         });
@@ -458,7 +458,7 @@ function drawActionButton(ctx, k, r, o, badge, t) {
         deep: on ? col.deep : TT.greyDeep,
         r: r.h / 2,
         depth: 3,
-        ink: on ? TT.ink : 'rgba(90,59,49,0.34)',
+        ink: on ? TT.ink : TT.inkSoft,
         lw: 2.2,
         gloss: on
     });
@@ -562,7 +562,7 @@ function drawHint(ctx, state) {
         r: 17,
         depth: 2.5,
         ink: TT.ink,
-        lw: 1.8,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -591,7 +591,7 @@ function drawToast(ctx, session) {
         r: 21,
         depth: 3,
         ink: TT.ink,
-        lw: 2.4
+        lw: TT.lineLw
     });
 
     ctx.textAlign = 'center';
@@ -617,7 +617,7 @@ function drawZoom(ctx) {
         r: 10,
         depth: 2,
         ink: TT.ink,
-        lw: 1.8,
+        lw: TT.lineLw,
         gloss: false
     });
 
@@ -645,8 +645,8 @@ function drawScrollCue(ctx) {
         deep: 'rgba(70,48,20,0.20)',
         r: 12,
         depth: 2,
-        ink: 'rgba(90,59,49,0.55)',
-        lw: 1.6,
+        ink: TT.ink,
+        lw: TT.lineLw,
         gloss: false
     });
 

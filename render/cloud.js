@@ -51,16 +51,10 @@ function row(ctx, c, y, label, value, color) {
 
 function btn(ctx, r, label, opt) {
     opt = opt || {};
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: opt.disabled ? TT.greyTop : (opt.primary ? TT.yellowTop : TT.greyTop),
-        bottom: opt.disabled ? TT.greyBottom : (opt.primary ? TT.yellowBottom : TT.greyBottom),
-        deep: opt.disabled ? TT.greyDeep : (opt.primary ? TT.yellowDeep : TT.greyDeep),
-        r: 18, depth: 4, ink: TT.ink, lw: 2.2
+    Th.button(ctx, r, label, '', {
+        pal: opt.disabled ? 'grey' : (opt.primary ? 'yellow' : 'grey'),
+        enabled: !opt.disabled, r: 18, depth: 4, size: opt.size || 14
     });
-    Th.textOutlined(ctx, label, r.x + r.w / 2, r.y + r.h / 2,
-        opt.size || 14,
-        opt.disabled ? 'rgba(120,100,88,0.65)' : TT.text,
-        TT.textOnDark, 2.2);
 }
 
 function draw(ctx, state, session) {
@@ -81,7 +75,7 @@ function draw(ctx, state, session) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 

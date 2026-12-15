@@ -1,7 +1,7 @@
 /* ============================================================
- * render/chest.js · 开宝箱特效（买鱼卵抽到鱼的全屏演出）
+ * render/chest.js · 开宝箱特效（买鱼苗抽到鱼的全屏演出）
  *
- * 买鱼卵前脚刚扣钱、鱼已经进缸，这里补一段「开箱」演出：
+ * 买鱼苗前脚刚扣钱、鱼已经进缸，这里补一段「开箱」演出：
  *   0.00–0.45  宝箱从天上掉下来，落地弹两下
  *   0.45–1.00  箱体左右抖动蓄力，箱缝漏出金光
  *   1.00–1.50  盖子「啵」地弹开：光束 + 闪屏 + 星星彩带炸开
@@ -30,10 +30,10 @@ var T_REVEAL = 1.18;   /* 点早了直接跳到这里 */
 var T_BANNER = 1.55;
 
 var RARITY = {
-    R: { name: '普通鱼卵', top: '#9fe8cb', bottom: '#4fc59a', deep: '#237a5c', glow: '140,230,180', stars: 1 },
-    SR: { name: '稀有鱼卵', top: '#a8d8ff', bottom: '#5aa8f0', deep: '#22608f', glow: '140,205,255', stars: 2 },
-    SSR: { name: '传说鱼卵', top: '#ffc08a', bottom: '#ff8a4a', deep: '#a8481c', glow: '255,190,120', stars: 3 },
-    LEGEND: { name: '传奇鱼卵', top: '#ffe38a', bottom: '#ffb32e', deep: '#9a6412', glow: '255,225,130', stars: 4 }
+    R: { name: '普通鱼苗', top: '#9fe8cb', bottom: '#4fc59a', deep: '#237a5c', glow: '140,230,180', stars: 1 },
+    SR: { name: '稀有鱼苗', top: '#a8d8ff', bottom: '#5aa8f0', deep: '#22608f', glow: '140,205,255', stars: 2 },
+    SSR: { name: '传说鱼苗', top: '#ffc08a', bottom: '#ff8a4a', deep: '#a8481c', glow: '255,190,120', stars: 3 },
+    LEGEND: { name: '传奇鱼苗', top: '#ffe38a', bottom: '#ffb32e', deep: '#9a6412', glow: '255,225,130', stars: 4 }
 };
 
 /* 彩带粒子：固定种子，逐帧按 t 算位置，不用存数组 */
@@ -482,7 +482,7 @@ function draw(ctx, state, session) {
 
         Th.jelly(ctx, -bw / 2, -19, bw, 40, {
             top: info.top, bottom: info.bottom, deep: 'rgba(90,59,49,0.30)',
-            r: 20, depth: 4, ink: TT.ink, lw: 2.8
+            r: 20, depth: 4, ink: TT.ink, lw: TT.lineLw
         });
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

@@ -98,31 +98,31 @@ test('开局第一条鱼自动进图鉴', function () {
     return '收录 ' + p.found + '/' + p.total;
 });
 
-test('买卵开出鱼会收录，重复不重复计数', function () {
+test('买苗开出鱼会收录，重复不重复计数', function () {
     var s = stateModule.bootstrapFresh();
     s.coins.fish = 10000000;
     var first = shop.buyEgg(s, 'R');
-    assert(first.ok, '买卵应成功');
+    assert(first.ok, '买苗应成功');
     assert(codex.isFound(s, first.species.id), '开出的鱼应收录');
     var before = codex.table(s)[first.species.id].n;
     var second = shop.buyEgg(s, 'R');
-    assert(second.ok, '第二次买卵应成功');
+    assert(second.ok, '第二次买苗应成功');
     var after = codex.table(s)[first.species.id].n;
     assert(after >= before, '累计条数不该减少');
     return first.species.name + ' 累计 ' + after + ' 条';
 });
 
-test('传奇卵只出鲨鱼或金鲤鱼，两档都进图鉴', function () {
+test('传奇鱼苗只出鲨鱼或金鲤鱼，两档都进图鉴', function () {
     var s = stateModule.bootstrapFresh();
     s.coins.fish = 100000000;
     var shark = 0;
     var koi = 0;
 
-    /* M14 起传奇卵是 90/10 两档，单抽一次断言「必出鲨鱼」会 10% 概率翻车。
+    /* M14 起传奇鱼苗是 90/10 两档，单抽一次断言「必出鲨鱼」会 10% 概率翻车。
      * 这里连续抽到两档都出现（40 次内几乎必然），顺便每次都验库存放。 */
     for (var i = 0; i < 40 && !(shark && koi); i++) {
         var r = shop.buyEgg(s, 'LEGEND');
-        assert(r.ok, '传奇卵应买得起：' + (r.reason || ''));
+        assert(r.ok, '传奇鱼苗应买得起：' + (r.reason || ''));
         var f = s.fish[s.fish.length - 1];
         if (r.species.id === 'reef_shark') {
             shark += 1;
@@ -131,7 +131,7 @@ test('传奇卵只出鲨鱼或金鲤鱼，两档都进图鉴', function () {
             koi += 1;
             assert(codex.isFound(s, 'gold_koi'), '金鲤鱼应进图鉴');
         } else {
-            assert(false, '传奇卵不该开出 ' + r.species.id);
+            assert(false, '传奇鱼苗不该开出 ' + r.species.id);
         }
         shop.sellFish(s, f.id);   /* 买完就卖，腾鱼位接着抽 */
     }

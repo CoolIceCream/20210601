@@ -171,7 +171,7 @@ function drawCloseBtn(ctx) {
     var r = L.sportsCloseRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: r.w / 2, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: r.w / 2, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     text(ctx, '✕', r.x + r.w / 2, r.y + r.h / 2 + 1, 15, TT.text, 'center', '800');
 }
@@ -186,42 +186,11 @@ function drawHeader(ctx, session, title, sub) {
 
 function drawButton(ctx, r, label, sub, opt) {
     opt = opt || {};
-    var on = opt.enabled !== false;
-    var pal = opt.pal || (on ? 'yellow' : 'grey');
-    var top, bottom, deep, ink, fill, inkTxt;
-    if (!on) {
-        top = TT.greyTop; bottom = TT.greyBottom; deep = TT.greyDeep;
-        ink = 'rgba(90,59,49,0.35)'; fill = TT.textSoft; inkTxt = TT.textSoft;
-    } else if (pal === 'green') {
-        top = TT.greenTop; bottom = TT.greenBottom; deep = TT.greenDeep;
-        ink = '#2b6b55'; fill = '#fffdf6'; inkTxt = '#2b6b55';
-    } else if (pal === 'sky') {
-        top = '#b0d99b'; bottom = '#6ea95c'; deep = 'rgba(44,84,36,0.28)';
-        ink = '#3f6a2e'; fill = '#fffdf6'; inkTxt = '#3f6a2e';
-    } else if (pal === 'card') {
-        top = TT.cardTop; bottom = TT.cardBottom; deep = TT.cardDeep;
-        ink = TT.ink; fill = TT.text; inkTxt = TT.text;
-    } else {
-        top = TT.yellowTop; bottom = TT.yellowBottom; deep = TT.yellowDeep;
-        ink = '#5f1e18'; fill = '#fffdf6'; inkTxt = '#5f1e18';
-    }
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: top, bottom: bottom, deep: deep,
-        r: Math.min(20, r.h * 0.42), depth: on ? 4 : 3,
-        ink: ink, lw: on ? 2.4 : 2, gloss: on
-    });
-    var hasSub = !!sub;
-    var cy = r.y + r.h / 2;
-    if (hasSub) {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, inkTxt, 2.2);
-        text(ctx, sub, r.x + r.w / 2, cy + 11, 9.5,
-            fill === TT.text ? TT.textSoft : (on ? 'rgba(255,255,255,0.92)' : TT.textSoft),
-            'center', '600', r.w - 10);
-    } else {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy + 1, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy + 1, 16, fill, inkTxt, 2.4);
-    }
+    /* 按钮样式统一走 theme.button（同一套描边 / 圆角 / 居中文字） */
+    var o = {};
+    for (var k in opt) o[k] = opt[k];
+    if (o.pal === 'sky') o.pal = 'green';
+    Th.button(ctx, r, label, sub, o);
 }
 
 /* ---------------- 报名页 ---------------- */
@@ -251,10 +220,10 @@ function drawEventCard(ctx, state, sp, k, t) {
 
     Th.jelly(ctx, r.x, r.y, r.w, r.h, active ? {
         top: '#fffdf7', bottom: '#ffe8c4', deep: TT.cardDeep,
-        r: 18, depth: 3, ink: TT.goldDeep, lw: 3
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     } : {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.45)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     /* 项目徽章 */
@@ -379,7 +348,7 @@ function drawPagerBtn(ctx, r, txt, on) {
         top: on ? TT.cardTop : TT.greyTop,
         bottom: on ? TT.cardBottom : TT.greyBottom,
         deep: TT.cardDeep, r: r.w / 2, depth: 2,
-        ink: on ? TT.ink : 'rgba(90,59,49,0.3)', lw: 1.8, gloss: false
+        ink: on ? TT.ink : TT.inkSoft, lw: on ? TT.lineLw : 2, gloss: false
     });
     text(ctx, txt, r.x + r.w / 2, r.y + r.h / 2 + 1, 16, on ? TT.text : TT.textSoft, 'center', '800');
 }
@@ -433,7 +402,7 @@ function drawPickCell(ctx, state, sp, item, i, t) {
 function drawLineupHint(ctx, state, sp, curEv) {
     var r = L.sportsHintRect();
     Th.card(ctx, r.x, r.y, r.w, r.h, {
-        r: 14, depth: 2, ink: 'rgba(90,59,49,0.35)', lw: 1.6
+        r: 14, depth: 2, ink: TT.inkSoft, lw: 2
     });
     var fid = sp.pick[curEv.id];
     var f = fid ? sports.findCaught(state, fid) : null;
@@ -609,7 +578,7 @@ function drawRace(ctx, state, session, sp, t) {
     /* 底部冲刺板 */
     var padR = L.sportsPadRect();
     Th.card(ctx, padR.x, padR.y, padR.w, padR.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     var bx = padR.x + 16, by = padR.y + 22, bw = padR.w - 32, bh = 12;
@@ -637,7 +606,7 @@ function drawRace(ctx, state, session, sp, t) {
     var br = { x: padR.x + 14, y: areaY + Math.round((areaH - bh) / 2), w: padR.w - 28, h: bh };
     Th.jelly(ctx, br.x, br.y, br.w, br.h, {
         top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 22, depth: 5, ink: '#5f1e18', lw: 2.6
+        r: 22, depth: 5, ink: TT.ink, lw: TT.lineLw
     });
     /* 按钮里铺一圈淡淡的点击涟漪，空白大按钮不至于太单调 */
     ctx.save();
@@ -746,7 +715,7 @@ function drawJump(ctx, state, session, sp, t) {
     var ar = L.sportsJumpArenaRect();
     Th.card(ctx, ar.x, ar.y, ar.w, ar.h, {
         r: 20, depth: 3, top: '#fffdf7', bottom: '#ffe9ef',
-        ink: 'rgba(90,59,49,0.5)', lw: 2
+        ink: TT.ink, lw: TT.lineLw
     });
 
     var cx = ar.x + ar.w / 2 + 18;
@@ -873,7 +842,7 @@ function drawJump(ctx, state, session, sp, t) {
 function drawJumpBoard(ctx, ev) {
     var b = L.sportsJumpBoardRect();
     Th.card(ctx, b.x, b.y, b.w, b.h, {
-        r: 16, depth: 2, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw
     });
     text(ctx, '队伍', b.x + 12, b.y + 14, 9.5, TT.textSoft, 'left', '700');
     text(ctx, '第 1 跳', b.x + b.w * 0.50, b.y + 14, 9.5, TT.textSoft, 'center', '700');
@@ -905,7 +874,7 @@ function drawJumpBoard(ctx, ev) {
 function drawJumpPad(ctx, ev, t) {
     var pad = L.sportsJumpPadRect();
     Th.card(ctx, pad.x, pad.y, pad.w, pad.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
     var c = ev.holding ? ev.charge : (ev.lastCharge || 0);
     var verdict = ev.holding ? '' : (ev.lastVerdict || '');
@@ -1008,7 +977,7 @@ function shortName(ent) {
 function drawBracket(ctx, ev) {
     var b = L.sportsGrappleBracketRect();
     Th.card(ctx, b.x, b.y, b.w, b.h, {
-        r: 16, depth: 2, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw
     });
     var B = ev.bracket;
     var E = ev.entrants;
@@ -1056,7 +1025,7 @@ function drawGrapple(ctx, state, session, sp, t) {
     var ar = L.sportsGrappleArenaRect();
     Th.card(ctx, ar.x, ar.y, ar.w, ar.h, {
         r: 20, depth: 3, top: '#fffdf7', bottom: '#ffe9d6',
-        ink: 'rgba(90,59,49,0.5)', lw: 2
+        ink: TT.ink, lw: TT.lineLw
     });
 
     var cx = ar.x + ar.w / 2;
@@ -1230,7 +1199,7 @@ function drawPowerPill(ctx, cx, y, str) {
 function drawGrapplePad(ctx, ev, t) {
     var pad = L.sportsGrapplePadRect();
     Th.card(ctx, pad.x, pad.y, pad.w, pad.h, {
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.5)', lw: 2
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
     var me = ev.entrants[ev.playerId];
     var opp = ev.entrants[ev.opponentId];
@@ -1271,7 +1240,7 @@ function drawGrapplePad(ctx, ev, t) {
     var br = { x: pad.x + 14, y: areaY3 + Math.round((areaH3 - bh3) / 2), w: pad.w - 28, h: bh3 };
     Th.jelly(ctx, br.x, br.y, br.w, br.h, {
         top: '#ff9fb6', bottom: '#ff6a87', deep: 'rgba(150,30,60,0.26)',
-        r: 22, depth: 5, ink: '#6a1e35', lw: 2.6
+        r: 22, depth: 5, ink: TT.ink, lw: TT.lineLw
     });
     ctx.save();
     rr(ctx, br.x, br.y, br.w, br.h, 22);
@@ -1289,7 +1258,7 @@ function drawGrapplePad(ctx, ev, t) {
     ctx.save();
     ctx.translate(br.x + br.w / 2, br.y + br.h / 2);
     ctx.scale(pulse, pulse);
-    outlined(ctx, '连 点 推 !', 0, -6, Math.min(28, br.h * 0.24), '#fffdf6', '#6a1e35', 3);
+    outlined(ctx, '连 点 推 !', 0, -6, Math.min(28, br.h * 0.24), '#fffdf6', TT.ink, 3);
     text(ctx, '点屏幕任意位置都算 · 已推 ' + (ev.taps || 0) + ' 下', 0, 22, 10.5, 'rgba(255,255,255,0.94)', 'center', '600');
     ctx.restore();
 }
@@ -1309,7 +1278,7 @@ function drawEventEnd(ctx, state, session, sp, t) {
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     Th.card(ctx, card.x, card.y, card.w, card.h, {
-        r: 22, depth: 4, ink: TT.ink, lw: 2.6
+        r: 22, depth: 4, ink: TT.ink, lw: TT.lineLw
     });
     ctx.restore();
 
@@ -1383,7 +1352,7 @@ function drawMeetEnd(ctx, state, session, sp, t) {
     ctx.shadowBlur = 18;
     ctx.shadowOffsetY = 6;
     Th.card(ctx, card.x, card.y, card.w, card.h, {
-        r: 22, depth: 4, ink: TT.ink, lw: 2.6
+        r: 22, depth: 4, ink: TT.ink, lw: TT.lineLw
     });
     ctx.restore();
 

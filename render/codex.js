@@ -93,13 +93,13 @@ function drawCard(ctx, item, r, t, ease) {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: CARD_TOP, bottom: CARD_BOTTOM,
             deep: 'rgba(90,59,49,0.35)',
-            r: 16, depth: 3, ink: 'rgba(90,59,49,0.65)', lw: 2
+            r: 16, depth: 3, ink: TT.ink, lw: TT.lineLw
         });
     } else {
         Th.jelly(ctx, r.x, r.y, r.w, r.h, {
             top: TT.greyTop, bottom: TT.greyBottom,
             deep: 'rgba(90,59,49,0.28)',
-            r: 16, depth: 2, ink: 'rgba(90,59,49,0.35)', lw: 1.6, gloss: false
+            r: 16, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
         });
     }
 
@@ -215,7 +215,7 @@ function drawDetail(ctx, state, session, ease) {
     Th.jelly(ctx, d.x, d.y, d.w, d.h, {
         top: TT.cardTop, bottom: TT.cardBottom,
         deep: 'rgba(90,59,49,0.45)', r: 20, depth: 5,
-        ink: INK, lw: 2.6
+        ink: INK, lw: TT.lineLw
     });
 
     /* 顶部色带 */
@@ -297,7 +297,7 @@ function drawDetail(ctx, state, session, ease) {
     var cr = L.codexDetailClose(d);
     Th.jelly(ctx, cr.x, cr.y, cr.w, cr.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: 'rgba(90,59,49,0.35)',
-        r: cr.w / 2, depth: 2, ink: INK, lw: 2, gloss: false
+        r: cr.w / 2, depth: 2, ink: INK, lw: TT.lineLw, gloss: false
     });
     ctx.textAlign = 'center';
     ctx.font = '800 20px ' + TT.font;

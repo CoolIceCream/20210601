@@ -195,7 +195,7 @@ function deserializeV2(raw) {
     /* 0.30.0 小鱼运动会：老档没有这个字段，补默认值就等于迁移 */
     s.sports = packSports(raw.sports);
 
-    /* M12 繁育的旧容器：0.25.0 起鱼卵 / 培育栏位 / 培育缸都不再存在，
+    /* M12 繁育的旧容器：0.25.0 起鱼苗 / 培育栏位 / 培育缸都不再存在，
      * 老档里的蛋（含双生）和旧培育缸里的鱼苗一律转成鱼苗并入鱼篓，老玩家不丢子代。 */
     var babyG = (cfg.breed && cfg.breed.babyGrowth) || 5;
 

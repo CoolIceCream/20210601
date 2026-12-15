@@ -338,9 +338,9 @@ test('选中态整帧渲染不报错（光圈 + 信息卡 + 五格底栏）', fu
     return '渲染两帧通过';
 });
 
-/* ---------------- 开宝箱演出（买鱼卵 = 开宝箱） ---------------- */
+/* ---------------- 开宝箱演出（买鱼苗 = 开宝箱） ---------------- */
 
-test('买鱼卵成功：鱼进缸、扣钱，并弹出开宝箱演出', function () {
+test('买鱼苗成功：鱼进缸、扣钱，并弹出开宝箱演出', function () {
     var env = setup();
     var chestRender = require('../render/chest.js');
     var shopCore = require('../core/shop.js');
@@ -350,14 +350,14 @@ test('买鱼卵成功：鱼进缸、扣钱，并弹出开宝箱演出', function
     session.sheetEase = 1;
 
     var eggs = shopCore.eggList(env.state);
-    assert(!eggs[0].locked, '前置条件：第一档鱼卵应已解锁');
+    assert(!eggs[0].locked, '前置条件：第一档鱼苗应已解锁');
     var r = L.eggRect(0, 1);
     var before = env.state.fish.length;
     var price = eggs[0].price;
     touch.tap(Math.round(r.x + r.w / 2), Math.round(r.y + r.h / 2), env);
 
     assert(env.state.fish.length === before + 1, '应该抽到一条新鱼');
-    assert(env.state.coins.fish === 100000 - price, '应该扣掉一颗卵的钱');
+    assert(env.state.coins.fish === 100000 - price, '应该扣掉一颗鱼苗的钱');
     assert(session.chest, '抽到鱼后应弹出开宝箱演出');
     assert(session.chest.rarity === 'R', '品质应是 R，实际 ' + session.chest.rarity);
     assert(session.chest.speciesId === env.state.fish[env.state.fish.length - 1].speciesId,
@@ -368,7 +368,7 @@ test('买鱼卵成功：鱼进缸、扣钱，并弹出开宝箱演出', function
     return session.chest.rarity + ' · ' + session.chest.speciesName + ' · -' + price;
 });
 
-test('买鱼卵失败（鱼币不够）：不弹宝箱、不扣钱', function () {
+test('买鱼苗失败（鱼币不够）：不弹宝箱、不扣钱', function () {
     var env = setup();
     env.state.coins.fish = 0;
     session.sheetOpen = true;

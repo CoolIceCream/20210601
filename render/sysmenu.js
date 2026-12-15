@@ -62,7 +62,7 @@ function draw(ctx, state, session) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 
@@ -92,7 +92,7 @@ function draw(ctx, state, session) {
     var usable = cloudsave.available();
     Th.jelly(ctx, cr.x, cr.y, cr.w, cr.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 16, depth: 3, ink: TT.ink, lw: 2
+        r: 16, depth: 3, ink: TT.ink, lw: TT.lineLw
     });
 
     ctx.textAlign = 'left';
@@ -139,23 +139,10 @@ function draw(ctx, state, session) {
     var b1 = L.sysBtnRect(1);
     var armed = session.sysArmed > 0;
 
-    Th.jelly(ctx, b0.x, b0.y, b0.w, b0.h, {
-        top: armed ? TT.coral : TT.yellowTop,
-        bottom: armed ? TT.vermilion : TT.yellowBottom,
-        deep: TT.yellowDeep,
-        r: 20, depth: 4, ink: '#5f1e18', lw: 2.4
+    Th.button(ctx, b0, armed ? '确认清档' : '清档重开', '', {
+        pal: armed ? 'red' : 'yellow', r: 20, depth: 4
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 13.5px ' + TT.font;
-    ctx.fillStyle = TT.textOnDark;
-    ctx.fillText(armed ? '确认清档' : '清档重开', b0.x + b0.w / 2, b0.y + b0.h / 2);
-
-    Th.jelly(ctx, b1.x, b1.y, b1.w, b1.h, {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 20, depth: 4, ink: TT.ink, lw: 2.4
-    });
-    Th.textOutlined(ctx, '关闭', b1.x + b1.w / 2, b1.y + b1.h / 2, 14, TT.text, TT.textOnDark, 2.5);
+    Th.button(ctx, b1, '关闭', '', { pal: 'grey', r: 20, depth: 4 });
 
     ctx.restore();
 }

@@ -70,7 +70,7 @@ function slotsPerTank(state) {
     return list[levelOf(state) - 1] || 0;
 }
 
-/* 总鱼位 = 单缸鱼位 × 缸数。买鱼/买卵都看这个数 */
+/* 总鱼位 = 单缸鱼位 × 缸数。买鱼/买苗都看这个数 */
 function slotsOf(state) {
     return slotsPerTank(state) * tankCountOf(state);
 }

@@ -8,7 +8,7 @@
  *   { speciesId: { n: 累计获得条数, t: 首次获得时间戳 } }
  *
  * 收录时机：
- *   - 买卵开出鱼   → shop.buyEgg 调 mark()
+ *   - 买苗开出鱼   → shop.buyEgg 调 mark()
  *   - 开局第一条鱼 → bootstrapFresh 调 mark()
  *   - 老档读进来   → save.deserialize 调 syncFromFish() 补录
  * ============================================================ */
@@ -85,13 +85,13 @@ function list(state) {
 }
 
 function sourceOf(sp) {
-    /* 金鲤鱼是传奇卵的第二档产出，普通卵里完全没有 */
-    if (sp.legendOnly) return '传奇鱼卵 10%';
-    if (sp.secret) return '普通鱼卵 0.1% · 传奇鱼卵 90%';
-    if (sp.rarity === 'R') return '普通鱼卵';
-    if (sp.rarity === 'SR') return '稀有鱼卵';
-    if (sp.rarity === 'SSR') return '传说鱼卵';
-    return '鱼卵';
+    /* 金鲤鱼是传奇鱼苗的第二档产出，普通鱼苗里完全没有 */
+    if (sp.legendOnly) return '传奇鱼苗 10%';
+    if (sp.secret) return '普通鱼苗 0.1% · 传奇鱼苗 90%';
+    if (sp.rarity === 'R') return '普通鱼苗';
+    if (sp.rarity === 'SR') return '稀有鱼苗';
+    if (sp.rarity === 'SSR') return '传说鱼苗';
+    return '鱼苗';
 }
 
 function progress(state) {

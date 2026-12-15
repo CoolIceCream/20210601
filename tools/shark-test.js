@@ -2,7 +2,7 @@
  * tools/shark-test.js · 小鲨鱼专项测试
  *
  * 覆盖四件事：
- *   1. R 卵里 1% 独立概率（不受权重表总和影响）
+ *   1. R 鱼苗里 1% 独立概率（不受权重表总和影响）
  *   2. 彩蛋鱼不进「可能出几种 / 卖价区间」的展示
  *   3. 鲨鱼完全不吃鱼饵，只按冷却吃同缸的鱼
  *   4. 托管缸、离线结算、存档也遵守同一套规则
@@ -135,15 +135,15 @@ test('大样本概率落在 0.1% 附近', function () {
     return got + ' / ' + n + ' = ' + rate.toFixed(3) + '%';
 });
 
-test('SR / SSR 卵抽不到小鲨鱼', function () {
+test('SR / SSR 鱼苗抽不到小鲨鱼', function () {
     for (var i = 0; i < 2000; i++) {
-        assert(shop.rollInRarity('SR').id !== SHARK, 'SR 卵不该出鲨鱼');
-        assert(shop.rollInRarity('SSR').id !== SHARK, 'SSR 卵不该出鲨鱼');
+        assert(shop.rollInRarity('SR').id !== SHARK, 'SR 鱼苗不该出鲨鱼');
+        assert(shop.rollInRarity('SSR').id !== SHARK, 'SSR 鱼苗不该出鲨鱼');
     }
     return '各抽 2000 次，0 命中';
 });
 
-test('鱼卵卡展示隐藏彩蛋：仍显示 4 种，卖价区间不含鲨鱼', function () {
+test('鱼苗卡展示隐藏彩蛋：仍显示 4 种，卖价区间不含鲨鱼', function () {
     var s = fresh();
     var st = shop.eggStatusOf(s, 'R');
     assert(st.count === 4, '展示的鱼种数应为 4，实际 ' + st.count);
@@ -156,7 +156,7 @@ test('鱼卵卡展示隐藏彩蛋：仍显示 4 种，卖价区间不含鲨鱼',
     return st.count + ' 种 · ' + st.names.join('/');
 });
 
-test('R 卵定价仍把 0.1% 的鲨鱼期望算进去', function () {
+test('R 鱼苗定价仍把 0.1% 的鲨鱼期望算进去', function () {
     var S = cfg.economy.sell;
     var normal = [
         ['gold_fish', 20], ['blue_zebra', 20], ['peach_koi', 16], ['honey_puffer', 18]
@@ -171,11 +171,11 @@ test('R 卵定价仍把 0.1% 的鲨鱼期望算进去', function () {
     avg = avg * 0.999 + fishLib.eggValueOf(fishLib.speciesById(SHARK)) * 0.001;
     var expected = Math.max(S.step || 5, Math.round(avg * S.eggDiscount / (S.step || 5)) * (S.step || 5));
     assert(shop.eggPriceOf('R') === expected,
-        '卵价应为 ' + expected + '，实际 ' + shop.eggPriceOf('R'));
-    return 'R 卵 ' + expected + ' 鱼币';
+        '苗价应为 ' + expected + '，实际 ' + shop.eggPriceOf('R'));
+    return 'R 鱼苗 ' + expected + ' 鱼币';
 });
 
-test('买 R 卵能开出鲨鱼，飘字报出名字', function () {
+test('买 R 鱼苗能开出鲨鱼，飘字报出名字', function () {
     var s = fresh();
     var r = withRandom(function () {
         return sim.buyEgg(s, 'R');
@@ -188,13 +188,13 @@ test('买 R 卵能开出鲨鱼，飘字报出名字', function () {
     return last.text;
 });
 
-test('传奇鱼卵：10 万金币，90% 小鲨鱼 + 10% 金鲤鱼', function () {
+test('传奇鱼苗：10 万金币，90% 小鲨鱼 + 10% 金鲤鱼', function () {
     var s = fresh();
     s.coins.fish = 100000;
     var st = shop.eggStatusOf(s, 'LEGEND');
     assert(st.price === 100000, '价格应为 100000，实际 ' + st.price);
-    assert(!st.locked && st.need === 0, '传奇卵不该锁');
-    assert(st.count === 2, 'M14 起传奇卵有两种产出，实际 ' + st.count);
+    assert(!st.locked && st.need === 0, '传奇鱼苗不该锁');
+    assert(st.count === 2, 'M14 起传奇鱼苗有两种产出，实际 ' + st.count);
     assert(st.secretHint.indexOf('10%') >= 0, '卡片该写出 10% 金鲤鱼，实际 ' + st.secretHint);
 
     /* 概率分布：2000 次里金鲤鱼应落在 6%~15% */
@@ -204,7 +204,7 @@ test('传奇鱼卵：10 万金币，90% 小鲨鱼 + 10% 金鲤鱼', function () 
         var sp = shop.rollInRarity('LEGEND');
         if (sp.id === 'gold_koi') koi += 1;
         else if (sp.id === SHARK) shark += 1;
-        else assert(false, '传奇卵不该开出 ' + sp.id);
+        else assert(false, '传奇鱼苗不该开出 ' + sp.id);
     }
     var rate = koi / 2000;
     assert(rate > 0.06 && rate < 0.15,
@@ -213,7 +213,7 @@ test('传奇鱼卵：10 万金币，90% 小鲨鱼 + 10% 金鲤鱼', function () 
 
     var before = s.coins.fish;
     var r = shop.buyEgg(s, 'LEGEND');
-    assert(r.ok, '买传奇卵应成功：' + r.reason);
+    assert(r.ok, '买传奇鱼苗应成功：' + r.reason);
     assert(r.species.id === SHARK || r.species.id === 'gold_koi', '只能出鲨鱼或金鲤鱼');
     assert(r.price === 100000, '应扣 10 万');
     assert(before - s.coins.fish === 100000, '余额应正好少 10 万');
@@ -221,16 +221,16 @@ test('传奇鱼卵：10 万金币，90% 小鲨鱼 + 10% 金鲤鱼', function () 
     return '10 万 → ' + r.species.name + ' · 金鲤鱼 ' + (rate * 100).toFixed(1) + '%';
 });
 
-test('鱼卵货架共四款，传奇卵排在最后', function () {
+test('鱼苗货架共四款，传奇鱼苗排在最后', function () {
     var s = fresh();
     var list = shop.eggList(s);
-    assert(list.length === 4, '应有四款卵，实际 ' + list.length);
-    assert(list[3].rarity === 'LEGEND', '传奇卵应排第四');
-    assert(list[0].count === 4 && list[0].names.indexOf('小鲨鱼') < 0, '普通卵仍不剧透鲨鱼');
+    assert(list.length === 4, '应有四款鱼苗，实际 ' + list.length);
+    assert(list[3].rarity === 'LEGEND', '传奇鱼苗应排第四');
+    assert(list[0].count === 4 && list[0].names.indexOf('小鲨鱼') < 0, '普通鱼苗仍不剧透鲨鱼');
     return list.map(function (e) { return e.rarity; }).join(' / ');
 });
 
-test('传奇卵鱼位满时不扣钱', function () {
+test('传奇鱼苗鱼位满时不扣钱', function () {
     var s = fresh();
     s.coins.fish = 500000;
     var slots = require('../core/storage.js').slotsOf(s);

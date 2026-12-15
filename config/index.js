@@ -22,15 +22,15 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '1.0.0',
+    version: '1.0.1',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
      * v5 = M9 鱼塘/仓库（pondLv / bag / caught）
      * v6 = M12 繁育（鱼的 sex、词条 {id,lv}、hatchery / nursery / nurseryLv）
      * v7 = M14 金鲤鱼进化（鱼的 evo 进化阶、龙鳞词条）
-     * v8 = M16 删培育缸（hatchery 改成培育栏位、新增 eggs 仓库鱼卵）
-     * v9 = 0.25.0 删鱼卵 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
+     * v8 = M16 删培育缸（hatchery 改成培育栏位、新增 eggs 仓库鱼苗）
+     * v9 = 0.25.0 删鱼苗 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
      *      老档的 eggs / hatchery / nursery 读档时统一转成鱼苗）
      * v10 = 0.30.0 小鱼运动会（state.sports：今日次数 / 最佳成绩 / 奖牌） */
     saveVersion: 10,

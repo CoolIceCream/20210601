@@ -151,7 +151,7 @@ function buy(state, id) {
     return r;
 }
 
-/* 买鱼卵：按品质买，开出哪条靠抽 —— 所以提示要报出「中了什么」 */
+/* 买鱼苗：按品质买，开出哪条靠抽 —— 所以提示要报出「中了什么」 */
 function buyEgg(state, rarity) {
     var r = shop.buyEgg(state, rarity);
     if (r.ok) {

@@ -10,6 +10,7 @@
  * ============================================================ */
 
 var platform = require('../platform.js');
+var U = require('./util.js');
 
 var T = {
     pixel: false,
@@ -17,9 +18,15 @@ var T = {
     /* 线条与文字：可可棕，比纯黑柔和，和卡通贴图描边同族 */
     ink: '#5a3b31',
     inkLight: '#a98a7a',
+    inkSoft: 'rgba(90,59,49,0.32)',   /* 禁用 / 次要描边，统一半透明可可棕 */
+    line: 'rgba(90,59,49,0.50)',
     text: '#4e382f',
     textSoft: '#a08476',
     textOnDark: '#fffdf6',
+
+    /* 统一按钮 / 边框规格：全站同一套描边粗细，按钮 2.6、禁用 2.0 */
+    btnLw: 2.6,
+    lineLw: 2.6,
 
     /* 卡片：暖奶油面板（0.31.0 手绘暖阳风：偏奶油/原木色） */
     cardTop: '#fffbf0',
@@ -108,7 +115,7 @@ function jelly(ctx, x, y, w, h, opt) {
 
     if (opt.ink !== null) {
         ctx.strokeStyle = opt.ink || T.ink;
-        ctx.lineWidth = opt.lw || 2.6;
+        ctx.lineWidth = opt.lw || T.lineLw;
         ctx.lineJoin = 'round';
         ctx.stroke();
     }
@@ -129,13 +136,13 @@ function jelly(ctx, x, y, w, h, opt) {
 function card(ctx, x, y, w, h, opt) {
     opt = opt || {};
     jelly(ctx, x, y, w, h, {
-        r: opt.r == null ? 20 : opt.r,
+        r: opt.r == null ? 16 : opt.r,
         depth: opt.depth == null ? 3 : opt.depth,
         top: opt.top || T.cardTop,
         bottom: opt.bottom || T.cardBottom,
         deep: opt.deep || T.cardDeep,
         ink: opt.ink === undefined ? T.ink : opt.ink,
-        lw: opt.lw || 2.4,
+        lw: opt.lw || T.lineLw,
         gloss: false
     });
 }
@@ -190,12 +197,87 @@ function text(ctx, txt, x, y, size, color, weight) {
     ctx.fillText(txt, x, y);
 }
 
+/* ---------------- 统一按钮规范 ----------------
+ * 全站按钮共用：同一套描边（可可棕 2.6 / 禁用半透明 2.0）、同一套文字居中
+ * （彩色底 = 奶白字 + 可可棕描边；浅色底 = 可可棕字；禁用 = 淡棕字）。 */
+
+/** 按钮文字：统一水平 + 垂直居中 */
+function label(ctx, txt, cx, cy, size, mode) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.font = '800 ' + (size || 14) + 'px ' + T.font;
+    var s = String(txt == null ? '' : txt);
+    if (mode === 'onColor') {
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = T.ink;
+        ctx.strokeText(s, cx, cy + 1);
+        ctx.fillStyle = T.textOnDark;
+    } else if (mode === 'disabled') {
+        ctx.fillStyle = T.textSoft;
+    } else {
+        ctx.fillStyle = T.text;
+    }
+    ctx.fillText(s, cx, cy + 1);
+    ctx.restore();
+}
+
+/**
+ * 统一按钮（果冻厚块 + 居中文字，可带一行副标题）
+ * r = {x,y,w,h}
+ * opt: pal 'yellow' | 'green' | 'red' | 'grey' | 'card'
+ *      enabled(默认 true) · r 圆角 · depth · size 字号 · subSize
+ */
+function button(ctx, r, txt, sub, opt) {
+    opt = opt || {};
+    var on = opt.enabled !== false;
+    var pal = opt.pal || 'yellow';
+    if (!on) pal = 'grey';
+    var P = {
+        yellow: { top: T.yellowTop, bottom: T.yellowBottom, deep: T.yellowDeep },
+        green: { top: T.greenTop, bottom: T.greenBottom, deep: T.greenDeep },
+        red: { top: T.coral, bottom: T.vermilion, deep: 'rgba(150,58,40,0.30)' },
+        grey: { top: T.greyTop, bottom: T.greyBottom, deep: T.greyDeep },
+        card: { top: T.cardTop, bottom: T.cardBottom, deep: T.cardDeep }
+    }[pal] || { top: T.yellowTop, bottom: T.yellowBottom, deep: T.yellowDeep };
+    var soft = pal === 'grey' || pal === 'card';
+    var rad = opt.r != null ? opt.r : Math.min(18, r.h * 0.42);
+    jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: P.top, bottom: P.bottom, deep: P.deep,
+        r: rad,
+        depth: opt.depth != null ? opt.depth : (on ? 3 : 2),
+        ink: on ? T.ink : T.inkSoft,
+        lw: on ? T.btnLw : 2,
+        gloss: on && opt.gloss !== false && !soft
+    });
+
+    var cx = r.x + r.w / 2;
+    var cy = r.y + r.h / 2;
+    var size = opt.size || (r.h >= 46 ? 17 : 14);
+    var mode = !on ? 'disabled' : (soft ? 'onLight' : 'onColor');
+    if (sub) {
+        label(ctx, txt, cx, cy - 8, size, mode);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '600 ' + (opt.subSize || 9.5) + 'px ' + T.font;
+        ctx.fillStyle = mode === 'onColor' ? 'rgba(255,255,255,0.92)' : T.textSoft;
+        ctx.fillText(U.fitText(ctx, String(sub), r.w - 14), cx, cy + 11);
+        ctx.restore();
+    } else {
+        label(ctx, txt, cx, cy, size, mode);
+    }
+}
+
 module.exports = {
     T: T,
     rr: rr,
     jelly: jelly,
     badge: badge,
     card: card,
+    label: label,
+    button: button,
     textOutlined: textOutlined,
     text: text
 };

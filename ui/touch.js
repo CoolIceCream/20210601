@@ -287,7 +287,7 @@ function handleSheet(x, y, env) {
         return;
     }
 
-    /* 切换页签：商店 / 鱼卵 / 图鉴 / 鱼塘 / 仓库 */
+    /* 切换页签：商店 / 鱼苗 / 图鉴 / 鱼塘 / 仓库 */
     for (var t = 0; t < 5; t++) {
         if (U.inRect(x, y, L.tabRect(t, ease))) {
             session.sheetTab = t;
@@ -344,7 +344,7 @@ function handleSheet(x, y, env) {
         return;
     }
 
-    /* 鱼卵页：只卖三档品质，整张卡片都算买（点哪都是抽） */
+    /* 鱼苗页：只卖三档品质，整张卡片都算买（点哪都是抽） */
     if (session.sheetTab === 1) {
         var eggs = shop.eggList(state);
         for (var i = 0; i < eggs.length; i++) {
@@ -406,7 +406,7 @@ function runBagAction(env, key) {
         return;
     }
 
-    /* 仓库鱼卵与孵化栏已在 0.25.0 去掉：育鱼只走「配种 → 鱼苗直接进鱼篓」 */
+    /* 仓库鱼苗与孵化栏已在 0.25.0 去掉：育鱼只走「配种 → 鱼苗直接进鱼篓」 */
 
     if (key === 'break') {
         var br = pondCore.breakOyster(state);

@@ -104,15 +104,15 @@ function adultFish(speciesId) {
  * 用例
  * ============================================================ */
 
-test('开局：够买两颗 R 卵 / 1 条鱼 / 饲料 Lv.1', function () {
+test('开局：够买两颗 R 鱼苗 / 1 条鱼 / 饲料 Lv.1', function () {
     var s = stateModule.bootstrapFresh();
     var start = cfg.economy.start.fishCoin;
     assert(wallet.display(s, 'fish') === start, '初始鱼币应为 ' + start);
     assert(s.fish.length === 1, '初始应 1 条鱼');
     assert(s.foodLv === 1, '饲料初始 Lv.1');
     var rPrice = shop.eggPriceOf('R');
-    assert(start >= rPrice * 2, '开局至少买得起 2 颗 R 卵（' + start + ' vs ' + rPrice + '）');
-    return start + ' 鱼币 · R 卵 ' + rPrice + ' · 1 条鱼';
+    assert(start >= rPrice * 2, '开局至少买得起 2 颗 R 鱼苗（' + start + ' vs ' + rPrice + '）');
+    return start + ' 鱼币 · R 鱼苗 ' + rPrice + ' · 1 条鱼';
 });
 
 test('产出公式：成鱼 = baseRate × 鱼种倍率 × 体型加成', function () {
@@ -323,13 +323,13 @@ test('抽卡：品质池按缸内鱼数解锁', function () {
     return 'R / SR / SSR 在 0 / 5 / 10 条解锁';
 });
 
-test('买卵：随机开出该品质的鱼，且带品质与名字', function () {
+test('买苗：随机开出该品质的鱼，且带品质与名字', function () {
     var s = stateModule.bootstrapFresh();
     s.fish = [];                     /* 清空，回到「0 条鱼」 */
     var r = shop.buyEgg(s, 'R');
-    assert(r.ok, '应能买到 R 卵');
+    assert(r.ok, '应能买到 R 鱼苗');
     assert(r.species && r.species.name, '应返回物种信息');
-    assert(r.species.rarity === 'R', '买 R 卵不该开出 ' + r.species.rarity);
+    assert(r.species.rarity === 'R', '买 R 鱼苗不该开出 ' + r.species.rarity);
     assert(s.fish.length === 1, '应入缸一条');
     assert(fishLib.all.length === 14, '应有 14 条鱼种（含彩蛋小鲨鱼与传奇金鲤鱼）');
 
@@ -486,32 +486,32 @@ test('仓库扩容描述：只说鱼位和离线时长', function () {
     return st.desc;
 });
 
-/* ---------------- M3：按品质买卵 ---------------- */
+/* ---------------- M3：按品质买苗 ---------------- */
 
-test('鱼卵：四款卵（含传奇），前三档价 = 平均卖价 × 折扣', function () {
+test('鱼苗：四款鱼苗（含传奇），前三档价 = 平均卖价 × 折扣', function () {
     var s = stateModule.bootstrapFresh();
     var E = cfg.economy.sell;
     var list = shop.eggList(s);
-    assert(list.length === 4, '应有四款卵，实际 ' + list.length);
+    assert(list.length === 4, '应有四款鱼苗，实际 ' + list.length);
     assert(list[0].rarity === 'R' && list[1].rarity === 'SR' &&
         list[2].rarity === 'SSR' && list[3].rarity === 'LEGEND', '档位顺序不对');
 
     for (var i = 0; i < 3; i++) {
         var st = list[i];
         var expect = Math.round(st.avgSell * E.eggDiscount / E.step) * E.step;
-        assert(st.price === expect, st.rarity + ' 卵价不符：' + st.price + ' vs ' + expect);
+        assert(st.price === expect, st.rarity + ' 苗价不符：' + st.price + ' vs ' + expect);
         assert(st.minSell < st.avgSell && st.avgSell < st.maxSell, st.rarity + ' 档内卖价区间不合理');
-        assert(st.price < st.avgSell, st.rarity + ' 卵价必须低于平均卖价，否则养大反而亏');
+        assert(st.price < st.avgSell, st.rarity + ' 苗价必须低于平均卖价，否则养大反而亏');
         assert(st.count >= 1 && st.rep && st.rep.name, st.rarity + ' 应给出代表鱼');
     }
     assert(list[0].price < list[1].price && list[1].price < list[2].price, '档位越高越贵');
-    assert(list[3].price === 100000, '传奇卵应固定 10 万金币');
-    assert(!list[3].locked, '传奇卵不该有鱼数解锁门槛');
+    assert(list[3].price === 100000, '传奇鱼苗应固定 10 万金币');
+    assert(!list[3].locked, '传奇鱼苗不该有鱼数解锁门槛');
     return 'R ' + list[0].price + ' / SR ' + list[1].price + ' / SSR ' +
         list[2].price + ' / 传奇 ' + list[3].price;
 });
 
-test('鱼卵：品质未解锁时拒绝购买', function () {
+test('鱼苗：品质未解锁时拒绝购买', function () {
     var s = stateModule.bootstrapFresh();
     var r = shop.buyEgg(s, 'SSR');
     assert(!r.ok && r.reason === 'locked', 'SSR 应锁定');
@@ -527,15 +527,15 @@ test('鱼卵：品质未解锁时拒绝购买', function () {
     return '锁定到 ' + r.need + ' 条鱼，之后可买';
 });
 
-test('鱼卵：买到的鱼必属于该品质、入缸并有坐标兜底', function () {
+test('鱼苗：买到的鱼必属于该品质、入缸并有坐标兜底', function () {
     var s = stateModule.bootstrapFresh();
     s.storageLv = 6;
     wallet.add(s, 'fish', 200000, 'test');
     /* SR 要 5 条鱼才解锁 */
     for (var i = 0; i < 4; i++) s.fish.push(fishLib.create('gold_fish', { growth: 50 }));
     var r = shop.buyEgg(s, 'SR');
-    assert(r.ok, '应买到 SR 卵');
-    assert(r.species.rarity === 'SR', 'SR 卵开出了 ' + r.species.rarity);
+    assert(r.ok, '应买到 SR 鱼苗');
+    assert(r.species.rarity === 'SR', 'SR 鱼苗开出了 ' + r.species.rarity);
     sim.step(s, 0.05, VP);
     var last = s.fish[s.fish.length - 1];
     assert(isFinite(last.x) && isFinite(last.y), '新鱼坐标应被兜底');
@@ -545,7 +545,7 @@ test('鱼卵：买到的鱼必属于该品质、入缸并有坐标兜底', funct
 
 /* ---------------- M1：鱼位上限 ---------------- */
 
-test('鱼位：由仓库等级决定，满缸时买卵拒绝', function () {
+test('鱼位：由仓库等级决定，满缸时买苗拒绝', function () {
     var s = stateModule.bootstrapFresh();
     s.coins.fish = 1000000;
 
@@ -556,7 +556,7 @@ test('鱼位：由仓库等级决定，满缸时买卵拒绝', function () {
     assert(storage.roomOf(s) === 0, '填满后余位应为 0');
 
     var e = shop.buyEgg(s, 'R');
-    assert(!e.ok && e.reason === 'full', '满缸时鱼卵应被拒绝（实际 ' + e.reason + '）');
+    assert(!e.ok && e.reason === 'full', '满缸时鱼苗应被拒绝（实际 ' + e.reason + '）');
 
     /* 升一级仓库，鱼位跟着涨，立刻能再买 */
     s.storageLv = 2;
@@ -733,7 +733,7 @@ test('多缸：买缸价格按配置递增', function () {
     return p2 + ' → ' + p3;
 });
 
-test('多缸：鱼位按缸相加，新卵优先落当前缸', function () {
+test('多缸：鱼位按缸相加，新鱼苗优先落当前缸', function () {
     var s = stateModule.bootstrapFresh();
     s.coins.fish = 50000000;
     sim.ensurePlacement(s, VP);
@@ -742,7 +742,7 @@ test('多缸：鱼位按缸相加，新卵优先落当前缸', function () {
     shop.buy(s, 'tank');
     assert(storage.slotsOf(s) === storage.slotsPerTank(s) * 3, '三个缸的鱼位应相加');
 
-    /* 每个缸各买 2 颗卵 */
+    /* 每个缸各买 2 颗鱼苗 */
     for (var t = 0; t < 3; t++) {
         s.activeTank = t;
         shop.buyEgg(s, 'R');
@@ -753,7 +753,7 @@ test('多缸：鱼位按缸相加，新卵优先落当前缸', function () {
     for (var i = 0; i < s.fish.length; i++) cnt[s.fish[i].tank] += 1;
     assert(cnt[0] > 0 && cnt[1] > 0 && cnt[2] > 0, '三个缸都应该有鱼，实际 ' + cnt.join('/'));
 
-    /* 新卵落在当前缸 */
+    /* 新鱼苗落在当前缸 */
     s.activeTank = 1;
     var before = storage.fishCountInTank(s, 1);
     shop.buyEgg(s, 'R');

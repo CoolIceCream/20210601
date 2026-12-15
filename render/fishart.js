@@ -1887,10 +1887,12 @@ function drawThumb(ctx, speciesId, x, y, w, h, opt) {
     /* 圆盘 / 圆球太宽或太高时补一点余量 */
     if (lk.body === 'disc') spanY = Math.max(spanY, bC * (topH + botH + 1.0));
 
-    var S = Math.min(w / spanX, h / spanY) * 0.98;
+    var S = Math.min(w / spanX, h / spanY) * 0.94;
     var L = S / 1.32;
-    /* 包围盒中心相对原点的偏移：把整条鱼（含尾）摆正 */
-    var cxLocal = aC * (tailSpan - 0.26) / 2;
+    /* 包围盒中心相对原点的偏移：把整条鱼（含尾）摆正
+     * 身体占 +1.0a 侧、尾鳍伸到 -tailSpan·a 侧，中点 = (1 - tailSpan) / 2
+     * （尾尖再算上摆动余量 1.02，0.32.0 起修正以前整体偏右约 0.38a 的问题） */
+    var cxLocal = aC * (tailSpan - (lk.tail === 'curl' ? 0.26 : 1.02)) / 2;
     var cyLocal = bC * (topH - botH) / 2;
 
     ctx.save();

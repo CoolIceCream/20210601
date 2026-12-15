@@ -223,18 +223,18 @@ function drawCard(ctx, state) {
         if (!on) {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(90,59,49,0.26)', lw: 1.8, gloss: false
+                r: 14, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
             });
         } else if (isDevour) {
             /* 吞噬用朱红：这是一条「不可逆」的操作，得比捞出更抢眼 */
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 14, depth: 3, ink: '#5f1e18', lw: 2.2
+                r: 14, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, b.x, b.y, b.w, b.h, {
                 top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
-                r: 14, depth: 3, ink: TT.goldDeep, lw: 2.2
+                r: 14, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         }
 
@@ -246,11 +246,8 @@ function drawCard(ctx, state) {
             ctx.font = '800 12.5px ' + TT.font;
             ctx.fillText(U.fitText(ctx, list[i].label, b.w - 46), b.x + 42, b.y + b.h / 2 + 1);
         } else {
-            ctx.textAlign = 'center';
-            ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
-            ctx.font = '800 12.5px ' + TT.font;
-            ctx.fillText(U.fitText(ctx, list[i].label, b.w - 16),
-                b.x + b.w / 2, b.y + b.h / 2 + 1);
+            Th.label(ctx, U.fitText(ctx, list[i].label, b.w - 16), b.x + b.w / 2, b.y + b.h / 2,
+                12.5, on ? 'onColor' : 'disabled');
         }
     }
 

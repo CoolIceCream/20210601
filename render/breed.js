@@ -5,7 +5,7 @@
  * 再塞一个就装不下四个字。繁育是「偶尔进来做一次」的操作，
  * 用一个盖在仓库页上的全屏卡片更合适。
  *
- * 0.25.0 去掉了鱼卵 / 孵化栏 / 培育缸：
+ * 0.25.0 去掉了鱼苗 / 孵化栏 / 培育缸：
  *   配种 → 鱼苗直接进鱼篓（仓库「鱼」页），没有倒计时和中间容器。
  * 繁育面板也不再藏一层「选亲本」弹窗：直接把可繁殖的成鱼列出来，
  * 点一条雌鱼 = 选母方、点一条雄鱼 = 选父方；饿着 / 疲劳的鱼会
@@ -73,7 +73,7 @@ function drawCard(ctx, c) {
     ctx.shadowOffsetY = 8;
     Th.jelly(ctx, c.x, c.y, c.w, c.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 24, depth: 6, ink: TT.ink, lw: 3, gloss: false
+        r: 24, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.restore();
 }
@@ -92,7 +92,7 @@ function drawHeader(ctx, c) {
     /* 关闭 */
     var r = L.breedCloseRect();
     Th.badge(ctx, r.x + r.w / 2, r.y + r.h / 2, r.w / 2, {
-        top: TT.greyTop, bottom: TT.greyBottom, ink: TT.ink, lw: 2
+        top: TT.greyTop, bottom: TT.greyBottom, ink: TT.ink, lw: TT.lineLw
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -120,8 +120,8 @@ function drawParentSlot(ctx, state, session, k, fishId) {
 
     Th.card(ctx, r.x, r.y, r.w, r.h, {
         r: 16, depth: 3,
-        ink: f ? (bad ? TT.coral : TT.gold) : 'rgba(90,59,49,0.26)',
-        lw: f ? 2 : 1.6
+        ink: f ? (bad ? TT.coral : TT.ink) : TT.inkSoft,
+        lw: f ? TT.lineLw : 2
     });
 
     /* 槽位标签 */
@@ -273,22 +273,9 @@ function drawPreview(ctx, state, session, c, chk) {
 function drawGo(ctx, session, c, chk) {
     var r = L.breedGoRect();
     var on = chk.ok;
-
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: on ? TT.greenTop : TT.greyTop,
-        bottom: on ? TT.greenBottom : TT.greyBottom,
-        deep: on ? TT.greenDeep : TT.greyDeep,
-        r: 18, depth: on ? 4 : 2,
-        ink: on ? TT.goldDeep : 'rgba(90,59,49,0.24)',
-        lw: 2.2, gloss: on
+    Th.button(ctx, r, on ? '开始繁育' : (chk.text || '还不能繁育'), '', {
+        pal: on ? 'green' : 'grey', enabled: on, r: 18, depth: on ? 4 : 2, size: 14
     });
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 14px ' + TT.font;
-    ctx.fillStyle = on ? TT.textOnDark : 'rgba(120,100,88,0.4)';
-    ctx.fillText(U.fitText(ctx, on ? '开始繁育' : (chk.text || '还不能繁育'), r.w - 24),
-        r.x + r.w / 2, r.y + r.h / 2 + 0.5);
 }
 
 /* ---------------- 可繁殖的鱼：直接列出来 ---------------- */
@@ -335,8 +322,8 @@ function drawList(ctx, state, session, c) {
 
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2,
-            ink: picked ? (isMom ? '#d2799f' : '#6b9ad0') : (st.ok ? TT.gold : 'rgba(90,59,49,0.22)'),
-            lw: picked ? 2.2 : 1.5
+            ink: picked ? (isMom ? '#d2799f' : '#6b9ad0') : (st.ok ? TT.ink : TT.inkSoft),
+            lw: picked ? TT.lineLw : 2
         });
 
         ctx.save();

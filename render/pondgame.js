@@ -123,48 +123,18 @@ function drawCloseBtn(ctx) {
     var r = L.pondGameCloseRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: r.w / 2, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: r.w / 2, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     text(ctx, '✕', r.x + r.w / 2, r.y + r.h / 2 + 2, 15, TT.text, 'center', '800');
 }
 
 function drawButton(ctx, r, label, sub, opt) {
     opt = opt || {};
-    var on = opt.enabled !== false;
-    var pal = opt.pal || (on ? 'yellow' : 'grey');
-    var top, bottom, deep, ink, fill, inkTxt;
-    if (!on) {
-        top = TT.greyTop; bottom = TT.greyBottom; deep = TT.greyDeep;
-        ink = 'rgba(90,59,49,0.35)'; fill = TT.textSoft; inkTxt = TT.textSoft;
-    } else if (pal === 'green') {
-        top = TT.greenTop; bottom = TT.greenBottom; deep = TT.greenDeep;
-        ink = '#2b6b55'; fill = '#fffdf6'; inkTxt = '#2b6b55';
-    } else if (pal === 'sky') {
-        top = '#b0d99b'; bottom = '#6ea95c'; deep = 'rgba(44,84,36,0.28)';
-        ink = '#3f6a2e'; fill = '#fffdf6'; inkTxt = '#3f6a2e';
-    } else if (pal === 'card') {
-        top = TT.cardTop; bottom = TT.cardBottom; deep = TT.cardDeep;
-        ink = TT.ink; fill = TT.text; inkTxt = TT.text;
-    } else {
-        top = TT.yellowTop; bottom = TT.yellowBottom; deep = TT.yellowDeep;
-        ink = '#5f1e18'; fill = '#fffdf6'; inkTxt = '#5f1e18';
-    }
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: top, bottom: bottom, deep: deep,
-        r: Math.min(20, r.h * 0.42), depth: on ? 4 : 3,
-        ink: ink, lw: on ? 2.4 : 2, gloss: on
-    });
-    var cy = r.y + r.h / 2;
-    if (sub) {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy - 8, 15, fill, inkTxt, 2.2);
-        text(ctx, sub, r.x + r.w / 2, cy + 11, 9.5,
-            fill === TT.text ? TT.textSoft : (on ? 'rgba(255,255,255,0.92)' : TT.textSoft),
-            'center', '600', r.w - 10);
-    } else {
-        if (fill === TT.text) text(ctx, label, r.x + r.w / 2, cy + 1, 15, fill, 'center', '800', r.w - 12);
-        else outlined(ctx, label, r.x + r.w / 2, cy + 1, 16, fill, inkTxt, 2.4);
-    }
+    var o = {};
+    for (var k in opt) o[k] = opt[k];
+    if (o.pal === 'sky') o.pal = 'green';
+    if (o.size == null) o.size = r.h >= 46 ? 17 : 15;
+    Th.button(ctx, r, label, sub, o);
 }
 
 /* ---------------- 池塘 ---------------- */
@@ -443,7 +413,7 @@ function drawInfo(ctx, state, game, t) {
     var r = L.pondGameInfoRect();
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 18, depth: 3, ink: TT.ink, lw: 2.2, gloss: false
+        r: 18, depth: 3, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
 
     var tLeft = Math.max(0, game.duration - game.t);

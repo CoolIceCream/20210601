@@ -13,10 +13,10 @@
  *   matureSeconds 从鱼苗长到成鱼的自然耗时（秒），不喂食也会长
  *   feedMul       喂食加速效率，越稀有越低（成鱼越难靠喂食速成）
  *   drawWeight    抽取权重，同品质内可调，总量决定稀有度概率
- *   eggRate       隐藏彩蛋：不参与常规权重，每颗该品质卵独立按这个概率出
+ *   eggRate       隐藏彩蛋：不参与常规权重，每颗该品质鱼苗独立按这个概率出
  *   secret        展示时不列入「可能出几种 / 卖价区间」，保留惊喜
  *   predator      捕食者：见 config/economy.js 的 predator
- *   （卵价不写死在这里：由 incomeMul × 品质回收时间算出，见 config/economy.js 的 egg）
+ *   （苗价不写死在这里：由 incomeMul × 品质回收时间算出，见 config/economy.js 的 egg）
  *
  * 曲线设计（放置类通用做法）
  *   R   ：几分钟成鱼，产出低，用来跑通现金流
@@ -52,13 +52,13 @@ module.exports = [
         desc: '圆滚滚的蜜糖球，吃食或开心时会鼓成小刺球'
     },
     {
-        /* 0.1% 彩蛋：不按权重抽，也不出现在鱼卵卡的「可能出几种」里。
+        /* 0.1% 彩蛋：不按权重抽，也不出现在鱼苗卡的「可能出几种」里。
          * 不吃饲料，靠吃缸里别的鱼长大 —— 养它要留神。
-         * 想稳定拿到它可以直接买「传奇鱼卵」。 */
+         * 想稳定拿到它可以直接买「传奇鱼苗」。 */
         id: 'reef_shark', name: '小鲨鱼', rarity: 'R', palette: 8, sport: 'grapple',
         sizeScale: 1.45, incomeMul: 6.0, matureSeconds: 300, feedMul: 0,
         drawWeight: 0, eggRate: 0.001, secret: true, predator: true,
-        desc: '普通鱼卵里 0.1% 的意外之喜，只吃鱼、不吃鱼饵'
+        desc: '普通鱼苗里 0.1% 的意外之喜，只吃鱼、不吃鱼饵'
     },
 
     /* ---------- SR · 中期（成鱼 7-11 分钟） ---------- */
@@ -116,19 +116,19 @@ module.exports = [
     },
 
     /* ---------- 传奇 · 金鲤鱼（M14） ----------
-     * 只从「传奇鱼卵」里 10% 掉出，不进任何普通卵池、也钓不到。
+     * 只从「传奇鱼苗」里 10% 掉出，不进任何普通鱼苗池、也钓不到。
      * 它身上可能带专属词条「龙鳞」：带龙鳞的金鲤鱼能吞噬同族，
      * 每吞一条升一阶，第三阶化龙。
      *
      * evo 字段就是进化阶梯：
-     *   mul      卖价 / 产出倍率（卵价不吃这一层，只影响成体）
+     *   mul      卖价 / 产出倍率（苗价不吃这一层，只影响成体）
      *   sizeMul  体型倍率（观感 + sizeOf）
-     * 数值定得比金龙鱼高一档 —— 它是「传奇」，也是四条传奇卵才养得起的产物。 */
+     * 数值定得比金龙鱼高一档 —— 它是「传奇」，也是四条传奇鱼苗才养得起的产物。 */
     {
         id: 'gold_koi', name: '金鲤鱼', rarity: 'SSR', palette: 3, sport: 'jump',
         sizeScale: 1.32, incomeMul: 150.0, matureSeconds: 2700, feedMul: 0.26,
         drawWeight: 0, eggRate: 0, secret: true, legendOnly: true,
-        desc: '传奇鱼卵 10% 的稀客 · 带「龙鳞」的可吞噬同族，三阶化龙',
+        desc: '传奇鱼苗 10% 的稀客 · 带「龙鳞」的可吞噬同族，三阶化龙',
         evo: {
             stages: [
                 { name: '金鲤鱼', mul: 1.0, sizeMul: 1.0 },

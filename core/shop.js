@@ -3,19 +3,19 @@
  *
  * 两个货架：
  *   道具  config/items.js    —— 饲料、摆件、喂食器、仓库、鱼缸
- *   鱼卵  config/species.js  —— 按品质买，随机开出该品质的一条
+ *   鱼苗  config/species.js  —— 按品质买，随机开出该品质的一条
  *
- * 鱼卵不再「指哪买哪」：只能选 R / SR / SSR，
+ * 鱼苗不再「指哪买哪」：只能选 R / SR / SSR，
  * 具体是哪条鱼靠抽。同一档里的卖价差好几倍，
- * 抽到贵的就赚得多 —— 这让「买卵」有赌的成分，
- * 但期望始终是正的（卵价 = 平均卖价 × 0.78）。
+ * 抽到贵的就赚得多 —— 这让「买苗」有赌的成分，
+ * 但期望始终是正的（苗价 = 平均卖价 × 0.78）。
  *
- * M8 起多一款「传奇鱼卵」：固定 10 万金币，不受解锁条件影响。
+ * M8 起多一款「传奇鱼苗」：固定 10 万金币，不受解锁条件影响。
  * M14 起它拆成两档产出：90% 小鲨鱼 / 10% 金鲤鱼（化龙线的起点）。
  *
  * 价格规则：
  *   道具  base × mul ^ 已购次数
- *   鱼卵  该品质平均成鱼卖价 × eggDiscount（不随购买次数上涨）
+ *   鱼苗  该品质平均成鱼卖价 × eggDiscount（不随购买次数上涨）
  * ============================================================ */
 
 var cfg = require('../config/index.js');
@@ -202,13 +202,13 @@ function buy(state, id) {
     return { ok: true, reason: '', name: item.name, price: st.price };
 }
 
-/* ---------------- 鱼卵：按品质买，随机出该品质的一条 ---------------- */
+/* ---------------- 鱼苗：按品质买，随机出该品质的一条 ---------------- */
 
 var RARITY_LIST = ['R', 'SR', 'SSR', 'LEGEND'];
 var LEGEND = 'LEGEND';
 
 function legendCfg() {
-    return cfg.economy.legendEgg || { id: LEGEND, name: '传奇鱼卵', price: 100000, speciesId: 'reef_shark' };
+    return cfg.economy.legendEgg || { id: LEGEND, name: '传奇鱼苗', price: 100000, speciesId: 'reef_shark' };
 }
 
 function isLegend(rarity) {
@@ -254,7 +254,7 @@ function secretPool(rarity) {
     return list;
 }
 
-/* 该品质的平均成鱼卖价 —— 卵价的基准。
+/* 该品质的平均成鱼卖价 —— 苗价的基准。
  * 彩蛋鱼虽然不在常规池里，期望价值仍要算进去，
  * 否则 1% 的高价鱼会变成白送的漏洞。 */
 function avgSellOf(rarity) {
@@ -287,9 +287,9 @@ function avgSellOf(rarity) {
 }
 
 /**
- * 卵价 = 该品质平均卖价 × eggDiscount
+ * 苗价 = 该品质平均卖价 × eggDiscount
  * 不随购买次数上涨：限制玩家的是鱼位，不是价格。
- * 价格通胀只会让低品质卵迅速失效，把玩家卡在「买不起下一档」的死角。
+ * 价格通胀只会让低品质鱼苗迅速失效，把玩家卡在「买不起下一档」的死角。
  */
 function eggPriceOf(rarity) {
     if (isLegend(rarity)) return legendCfg().price;
@@ -299,7 +299,7 @@ function eggPriceOf(rarity) {
     return Math.max(step, Math.round(p / step) * step);
 }
 
-/* 该品质需要多少条鱼才解锁（传奇卵恒为 0） */
+/* 该品质需要多少条鱼才解锁（传奇鱼苗恒为 0） */
 function eggUnlockAt(rarity) {
     if (isLegend(rarity)) return 0;
     var at = cfg.economy.gacha.unlockAt || [0];
@@ -389,7 +389,7 @@ function eggStatusOf(state, rarity) {
     };
 }
 
-/* 三档卵，固定的先后顺序 */
+/* 三档鱼苗，固定的先后顺序 */
 function eggList(state) {
     var out = [];
     for (var i = 0; i < RARITY_LIST.length; i++) out.push(eggStatusOf(state, RARITY_LIST[i]));
@@ -401,7 +401,7 @@ function eggList(state) {
 function rollInRarity(rarity) {
     if (isLegend(rarity)) {
         var L = legendCfg();
-        /* 传奇卵的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
+        /* 传奇鱼苗的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
         if (L.bonus && L.bonus.speciesId && Math.random() < (L.bonus.rate || 0)) {
             return fishLib.speciesById(L.bonus.speciesId);
         }
@@ -424,7 +424,7 @@ function rollInRarity(rarity) {
 }
 
 /**
- * 买一颗卵：付该品质的钱，随机得到该品质里的一条鱼。
+ * 买一颗鱼苗：付该品质的钱，随机得到该品质里的一条鱼。
  * 返回 { ok, reason, species, price, need, tank }
  * reason: 'locked' | 'full' | 'poor' | 'unknown' | ''
  */
@@ -453,7 +453,7 @@ function buyEgg(state, rarity) {
 
 /**
  * 卖掉一条鱼，换回它现在的身价。
- * 卖完鱼位立刻空出来，可以再去买卵 —— 这就是 M3 的主循环。
+ * 卖完鱼位立刻空出来，可以再去买苗 —— 这就是 M3 的主循环。
  */
 function sellFish(state, fishId) {
     var idx = -1;

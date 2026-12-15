@@ -50,7 +50,7 @@ var helper = `
   var BTN_Y = H - SAFE_BOTTOM - 10 - BTN_H;
 
   /* 条目数要和 config/items.js 一致（M2 加到 6 条：多了「新鱼缸」） */
-  /* 道具页 5 条（M3 去掉了「新成员」盲盒）；卵页三档竖排 */
+  /* 道具页 5 条（M3 去掉了「新成员」盲盒）；鱼苗页三档竖排 */
   var ITEM_H = 70, ITEM_GAP = 9, ITEM_TOP = 92, ITEM_N = 5;
   var EGG_ROWS = 4, EGG_H = 104, EGG_GAP = 10, EGG_TOP = 92;
   var ITEMS_BOTTOM = ITEM_TOP + ITEM_N * (ITEM_H + ITEM_GAP) - ITEM_GAP;

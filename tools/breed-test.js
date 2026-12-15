@@ -6,7 +6,7 @@
  *   词条：槽位 / 上限 / 卖价按 Σlv / 遗传不重复不超上限
  *   饱食：饱食度 ≤ starveBelow 算饥饿 → 停产、停成长、不可繁育
  *   校验：同一条 / 性别反 / 未成鱼 / 鲨鱼 / 饥饿 / 疲劳 / 鱼篓满 / 缺钱 / 缺饵
- *   执行：扣钱扣饵扣饱食、双亲进疲劳、鱼苗直接进鱼篓（无鱼卵 / 孵化栏）
+ *   执行：扣钱扣饵扣饱食、双亲进疲劳、鱼苗直接进鱼篓（无鱼苗 / 孵化栏）
  *   双生：概率 28%、鱼篓只有 1 位时不出双生
  *   列表：candidatesOf 列出主缸 + 鱼篓成鱼，带 eligible / 饥饿 / 疲劳状态
  *   存档：v9 往返、老档 eggs / hatchery / nursery 转成鱼苗进鱼篓
@@ -288,7 +288,7 @@ test('校验：繁育后双亲进疲劳，冷却中不能再配', function () {
     return '疲劳 ' + r0.fatigue + 's · ' + r1.text;
 });
 
-test('执行：扣钱、扣鱼饵、扣饱食，鱼苗直接进鱼篓（没有鱼卵 / 孵化栏）', function () {
+test('执行：扣钱、扣鱼饵、扣饱食，鱼苗直接进鱼篓（没有鱼苗 / 孵化栏）', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f');    /* SR：2000 金币 */
     var m = adult(env.state, 'gold_fish', 'm');
@@ -427,7 +427,7 @@ test('存档：v9 往返保留性别与词条，鱼篓里的鱼苗一起存回',
     return 'v' + raw.v + ' · 缸 ' + s2.fish.length + ' · 篓 ' + s2.caught.length;
 });
 
-test('存档：v8 老档的鱼卵 / 在孵蛋 / 培育缸全转成鱼苗进鱼篓', function () {
+test('存档：v8 老档的鱼苗 / 在孵蛋 / 培育缸全转成鱼苗进鱼篓', function () {
     var raw = {
         v: 8, savedAt: Date.now(), lastSeenAt: Date.now(), t: 10,
         coins: { fish: 5000, s: 0 }, acc: 0, foodLv: 1, shellLv: 0,

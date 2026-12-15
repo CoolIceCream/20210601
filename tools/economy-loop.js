@@ -2,13 +2,13 @@
  * tools/economy-loop.js · 经济闭环体检（M3：卖鱼循环）
  *
  * M3 取消了自动产币，玩法变成：
- *   买卵 → 养到成鱼 → 卖掉 → 再买卵
+ *   买苗 → 养到成鱼 → 卖掉 → 再买苗
  * 这个脚本跑一个「不太聪明但也不乱花」的机器人：
  *   - 饿了就撒食
  *   - 成鱼立刻卖（唯一收入来源）
  *   - 先买自动喂食器，再把饲料升到 Lv3
  *   - 鱼位满了就扩仓库 / 开新缸
- *   - 其余的钱从高到低买得起哪档卵就买哪档
+ *   - 其余的钱从高到低买得起哪档鱼苗就买哪档
  *
  * 输出把「累计支出 / 累计收入」当健康度：
  *   < 0.5  通胀（钱没地方花）
@@ -92,7 +92,7 @@ function bot() {
         if (tryBuy('tank', 1.05)) return;
     }
 
-    /* 5. 买卵：从高到低，买得起哪档买哪档（高稀有度收益更高） */
+    /* 5. 买苗：从高到低，买得起哪档买哪档（高稀有度收益更高） */
     var eggs = shop.eggList(state);
     for (var q = eggs.length - 1; q >= 0; q--) {
         var e = eggs[q];
@@ -156,7 +156,7 @@ function pad(s, n) {
 
 console.log('M3 经济闭环体检 · 卖鱼循环 · 机器人玩家 · ' + DAYS + ' 天（' + ((Date.now() - t0) / 1000).toFixed(1) + 's）');
 console.log('');
-console.log('时间   鱼数  缸   全缸身价      余额      仓库     累计收入     累计支出   支出率   R卵价');
+console.log('时间   鱼数  缸   全缸身价      余额      仓库     累计收入     累计支出   支出率   R苗价');
 console.log('------------------------------------------------------------------------------------------');
 rows.forEach(function (r) {
     var ratio = r.earned > 0 ? r.spent / r.earned : 0;
@@ -173,7 +173,7 @@ var ratio = last.earned > 0 ? last.spent / last.earned : 0;
 
 console.log('');
 console.log('购买决策：' + Object.keys(buys).map(function (k) {
-    var nm = k === 'egg' ? '鱼卵' : k === 'sell' ? '卖鱼' : ((shop.itemById(k) || {}).name || k);
+    var nm = k === 'egg' ? '鱼苗' : k === 'sell' ? '卖鱼' : ((shop.itemById(k) || {}).name || k);
     return nm + ' ×' + buys[k];
 }).join(' · '));
 console.log('末期收支比：' + (ratio * 100).toFixed(0) + '%  ' +

@@ -2,11 +2,11 @@
  * tools/dragon-test.js · 金鲤鱼化龙专项测试（M14）
  *
  * 覆盖：
- *   产出：传奇卵 10% 出金鲤鱼、普通卵池/鱼塘池都排除它
+ *   产出：传奇鱼苗 10% 出金鲤鱼、普通鱼苗池/鱼塘池都排除它
  *   词条：龙鳞是金鲤鱼专属、普通鱼 roll 不到、金鲤约 55% 自带
  *   进化：无龙鳞不能吞、无猎物不能吞、吞一条升一阶、三阶成真龙
  *   目标：只吃 evo 0 的同族、仓库优先、自己不能吃自己
- *   数值：每一阶体型与卖价都放大，卵价基准不跟着涨
+ *   数值：每一阶体型与卖价都放大，苗价基准不跟着涨
  *   存档：evo 往返保留，老档补 0
  *   捞出：缸 → 仓库，鱼位释放、选中清掉
  *   渲染 / 触摸：信息卡两颗按钮、点吞噬真的升阶
@@ -114,7 +114,7 @@ function makeKoi(opts) {
 
 /* ---------------- 产出 ---------------- */
 
-test('金鲤鱼只从传奇卵出：普通 SSR 池与鱼塘池都不含它', function () {
+test('金鲤鱼只从传奇鱼苗出：普通 SSR 池与鱼塘池都不含它', function () {
     var pool = shop.rarityPool('SSR');
     for (var i = 0; i < pool.list.length; i++) {
         assert(pool.list[i].id !== KOI, '普通 SSR 池不该有金鲤鱼');
@@ -124,20 +124,20 @@ test('金鲤鱼只从传奇卵出：普通 SSR 池与鱼塘池都不含它', fun
     for (var k = 0; k < pondPool.length; k++) {
         assert(pondPool[k].id !== KOI, '鱼塘池不该有金鲤鱼');
     }
-    /* 传奇卵的 2000 次里必须出过金鲤鱼 */
+    /* 传奇鱼苗的 2000 次里必须出过金鲤鱼 */
     var n = 0;
     for (var j = 0; j < 2000; j++) {
         if (shop.rollInRarity('LEGEND').id === KOI) n += 1;
     }
-    assert(n > 100 && n < 300, '传奇卵 2000 次出金鲤应约 200 条，实际 ' + n);
-    return '普通池 0 条 · 传奇卵 2000 次出 ' + n + ' 条';
+    assert(n > 100 && n < 300, '传奇鱼苗 2000 次出金鲤应约 200 条，实际 ' + n);
+    return '普通池 0 条 · 传奇鱼苗 2000 次出 ' + n + ' 条';
 });
 
 test('鱼种表：金鲤鱼是 SSR / 传奇专属 / 三阶进化', function () {
     var sp = fishLib.speciesById(KOI);
     assert(sp.name === '金鲤鱼', '名字应为金鲤鱼，实际 ' + sp.name);
     assert(sp.rarity === 'SSR', '应为 SSR');
-    assert(sp.legendOnly === true, '应标记为传奇卵专属');
+    assert(sp.legendOnly === true, '应标记为传奇鱼苗专属');
     assert(sp.evo && sp.evo.stages.length === 4, '应有 4 个阶段（含初始）');
     assert(fishLib.maxEvoOf(sp) === 3, '最高进化阶应为 3');
     return sp.name + ' · 阶段 ' + sp.evo.stages.map(function (x) { return x.name; }).join(' → ');
@@ -304,15 +304,15 @@ test('到顶后不能再吞：reason=max，按钮置灰', function () {
     return '真龙 · 已满阶';
 });
 
-test('卵价基准不吃进化：eggValueOf 与 evo 无关', function () {
+test('苗价基准不吃进化：eggValueOf 与 evo 无关', function () {
     var sp = fishLib.speciesById(KOI);
     var base = fishLib.eggValueOf(sp);
     var a = makeKoi({ evo: 3 });
-    /* 鱼本身的卖价变贵，但卵价基准是鱼种属性，不该被某条鱼的状态影响 */
-    assert(fishLib.eggValueOf(sp) === base, '卵价基准应稳定');
+    /* 鱼本身的卖价变贵，但苗价基准是鱼种属性，不该被某条鱼的状态影响 */
+    assert(fishLib.eggValueOf(sp) === base, '苗价基准应稳定');
     assert(fishLib.sellPriceOf(a, 0) > fishLib.sellPriceOf(makeKoi({ evo: 0 }), 0),
         '进化体比初始形态值钱');
-    return '卵价 ' + Math.round(base) + ' · 真龙卖 ' + fishLib.sellPriceOf(a, 0);
+    return '苗价 ' + Math.round(base) + ' · 真龙卖 ' + fishLib.sellPriceOf(a, 0);
 });
 
 /* ---------------- 存档 ---------------- */

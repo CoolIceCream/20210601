@@ -10,7 +10,7 @@ module.exports = {
     /* 商店 */
     sheetOpen: false,
     sheetEase: 0,
-    sheetTab: 0,        /* 0=商店 1=鱼卵 2=图鉴 3=鱼塘 4=仓库 */
+    sheetTab: 0,        /* 0=商店 1=鱼苗 2=图鉴 3=鱼塘 4=仓库 */
     codexDetail: null,  /* 图鉴详情条目的序号（0 基），null = 不显示 */
     bagTab: 1,          /* 仓库子页：0=道具 1=鱼（默认落在鱼） */
     bagSels: [],        /* 仓库页选中的 key 列表（鱼 id / item:xxx） */

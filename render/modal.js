@@ -75,7 +75,7 @@ function draw(ctx, modal) {
     ctx.restore();
 
     ctx.strokeStyle = TT.ink;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = TT.lineLw;
     roundRect(ctx, c.x, c.y, c.w, c.h, 24);
     ctx.stroke();
 
@@ -132,12 +132,7 @@ function draw(ctx, modal) {
 
     /* 收下按钮 */
     var b = btnRect(modal);
-    Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 24, depth: 5, ink: '#5f1e18', lw: 2.8
-    });
-    ctx.lineJoin = 'round';
-    Th.textOutlined(ctx, '知道了', b.x + b.w / 2, b.y + b.h / 2, 17, TT.textOnDark, '#5f1e18', 3.2);
+    Th.button(ctx, b, '知道了', '', { r: 24, depth: 5 });
 
     ctx.restore();
 }

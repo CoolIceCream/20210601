@@ -3,7 +3,7 @@
  *
  * 覆盖两条链路：
  *   逻辑层：0 级无加成、1/2/3 级 +30/40/50%、满级拦截、
- *           购买价格递增、成交价与价签一致、存档往返、老档补 0、卵价不受影响
+ *           购买价格递增、成交价与价签一致、存档往返、老档补 0、苗价不受影响
  *   渲染层：买满后整帧渲染不报错、贝壳图标存在
  *
  * 运行：node tools/shell-test.js
@@ -185,14 +185,14 @@ test('sellableOf 估值带加成', function () {
     return p0 + ' → ' + p3;
 });
 
-test('卵价不受贝壳影响（不循环涨价）', function () {
+test('苗价不受贝壳影响（不循环涨价）', function () {
     var s = fresh();
     var p0 = shop.eggPriceOf('R');
     s.shellLv = 3;
     var p3 = shop.eggPriceOf('R');
-    assert(p0 === p3, 'R 卵价不应随贝壳变化：' + p0 + ' vs ' + p3);
+    assert(p0 === p3, 'R 苗价不应随贝壳变化：' + p0 + ' vs ' + p3);
     assert(shop.avgSellOf('R') === shop.avgSellOf('R'), '平均卖价基准恒定');
-    return 'R 卵价 ' + p0;
+    return 'R 苗价 ' + p0;
 });
 
 test('存档往返保留 shellLv', function () {

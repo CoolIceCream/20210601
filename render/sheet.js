@@ -2,7 +2,7 @@
  * render/sheet.js · 商店面板（两页）
  *
  *   道具页  数据来自 core/shop.js · list()（价格、满级、买得起吗）
- *   鱼卵页  数据来自 core/shop.js · eggList()（按品种定价、品质锁）
+ *   鱼苗页  数据来自 core/shop.js · eggList()（按品种定价、品质锁）
  *
  * 这一层只负责画，不判断能不能买 —— disable 状态由 core 给。
  * ============================================================ */
@@ -28,8 +28,8 @@ var H = C.H;
 var roundRect = U.roundRect;
 
 var RARITY = cfg.rarityColor;
-var TAB_NAME = ['商店', '鱼卵', '图鉴', '鱼塘', '仓库'];
-var TAB_TITLE = ['商店', '鱼卵', '鱼类图鉴', '鱼塘', '仓库'];
+var TAB_NAME = ['商店', '鱼苗', '图鉴', '鱼塘', '仓库'];
+var TAB_TITLE = ['商店', '鱼苗', '鱼类图鉴', '鱼塘', '仓库'];
 
 /* ---------------- 页签 ---------------- */
 
@@ -42,22 +42,20 @@ function drawTabs(ctx, session, ease) {
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 15, depth: 3, ink: TT.ink, lw: 2.4
+                r: 15, depth: 3, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-                r: 15, depth: 3, ink: 'rgba(90,59,49,0.35)', lw: 2, gloss: false
+                r: 15, depth: 3, ink: TT.inkSoft, lw: 2, gloss: false
             });
         }
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
-        if (on) {
-            Th.textOutlined(ctx, TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 14,
-                TT.textOnDark, TT.ink, 3);
-        } else {
+        if (on) Th.label(ctx, TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2, 14, 'onColor');
+        else {
             ctx.font = '700 14px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
             ctx.fillText(TAB_NAME[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
@@ -124,36 +122,22 @@ function drawItems(ctx, state, ease) {
         var maxDescW = r.w - 66 - 98;
         ctx.fillText(U.fitText(ctx, st.desc, maxDescW), r.x + 66, r.y + 47);
 
-        /* 价格按钮 */
+        /* 价格按钮：统一果冻按钮（同描边 / 圆角 / 居中文字） */
         var br = L.buyRect(i, ease);
-        if (st.disabled) {
-            Th.jelly(ctx, br.x, br.y, br.w, 38, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2.5, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
-            });
-        } else {
-            Th.jelly(ctx, br.x, br.y, br.w, 38, {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 12, depth: 3, ink: '#5f1e18', lw: 2.4
-            });
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 14px ' + TT.font;
-        ctx.fillStyle = st.disabled ? TT.textSoft : TT.textOnDark;
-        ctx.fillText(st.label, br.x + br.w / 2, br.y + 19.5);
+        Th.button(ctx, { x: br.x, y: br.y, w: br.w, h: 38 }, st.label, '', {
+            pal: st.disabled ? 'grey' : 'yellow', enabled: !st.disabled
+        });
     }
 }
 
-/* ---------------- 鱼卵页 ---------------- */
+/* ---------------- 鱼苗页 ---------------- */
 
-/* 四种卵都只写中文名，不再显示 R / SR / SSR 字母角标 */
+/* 四档鱼苗都只写中文名，不再显示 R / SR / SSR 字母角标 */
 var EGG_NAME = {
-    R: '普通鱼卵',
-    SR: '稀有鱼卵',
-    SSR: '传说鱼卵',
-    LEGEND: '传奇鱼卵'
+    R: '普通鱼苗',
+    SR: '稀有鱼苗',
+    SSR: '传说鱼苗',
+    LEGEND: '传奇鱼苗'
 };
 
 function drawEggs(ctx, state, ease) {
@@ -162,33 +146,34 @@ function drawEggs(ctx, state, ease) {
     for (var i = 0; i < list.length; i++) {
         var st = list[i];
         var r = L.eggRect(i, ease);
+        var locked = !!st.locked;
 
-        /* 卡片 */
-        if (st.locked) {
-            Th.card(ctx, r.x, r.y, r.w, r.h, {
-                r: 16, depth: 2.5, top: '#f7f2ec', bottom: '#ebe2d8',
-                deep: 'rgba(90,59,49,0.16)', ink: 'rgba(90,59,49,0.30)', lw: 2
-            });
-        } else {
-            Th.card(ctx, r.x, r.y, r.w, r.h, { r: 16, depth: 2.5 });
-        }
+        /* 卡片：和商店道具卡同一套奶白底 + 可可棕 2.6 描边，不再另起一套灰框 */
+        Th.card(ctx, r.x, r.y, r.w, r.h, { r: 16, depth: 2.5 });
 
-        /* 左侧：该档卖价最高的那条鱼当「代言人」 */
+        /* 左侧：该档卖价最高的那条鱼当「代言人」，画在正方形缩略框里并居中 */
         var th = L.eggThumbRect(i, ease);
-        ctx.globalAlpha = ease * (st.locked ? 0.30 : 1);
-        art.drawThumb(ctx, st.rep.id, th.x, th.y - 1, th.w, th.h + 2, {
+        ctx.save();
+        ctx.globalAlpha = ease * (locked ? 0.30 : 1);
+        art.drawThumb(ctx, st.rep.id, th.x, th.y + (th.h - 54) / 2, th.w, 54, {
             t: state.t || 0,
             phase: i * 1.7
         });
-        ctx.globalAlpha = ease;
+        ctx.restore();
 
-        var tx = r.x + 78;
+        /* 文案块：整体垂直居中，三行等距排开，绝不压到左边的鱼 */
+        var tx = th.x + th.w + 10;
+        var bcx = r.x + r.w / 2, bcy = r.y + r.h / 2;
+        var btn = L.eggBuyRect(i, ease);
+        var tw = Math.max(40, btn.x - 10 - tx);
+        var cyT = bcy - 22;
 
-        /* 标题：只留中文文字名，不再画 R / SR / SSR 字母角标。
-         * 传奇卵用一枚小星点做视觉区分，但同样是图形不是字母。 */
+        /* 标题：传奇鱼苗用一枚小星点做视觉区分（图形不是字母） */
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
         if (st.rarity === 'LEGEND') {
             ctx.save();
-            ctx.translate(tx + 6, r.y + 21);
+            ctx.translate(tx + 7, cyT);
             ctx.fillStyle = TT.gold;
             ctx.beginPath();
             for (var k = 0; k < 10; k++) {
@@ -200,61 +185,44 @@ function drawEggs(ctx, state, ease) {
             }
             ctx.closePath();
             ctx.fill();
-            ctx.strokeStyle = '#5f1e18';
-            ctx.lineWidth = 1.2;
+            ctx.strokeStyle = TT.ink;
+            ctx.lineWidth = 1.4;
             ctx.stroke();
             ctx.restore();
         }
-
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
         ctx.font = '800 15px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.55)' : TT.text;
-        ctx.fillText(EGG_NAME[st.rarity] || st.rarity,
-            tx + (st.rarity === 'LEGEND' ? 20 : 0), r.y + 26);
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.56)' : TT.text;
+        ctx.fillText(U.fitText(ctx, EGG_NAME[st.rarity] || st.rarity, tw - (st.rarity === 'LEGEND' ? 20 : 0)),
+            tx + (st.rarity === 'LEGEND' ? 20 : 0), cyT);
 
         /* 副信息：这一档能开出哪些鱼，以及卖价区间 */
         ctx.font = '600 11px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.5)' : TT.textSoft;
-        var sub = st.locked
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.5)' : TT.textSoft;
+        var sub = locked
             ? '需 ' + st.need + ' 条鱼解锁'
             : st.rarity === 'LEGEND'
                 ? st.secretHint
-                : st.count + ' 种' + (st.secretHint ? ' + ' + st.secretHint : '') +
+                : st.count + ' 种' + (st.secretHint ? '+隐藏款' : '') +
                   ' · 卖 ' + wallet.format(Math.round(st.minSell)) + '~' +
                   wallet.format(Math.round(st.maxSell));
-        ctx.fillText(U.fitText(ctx, sub, r.w - 176), tx, r.y + 48);
+        ctx.fillText(U.fitText(ctx, sub, tw), tx, bcy);
 
         /* 第三行：平均能卖多少，帮助判断值不值 */
         ctx.font = '600 10.5px ' + TT.font;
-        ctx.fillStyle = st.locked ? 'rgba(120,100,88,0.45)' : TT.textSoft;
-        var tip = st.locked
+        ctx.fillStyle = locked ? 'rgba(120,100,88,0.45)' : TT.textSoft;
+        var tip = locked
             ? '鱼越多解锁越快'
             : st.rarity === 'LEGEND'
                 ? '固定价 · 成鱼卖 ' + wallet.format(Math.round(st.avgSell))
-                : '平均卖 ' + wallet.format(Math.round(st.avgSell)) + ' · 卵价打 ' +
-                  Math.round((st.price / Math.max(1, st.avgSell)) * 100) + ' 折';
-        ctx.fillText(U.fitText(ctx, tip, r.w - 176), tx, r.y + 74);
+                : (st.secretHint ? st.secretHint + ' · ' : '平均卖 ' + wallet.format(Math.round(st.avgSell)) + ' · ') +
+                  '苗价打 ' + Math.round((st.price / Math.max(1, st.avgSell)) * 100) + ' 折';
+        ctx.fillText(U.fitText(ctx, tip, tw), tx, bcy + 22);
 
-        /* 价格按钮 */
-        var b = L.eggBuyRect(i, ease);
-        if (st.disabled) {
-            Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 12, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.8, gloss: false
-            });
-        } else {
-            Th.jelly(ctx, b.x, b.y, b.w, b.h, {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 12, depth: 3, ink: '#5f1e18', lw: 2.2
-            });
-        }
-
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 13px ' + TT.font;
-        ctx.fillStyle = st.disabled ? TT.textSoft : TT.textOnDark;
-        ctx.fillText(st.locked ? '未解锁' : st.full ? '鱼位满' : st.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+        /* 价格按钮：和道具页同一套统一按钮 */
+        var label = st.locked ? '未解锁' : st.full ? '鱼位满' : st.label;
+        Th.button(ctx, btn, label, '', {
+            pal: st.disabled ? 'grey' : 'yellow', enabled: !st.disabled, depth: 3
+        });
     }
 }
 
@@ -361,28 +329,14 @@ function drawPond(ctx, state, ease) {
     /* 抛竿按钮：0.32.0 起要攒够 20 个鱼饵才能下场抛竿（百鬼夜行式） */
     var b = L.pondCastRect(ease);
     var on = st.canCast;
-    Th.jelly(ctx, b.x, b.y, b.w, b.h, on ? {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 18, depth: 4, ink: '#5f1e18', lw: 2.6
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-        r: 18, depth: 3, ink: 'rgba(90,59,49,0.3)', lw: 2, gloss: false
-    });
-
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 18px ' + TT.font;
-    ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(on ? '抛竿钓鱼' : '还没法抛竿', b.x + b.w / 2, b.y + b.h / 2 - 7);
-    ctx.font = '600 11px ' + TT.font;
-    /* 朱橙底上用奶白，别用原来的米黄（在橙底上几乎看不见） */
-    ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : TT.textSoft;
     var castSub;
     if (on) castSub = '鱼饵 ×' + st.bait + ' · 每次抛竿扣 1 个';
     else if (st.bait < st.minBait) castSub = '需要 ' + st.minBait + ' 个鱼饵（当前 ×' + st.bait + '）· 去商店买';
     else if (st.bagFull) castSub = '鱼篓满了 · 去仓库放缸或卖几条';
     else castSub = '这个鱼塘暂时没鱼可钓';
-    ctx.fillText(castSub, b.x + b.w / 2, b.y + b.h / 2 + 13);
+    Th.button(ctx, b, on ? '抛竿钓鱼' : '还没法抛竿', castSub, {
+        pal: on ? 'yellow' : 'grey', enabled: on, depth: 4, size: 18, subSize: 11
+    });
 
     /* 概率小字：挪到信息行右侧，给下面的运动会按钮腾位置 */
     ctx.textAlign = 'right';
@@ -391,20 +345,12 @@ function drawPond(ctx, state, ease) {
     ctx.fillText('命中后 ' + Math.round((st.captureRate || 0) * 100) + '% 上钩 · 只出鱼苗',
         W - 18, iy + 21);
 
-    /* 小鱼运动会入口（0.30.0）：糖果蓝按钮，和橙色抛竿按钮并排成上下两颗 */
+    /* 小鱼运动会入口：统一嫩草绿果冻按钮 */
     var sr = L.pondSportRect(ease);
-    Th.jelly(ctx, sr.x, sr.y, sr.w, sr.h, {
-        top: '#b0d99b', bottom: '#6ea95c', deep: 'rgba(44,84,36,0.28)',
-        r: 18, depth: 4, ink: '#5a3b31', lw: 2.6
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    Th.textOutlined(ctx, '小鱼运动会', sr.x + sr.w / 2, sr.y + sr.h / 2 - 8, 18,
-        '#fffdf6', '#3f6a2e', 2.4);
-    ctx.font = '600 11px ' + TT.font;
-    ctx.fillStyle = 'rgba(255,255,255,0.94)';
     var limitN = (cfg.sports && cfg.sports.dailyLimit) || 5;
-    ctx.fillText('选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', sr.x + sr.w / 2, sr.y + sr.h / 2 + 14);
+    Th.button(ctx, sr, '小鱼运动会', '选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', {
+        pal: 'green', depth: 4, size: 18, subSize: 11
+    });
 }
 
 /* ---------------- 仓库页（两子页：道具 / 鱼） ----------------
@@ -483,7 +429,7 @@ function cellFrame(ctx, r, opt) {
         Th.card(ctx, r.x, r.y, r.w, r.h, {
             r: 12, depth: 2.5,
             top: TT.greenTop, bottom: TT.greenBottom,
-            ink: TT.goldDeep, lw: 2.2
+            ink: TT.ink, lw: TT.lineLw
         });
         return;
     }
@@ -542,21 +488,19 @@ function drawBagTabs(ctx, session, ease) {
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-                r: 14, depth: 2.5, ink: TT.ink, lw: 2
+                r: 14, depth: 2.5, ink: TT.ink, lw: TT.lineLw
             });
         } else {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
                 top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-                r: 14, depth: 2.5, ink: 'rgba(90,59,49,0.30)', lw: 1.8, gloss: false
+                r: 14, depth: 2.5, ink: TT.inkSoft, lw: 2, gloss: false
             });
         }
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        if (on) {
-            Th.textOutlined(ctx, BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2 + 1, 12.5,
-                TT.textOnDark, TT.ink, 3);
-        } else {
+        if (on) Th.label(ctx, BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2, 12.5, 'onColor');
+        else {
             ctx.font = '700 12.5px ' + TT.font;
             ctx.fillStyle = TT.textSoft;
             ctx.fillText(BAG_SUBS[i], r.x + r.w / 2, r.y + r.h / 2 + 1);
@@ -565,19 +509,7 @@ function drawBagTabs(ctx, session, ease) {
 
     /* 繁育：不在页签里，是「进去做一件事」的入口，所以用珊瑚粉区分 */
     var br = L.bagBreedRect(ease);
-    Th.jelly(ctx, br.x, br.y, br.w, br.h, {
-        top: '#ff9fae', bottom: '#ff6b82', deep: 'rgba(172,44,68,0.30)',
-        r: 14, depth: 2.5, ink: TT.ink, lw: 2
-    });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.font = '800 12.5px ' + TT.font;
-    ctx.lineWidth = 2.6;
-    ctx.strokeStyle = 'rgba(90,40,40,0.7)';
-    ctx.strokeText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
-    ctx.fillStyle = TT.textOnDark;
-    ctx.fillText('繁育', br.x + br.w / 2, br.y + br.h / 2 + 0.5);
+    Th.button(ctx, br, '繁育', '', { pal: 'red', r: 14, depth: 2.5 });
 }
 
 /* 容量行：「鱼篓 12/20」+ 批量 / 全选两枚小胶囊 */
@@ -601,33 +533,18 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
     /* 批量开关 */
     var c0 = L.bagChipRect(0, ease);
     var mode = !!session.bagMode;
-    Th.jelly(ctx, c0.x, c0.y, c0.w, c0.h, mode ? {
-        top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep,
-        r: 11, depth: 2, ink: '#5f1e18', lw: 1.8, gloss: true
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(90,59,49,0.42)', lw: 1.6, gloss: false
+    Th.button(ctx, c0, mode ? '批量中' : '批量', '', {
+        pal: mode ? 'yellow' : 'grey', enabled: mode, r: 11, depth: 2, size: 11
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 11px ' + TT.font;
-    ctx.fillStyle = mode ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(mode ? '批量中' : '批量', c0.x + c0.w / 2, c0.y + c0.h / 2 + 0.5);
 
     /* 全选 / 清空：只在有东西可选的时候亮起来 */
     var c1 = L.bagChipRect(1, ease);
     var allOn = total > 0 && selCount >= total;
     var can = total > 0;
-    Th.jelly(ctx, c1.x, c1.y, c1.w, c1.h, (allOn || (mode && can)) ? {
-        top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep,
-        r: 11, depth: 2, ink: '#6f5220', lw: 1.8, gloss: true
-    } : {
-        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 11, depth: 2, ink: 'rgba(90,59,49,0.3)', lw: 1.6, gloss: false
+    var c1on = allOn || (mode && can);
+    Th.button(ctx, c1, allOn ? '清空' : '全选', '', {
+        pal: c1on ? 'green' : 'grey', enabled: c1on, r: 11, depth: 2, size: 11
     });
-    ctx.font = '800 11px ' + TT.font;
-    ctx.fillStyle = can ? TT.textOnDark : TT.textSoft;
-    ctx.fillText(allOn ? '清空' : '全选', c1.x + c1.w / 2, c1.y + c1.h / 2 + 0.5);
 }
 
 /* ---------------- 详情卡（三页共用同一套版式） ----------------
@@ -641,7 +558,7 @@ function drawBagHeader(ctx, session, ease, capText, total, selCount) {
  */
 function drawBagDetail(ctx, d, ease) {
     var c = L.bagDetailRect(ease);
-    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5, ink: 'rgba(90,59,49,0.34)', lw: 1.8 });
+    Th.card(ctx, c.x, c.y, c.w, c.h, { r: 16, depth: 2.5 });
 
     var ib = L.bagDetailIconRect(ease);
     roundRect(ctx, ib.x, ib.y, ib.w, ib.h, 14);
@@ -707,33 +624,10 @@ function drawBagDetail(ctx, d, ease) {
     for (var b = 0; b < n; b++) {
         var btn = d.buttons[b];
         var r = L.bagDetailBtnRect(b, n, ease);
-        if (btn.on) {
-            var scheme = btn.kind === 'red' ? {
-                top: TT.yellowTop, bottom: TT.yellowBottom, deep: TT.yellowDeep, ink: '#5f1e18'
-            } : {
-                top: TT.greenTop, bottom: TT.greenBottom, deep: TT.greenDeep, ink: '#6f5220'
-            };
-            Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: scheme.top, bottom: scheme.bottom, deep: scheme.deep,
-                r: 14, depth: 3, ink: scheme.ink, lw: 2.2
-            });
-        } else {
-            Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-                top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
-                r: 14, depth: 2, ink: 'rgba(90,59,49,0.28)', lw: 1.6, gloss: false
-            });
-        }
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '800 14px ' + TT.font;
-        ctx.fillStyle = btn.on ? '#ffffff' : TT.textSoft;
-        ctx.fillText(btn.label, r.x + r.w / 2, r.y + r.h / 2 + (btn.sub ? -7 : 0.5));
-        if (btn.sub) {
-            /* 副标题贴着按钮下沿会被描边切掉，抬高到中心线下方 7px */
-            ctx.font = '600 9px ' + TT.font;
-            ctx.fillStyle = btn.on ? 'rgba(255,255,255,0.88)' : TT.textSoft;
-            ctx.fillText(U.fitText(ctx, btn.sub, r.w - 12), r.x + r.w / 2, r.y + r.h / 2 + 7);
-        }
+        Th.button(ctx, r, btn.label, btn.sub || '', {
+            pal: btn.on ? (btn.kind === 'red' ? 'yellow' : 'green') : 'grey',
+            enabled: !!btn.on, r: 14, depth: 3, size: 14, subSize: 9
+        });
     }
 }
 
@@ -1182,13 +1076,9 @@ function draw(ctx, state, session) {
     var cr = L.closeRect(ease);
     Th.jelly(ctx, cr.x, cr.y, 32, 32, {
         top: TT.greyTop, bottom: TT.greyBottom, deep: TT.cardDeep,
-        r: 16, depth: 2, ink: TT.ink, lw: 2.2, gloss: false
+        r: 16, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 20px ' + TT.font;
-    ctx.fillStyle = TT.goldDeep;
-    ctx.fillText('×', cr.x + 16, cr.y + 16.5);
+    Th.label(ctx, '×', cr.x + 16, cr.y + 16, 20, 'onLight');
 
     /* 五页 */
     drawTabs(ctx, session, ease);
@@ -1201,7 +1091,7 @@ function draw(ctx, state, session) {
     /* 底部提示：独立纸底页脚，避免压在最后一张卡片上 */
     var tips = [
         '鱼饵 10 金币 · 长按购买键可连续买',
-        '传奇卵 10% 出金鲤鱼 · 带「龙鳞」可吞噬同族化龙',
+        '传奇鱼苗 10% 出金鲤鱼 · 带「龙鳞」可吞噬同族化龙',
         '点开任意一条鱼查看资料 · 卖掉也会保留收录',
         '钓上来的鱼先进仓库 · 放缸养大更值钱',
         '点格子选中 · 鱼可放缸或卖出 · 右上角「繁育」直接挑鱼配种'
@@ -1209,7 +1099,7 @@ function draw(ctx, state, session) {
     var tipY = H - C.SAFE_BOTTOM - 2;
     Th.jelly(ctx, 16, tipY, W - 32, 24, {
         top: TT.cardTop, bottom: TT.cardBottom, deep: TT.cardDeep,
-        r: 12, depth: 2, ink: TT.ink, lw: 1.6, gloss: false
+        r: 12, depth: 2, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -44,7 +44,7 @@ function curLevel(state) {
     return levelCfg(state.pondLv || 1);
 }
 
-/* 该鱼塘能钓到的鱼池：同稀有度、排除秘密鱼（小鲨鱼只能开卵/传奇卵拿） */
+/* 该鱼塘能钓到的鱼池：同稀有度、排除秘密鱼（小鲨鱼只能开鱼苗/传奇鱼苗拿） */
 function poolOf(state) {
     var L = curLevel(state);
     var out = [];
@@ -57,7 +57,7 @@ function poolOf(state) {
     return out;
 }
 
-/* 按权重从鱼池抽一条（档内加权，和买卵同一套权重） */
+/* 按权重从鱼池抽一条（档内加权，和买苗同一套权重） */
 function rollFish(state) {
     var pool = poolOf(state);
     if (!pool.length) return null;
