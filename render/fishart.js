@@ -32,6 +32,7 @@
 
 var U = require('./util.js');
 var fishLib = require('../core/fish.js');
+var sprite = require('./sprite.js');
 
 /* 和 theme.js 的 T.ink 完全一致的可可棕 */
 var INK = '#5a3b31';
@@ -1429,7 +1430,81 @@ function drawLure(ctx, a, b, skin, t, ph, lw) {
  *   turn       转身甩尾 -1~1
  *   noBlink    缩略图用：不眨眼
  */
+/* ============================================================
+ * 0.31.0 暖阳手绘风精灵鱼
+ *   AI 手绘 4 帧横条（fishhp_<物种id>）就绪时优先走这里；
+ *   Node 测试 / 图片未加载时 ready() 为 false，自动回退下面的矢量画法。
+ *   坐标约定与矢量一致：原点在身体中心，+x 朝鱼头，dir=-1 镜像。
+ * ============================================================ */
+function hpSpanOf(lk, st) {
+    var tailSpan;
+    if (lk.tail === 'curl') tailSpan = 0.74 + 2 * lk.tailLen;
+    else if (lk.tail === 'moon') tailSpan = 0.74 + 0.55 * lk.tailLen + 1.38;
+    else tailSpan = 0.74 + lk.tailLen;
+    return lk.a * CUTE_A * (1 + tailSpan) * 1.32 * (st.scale || 1);
+}
+
+function drawHpFish(ctx, o) {
+    var sp = fishLib.speciesById(o.speciesId);
+    var name = 'fishhp_' + sp.id;
+    if (!sprite.ready(name)) return false;
+
+    var lk = LOOK[sp.id] || LOOK.gold_fish;
+    var st = STYLE[sp.id] || STYLE.gold_fish;
+    var evo = Math.max(0, Math.min(3, Math.floor(o.evo || 0)));
+    var L = o.L || 44;
+    var S = L * 1.32;
+    var a = S * lk.a * CUTE_A;
+    var t = o.t || 0;
+    var ph = o.phase || 0;
+    var wag = U.clamp(o.wag == null ? 0.6 : o.wag, 0, 1.6);
+    var dash = U.clamp(o.dash || 0, 0, 1);
+    var dance = U.clamp(o.dance || 0, 0, 1);
+    var chew = U.clamp(o.chew || 0, 0, 1);
+    var dir = o.dir || 1;
+    var flip = o.flip != null ? o.flip : dir;
+
+    /* 4 帧游动：0 尾展 → 1 尾上摆 → 2 尾回摆 → 3 尾下摆，频率跟矢量摆尾相位同步 */
+    var cyc = (t * (5.0 + wag * 2.6) * (st.freq || 1) * (1 + dash * 0.8 + dance * 0.5) + ph) / 6.2832;
+    var frame = Math.floor((((cyc % 1) + 1) % 1) * 4) % 4;
+
+    var breath = Math.sin(t * 2.1 + ph * 1.6);
+    var dw = hpSpanOf(lk, st) * L / 0.90;
+    var sx = 1 + breath * 0.018 + chew * 0.045 * Math.sin(t * 19 + ph) + dash * 0.08 +
+        dance * 0.05 * Math.sin(t * 9.5 + ph);
+    var sy = 1 / Math.sqrt(sx);
+    if (lk.special === 'puff') {
+        sx *= 1.03 + chew * 0.08 + dance * 0.07;
+        sy *= 1.03 + chew * 0.10 + dance * 0.09;
+    }
+
+    ctx.save();
+    if (o.hunger != null && o.hunger <= 22) ctx.globalAlpha = 0.9;
+    ctx.rotate(dir * ((o.tilt || 0) + (o.roll || 0) + Math.sin(t * (5.0 + wag * 2.6) * (st.freq || 1) + ph) * 0.035));
+
+    if (o.glow) traitGlow(ctx, a);
+    if (evo >= 3) {
+        var dg = ctx.createRadialGradient(0, 0, a * 0.5, 0, 0, a * 1.95);
+        U.stop(dg, 0, 'rgba(255,222,140,0.30)');
+        U.stop(dg, 0.55, 'rgba(255,214,110,0.12)');
+        U.stop(dg, 1, 'rgba(255,214,110,0)');
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(0, 0, a * 1.95, 0, 6.2832);
+        ctx.fill();
+    }
+    if (lk.special === 'moon') moonGlow(ctx, a, t, ph);
+
+    ctx.scale(flip, 1);
+    ctx.scale(sx, sy);
+    /* 精灵图包围盒中心略偏尾侧，右移一点让身体中心对齐原点 */
+    sprite.drawFrame(ctx, name, frame, 4, dw * 0.08, 0, dw, dw);
+    ctx.restore();
+    return true;
+}
+
 function draw(ctx, o) {
+    if (drawHpFish(ctx, o)) return;
     var sp = fishLib.speciesById(o.speciesId);
     var lk = LOOK[sp.id] || LOOK.gold_fish;
     var evo = Math.max(0, Math.min(3, Math.floor(o.evo || 0)));

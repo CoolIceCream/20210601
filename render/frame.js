@@ -36,9 +36,9 @@ function drawCard(ctx, t) {
     ctx.closePath();
 
     var g = ctx.createLinearGradient(0, 0, 0, H);
-    U.stop(g, 0, '#c9f1ff');
-    U.stop(g, 0.35, '#a8e4fa');
-    U.stop(g, 1, '#8ad9f5');
+    U.stop(g, 0, '#fdf6e4');
+    U.stop(g, 0.35, '#f7ecd3');
+    U.stop(g, 1, '#eedfbe');
     ctx.fillStyle = g;
     ctx.fill();
 
@@ -131,8 +131,8 @@ function drawRim(ctx) {
 /* 底色要先铺：水画在它上面，所以分成 base / draw 两步。 */
 function base(ctx, t) {
     var wall = ctx.createLinearGradient(0, 0, 0, H);
-    U.stop(wall, 0, '#bfeeff');
-    U.stop(wall, 1, '#8bdaf4');
+    U.stop(wall, 0, '#f6efdc');
+    U.stop(wall, 1, '#e6dcc0');
     ctx.fillStyle = wall;
     ctx.fillRect(0, 0, W, H);
 

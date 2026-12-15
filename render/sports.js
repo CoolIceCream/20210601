@@ -122,9 +122,9 @@ function drawFishAt(ctx, speciesId, growth, evo, x, y, size, o) {
 
 function drawBackdrop(ctx, t) {
     var g = ctx.createLinearGradient(0, 0, 0, H);
-    U.stop(g, 0, '#fff4d6');
-    U.stop(g, 0.42, '#dcf5ff');
-    U.stop(g, 1, '#a9e2fb');
+    U.stop(g, 0, '#fdf3d9');
+    U.stop(g, 0.42, '#eaf2d6');
+    U.stop(g, 1, '#c6dfae');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
@@ -141,9 +141,9 @@ function drawBackdrop(ctx, t) {
         ctx.lineWidth = 1.3;
         ctx.stroke();
     }
-    /* 底部两角的糖果海草 */
-    drawSeaweed(ctx, 20, H - 8, 1, t, '#7fd7b0');
-    drawSeaweed(ctx, W - 22, H - 8, -1, t, '#ffb0c4');
+    /* 底部两角的草叶 */
+    drawSeaweed(ctx, 20, H - 8, 1, t, '#9cc76f');
+    drawSeaweed(ctx, W - 22, H - 8, -1, t, '#e7a79c');
     ctx.restore();
 }
 
@@ -196,8 +196,8 @@ function drawButton(ctx, r, label, sub, opt) {
         top = TT.greenTop; bottom = TT.greenBottom; deep = TT.greenDeep;
         ink = '#2b6b55'; fill = '#fffdf6'; inkTxt = '#2b6b55';
     } else if (pal === 'sky') {
-        top = '#9be6ff'; bottom = '#4fb9ee'; deep = 'rgba(12,80,140,0.28)';
-        ink = '#2b6b85'; fill = '#fffdf6'; inkTxt = '#2b6b85';
+        top = '#b0d99b'; bottom = '#6ea95c'; deep = 'rgba(44,84,36,0.28)';
+        ink = '#3f6a2e'; fill = '#fffdf6'; inkTxt = '#3f6a2e';
     } else if (pal === 'card') {
         top = TT.cardTop; bottom = TT.cardBottom; deep = TT.cardDeep;
         ink = TT.ink; fill = TT.text; inkTxt = TT.text;
@@ -227,9 +227,9 @@ function drawButton(ctx, r, label, sub, opt) {
 /* ---------------- 报名页 ---------------- */
 
 function evColor(id) {
-    if (id === 'race') return ['#9be6ff', '#3fb0ea'];
-    if (id === 'jump') return ['#ffd76e', '#ff9b40'];
-    return ['#ffa3bc', '#ff6a87'];
+    if (id === 'race') return ['#a9d8d4', '#5fa9a6'];
+    if (id === 'jump') return ['#f4c56a', '#e39a45'];
+    return ['#f0a79b', '#d97a6f'];
 }
 
 function evGlyph(id) {

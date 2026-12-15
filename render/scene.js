@@ -408,20 +408,26 @@ function draw(ctx, state, decor) {
     ctx.rect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
     ctx.clip();
 
-    var g = ctx.createLinearGradient(0, TOP, 0, BOT);
-    U.stop(g, 0, theme[0]);
-    U.stop(g, 0.3, theme[1]);
-    U.stop(g, 0.62, theme[2]);
-    U.stop(g, 1, theme[3]);
-    ctx.fillStyle = g;
-    ctx.fillRect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
+    /* 0.31.0 手绘风：有 AI 背景图时铺满整片水域；没有则回退原渐变 */
+    var hasBg = sprite.drawCover(ctx, 'bg_tank', C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
+    if (!hasBg) {
+        var g = ctx.createLinearGradient(0, TOP, 0, BOT);
+        U.stop(g, 0, theme[0]);
+        U.stop(g, 0.3, theme[1]);
+        U.stop(g, 0.62, theme[2]);
+        U.stop(g, 1, theme[3]);
+        ctx.fillStyle = g;
+        ctx.fillRect(C.FRAME_X, TOP, WW - C.FRAME_X * 2, BOT - TOP);
 
-    drawSurface(ctx, t);
+        drawSurface(ctx, t);
+    }
     drawMotes(ctx, decor);
-    drawPlants(ctx, decor, t, 0);
-    drawGround(ctx, decor);
+    if (!hasBg) {
+        drawPlants(ctx, decor, t, 0);
+        drawGround(ctx, decor);
+    }
     drawCorals(ctx, decor, t);
-    drawPlants(ctx, decor, t, 1);
+    if (!hasBg) drawPlants(ctx, decor, t, 1);
     drawFoods(ctx, state);
     fishRender.drawAll(ctx, state);
     /* 光柱压在鱼身之上：让鱼真的泡在水里受光，

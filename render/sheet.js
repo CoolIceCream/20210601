@@ -11,6 +11,7 @@ var C = require('./canvas.js');
 var U = require('./util.js');
 var art = require('./fishart.js');
 var itemArt = require('./itemart.js');
+var sprite = require('./sprite.js');
 var L = require('../ui/layout.js');
 var cfg = require('../config/index.js');
 var shop = require('../core/shop.js');
@@ -275,6 +276,8 @@ function drawPond(ctx, state, ease) {
     roundRect(ctx, scene.x, scene.y, scene.w, scene.h, 18);
     ctx.clip();
 
+    /* 0.31.0 手绘风：有 AI 池塘图就整块铺上，没有则回退手绘水波 */
+    if (!sprite.drawCover(ctx, 'bg_pond', scene.x, scene.y, scene.w, scene.h)) {
     var g = ctx.createLinearGradient(0, scene.y, 0, scene.y + scene.h);
     U.stop(g, 0, '#54bedc');
     U.stop(g, 1, '#2b8bab');
@@ -328,6 +331,7 @@ function drawPond(ctx, state, ease) {
         ctx.lineTo(fx - 25, fy + 7.5 + wag);
         ctx.closePath();
         ctx.fill();
+    }
     }
     ctx.restore();
 
@@ -385,13 +389,13 @@ function drawPond(ctx, state, ease) {
     /* 小鱼运动会入口（0.30.0）：糖果蓝按钮，和橙色抛竿按钮并排成上下两颗 */
     var sr = L.pondSportRect(ease);
     Th.jelly(ctx, sr.x, sr.y, sr.w, sr.h, {
-        top: '#9be6ff', bottom: '#4fb9ee', deep: 'rgba(12,80,140,0.28)',
+        top: '#b0d99b', bottom: '#6ea95c', deep: 'rgba(44,84,36,0.28)',
         r: 18, depth: 4, ink: '#5a3b31', lw: 2.6
     });
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     Th.textOutlined(ctx, '小鱼运动会', sr.x + sr.w / 2, sr.y + sr.h / 2 - 8, 18,
-        '#fffdf6', '#2b6b85', 2.4);
+        '#fffdf6', '#3f6a2e', 2.4);
     ctx.font = '600 11px ' + TT.font;
     ctx.fillStyle = 'rgba(255,255,255,0.94)';
     var limitN = (cfg.sports && cfg.sports.dailyLimit) || 5;

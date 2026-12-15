@@ -21,20 +21,20 @@ var T = {
     textSoft: '#a08476',
     textOnDark: '#fffdf6',
 
-    /* 卡片：奶白面板 */
-    cardTop: '#fffdf7',
-    cardBottom: '#ffefd8',
+    /* 卡片：暖奶油面板（0.31.0 手绘暖阳风：偏奶油/原木色） */
+    cardTop: '#fffbf0',
+    cardBottom: '#f9e8cd',
     cardDeep: 'rgba(120,70,40,0.20)',
 
-    /* 主按钮：蜜橘 */
-    yellowTop: '#ffc55c',
-    yellowBottom: '#ff9b40',
-    yellowDeep: 'rgba(170,80,16,0.30)',
+    /* 主按钮：蜂蜜黄 */
+    yellowTop: '#f7c56c',
+    yellowBottom: '#e59a46',
+    yellowDeep: 'rgba(160,88,24,0.30)',
 
-    /* 次按钮：薄荷绿 */
-    greenTop: '#8ee7c2',
-    greenBottom: '#42c496',
-    greenDeep: 'rgba(12,112,76,0.26)',
+    /* 次按钮：嫩草绿 */
+    greenTop: '#a9d98b',
+    greenBottom: '#6ea95c',
+    greenDeep: 'rgba(54,96,42,0.26)',
 
     /* 禁用 / 未解锁：暖灰米色（不要深蓝） */
     greyTop: '#f7f1ea',
@@ -42,9 +42,9 @@ var T = {
     greyDeep: 'rgba(120,92,74,0.15)',
 
     /* 强调色 */
-    mint: '#49cfa4',
-    coral: '#ff7a87',
-    sky: '#52bdf0',
+    mint: '#7fbf6a',
+    coral: '#e98d7f',
+    sky: '#74b9cf',
 
     /* 糖果色系 */
     gold: '#ffc94b',
@@ -55,11 +55,11 @@ var T = {
     night: '#4e3a32',
     nightDeep: '#3d2b25',
 
-    /* 面板底色（浅水蓝） */
-    skyTop: '#cbf1ff',
-    skyBottom: '#a4e3fb',
-    /* 鱼图圆框底色：淡蓝泡泡 */
-    bubble: '#dcf3ff',
+    /* 面板底色（暖奶油草地） */
+    skyTop: '#f3efd9',
+    skyBottom: '#d3e6c4',
+    /* 鱼图圆框底色：淡奶油绿 */
+    bubble: '#eaf4e2',
     badgeInk: '#5a3b31',
 
     /* 免费圆体：Resource Han Rounded（OFL），系统字体兜底 */
