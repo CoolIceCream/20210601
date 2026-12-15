@@ -1,13 +1,19 @@
 /* ============================================================
- * render/fishart.js · 糖果果冻风矢量小鱼（0.28.0 外形重构 + 动作表演）
+ * render/fishart.js · 糖果果冻风矢量小鱼（0.29.0 超萌卡通 Q 版化）
  *
- * 0.27 把鱼从贴图换成了矢量，但 11 种鱼还是同一个「豆子 + 大眼 + 微笑」
- * 模板换色，动作也只有摆尾 + 眨眼。这一版按 0.28 的设定稿重新设计：
+ * 0.28 重设计了 14 种鱼的轮廓 / 花纹 / 动作；用户反馈「再卡通可爱一点」，
+ * 于是按超萌设定稿（ast_47d9c2fa26）把整体往 kawaii Q 版方向推：
+ *   · 头大身短：整体加胖 6%、缩短 2%，梭形 / 修长鱼也变圆润
+ *   · 大眼萌：眼睛放大约 30%、下移靠前，虹膜更大 + 大圆高光 + 小圆高光
+ *     + 星星闪光，眼白清晰，上眼睑加一条粗粗的可可棕「睫毛弧线」
+ *   · 圆钝小鳍：胸鳍 / 腹鳍加厚变圆，尾鳍加一道果冻高光
+ *   · 腮红升级：更大更粉，带两道小斜线；小嘴更像微笑小弧
+ *   · 更亮的马卡龙糖果配色 + 粗圆描边 + 更亮的果冻高光
  *
  *   1. 体型轮廓 5 种：bean 圆胖 / sleek 梭形 / ball 圆球 / disc 圆盘 / long 修长
  *   2. 尾型 9 种：heart 心形 / fan 扇形 / veil 纱尾 / crescent 新月 /
  *      fork 叉尾 / curl 卷尾 / puff 小扇尾 / moon 细尾丝 / plume 火焰扇
- *   3. 背鳍 8 种：round / spike / veil / shark / sickle 镰刀 /
+ *   3. 背鳍：round / spike / veil / shark / sickle 镰刀 /
  *      crown 毒棘冠 / tuft 小圆鳍 / comb 帆背 / crest 棘背
  *   4. 物种小部件：腹鳍「小脚」（交替划水）、长须、灯珠、河豚短刺、
  *      鳍条圆点、眼罩带、月牙纹、鳃盖、腮红、果冻高光、可可棕粗描边
@@ -29,6 +35,10 @@ var fishLib = require('../core/fish.js');
 
 /* 和 theme.js 的 T.ink 完全一致的可可棕 */
 var INK = '#5a3b31';
+
+/* 超萌 Q 版全局比例（draw 与 drawThumb 的包围盒共用）：身体更圆更短 */
+var CUTE_A = 0.98;
+var CUTE_B = 1.06;
 
 /* 和风配色（保留导出，供其它模块按 palette 取色） */
 var PALETTE = [
@@ -96,13 +106,13 @@ var LOOK = {
         eye: 0.96, eyeStyle: 'round', mouth: 'smile', pat: 'stripe'
     },
     peach_koi: {
-        body: 'long', a: 0.52, b: 0.34, tail: 'fan', tailLen: 0.92, spread: 1.00, notch: 0.46,
+        body: 'long', a: 0.50, b: 0.37, tail: 'fan', tailLen: 0.92, spread: 1.00, notch: 0.46,
         dorsal: 'comb', dorsalH: 0.44, pectoral: 0.90, pectoralType: 'fan', ventral: 0.82,
         eye: 0.92, eyeStyle: 'round', mouth: 'smile', pat: 'koi'
     },
     reef_shark: {
-        body: 'sleek', a: 0.62, b: 0.28, tail: 'crescent', tailLen: 0.70, spread: 0.92, notch: 0.62,
-        dorsal: 'shark', dorsalH: 1.12, pectoral: 1.15, pectoralType: 'fan', ventral: 0,
+        body: 'sleek', a: 0.60, b: 0.31, tail: 'crescent', tailLen: 0.70, spread: 0.92, notch: 0.62,
+        dorsal: 'shark', dorsalH: 0.78, pectoral: 1.15, pectoralType: 'fan', ventral: 0,
         eye: 0.82, eyeStyle: 'cool', mouth: 'teeth', pat: 'shark', teeth: true
     },
     gold_lamp: {
@@ -116,7 +126,7 @@ var LOOK = {
         eye: 1.00, eyeStyle: 'sparkle', mouth: 'smile', pat: 'sugar'
     },
     jade: {
-        body: 'long', a: 0.52, b: 0.36, tail: 'fan', tailLen: 0.94, spread: 1.06, notch: 0.44,
+        body: 'long', a: 0.50, b: 0.39, tail: 'fan', tailLen: 0.94, spread: 1.06, notch: 0.44,
         dorsal: 'comb', dorsalH: 0.54, pectoral: 0.95, pectoralType: 'fan', ventral: 0.86,
         eye: 0.88, eyeStyle: 'round', mouth: 'smile', pat: 'kohaku', barbel: true
     },
@@ -126,17 +136,17 @@ var LOOK = {
         pectoralType: 'fan', ventral: 0.58, eye: 0.95, eyeStyle: 'round', mouth: 'smile', pat: 'sheen'
     },
     red_arrow: {
-        body: 'sleek', a: 0.56, b: 0.28, tail: 'fork', tailLen: 0.78, spread: 0.88, notch: 0.58,
+        body: 'sleek', a: 0.54, b: 0.31, tail: 'fork', tailLen: 0.78, spread: 0.88, notch: 0.58,
         dorsal: 'spike', dorsalH: 0.46, pectoral: 0.74, pectoralType: 'fan', ventral: 0.38,
         eye: 0.86, eyeStyle: 'cool', mouth: 'smile', pat: null
     },
     gold_dragon: {
-        body: 'long', a: 0.60, b: 0.30, tail: 'veil', tailLen: 1.08, spread: 1.06, notch: 0.42,
+        body: 'long', a: 0.58, b: 0.33, tail: 'veil', tailLen: 1.08, spread: 1.06, notch: 0.42,
         dorsal: 'crest', dorsalH: 0.62, anal: { style: 'spike', len: 0.50 }, pectoral: 0.95,
         pectoralType: 'fan', ventral: 0.48, eye: 0.84, eyeStyle: 'gold', mouth: 'smile', pat: 'scales', barbel: true
     },
     gold_koi: {
-        body: 'long', a: 0.52, b: 0.36, tail: 'fan', tailLen: 1.02, spread: 1.06, notch: 0.46,
+        body: 'long', a: 0.50, b: 0.39, tail: 'fan', tailLen: 1.02, spread: 1.06, notch: 0.46,
         dorsal: 'comb', dorsalH: 0.56, pectoral: 0.95, pectoralType: 'fan', ventral: 0.90,
         eye: 0.90, eyeStyle: 'gold', mouth: 'smile', pat: 'kohaku2', barbel: true
     },
@@ -144,12 +154,12 @@ var LOOK = {
     honey_puffer: {
         body: 'ball', a: 0.46, b: 0.43, tail: 'puff', tailLen: 0.46, spread: 0.82, notch: 0.28,
         dorsal: 'tuft', dorsalH: 0.28, pectoral: 0.72, pectoralType: 'fan', ventral: 0,
-        eye: 0.96, eyeStyle: 'round', mouth: 'pout', pat: 'honey', spines: 12, special: 'puff'
+        eye: 0.90, eyeStyle: 'round', mouth: 'pout', pat: 'honey', spines: 12, special: 'puff'
     },
     moon_butterfly: {
         body: 'disc', a: 0.42, b: 0.48, tail: 'moon', tailLen: 0.42, spread: 0.70, notch: 0.30,
         dorsal: 'sickle', dorsalH: 0.92, anal: { style: 'sickle', len: 0.86 }, pectoral: 1.00,
-        pectoralType: 'wing', ventral: 0, eye: 0.74, eyeStyle: 'big', mouth: 'smile', pat: 'mask', special: 'moon'
+        pectoralType: 'wing', ventral: 0, eye: 0.80, eyeStyle: 'big', mouth: 'smile', pat: 'mask', special: 'moon'
     },
     crimson_lion: {
         body: 'bean', a: 0.46, b: 0.38, tail: 'plume', tailLen: 0.80, spread: 1.02, notch: 0.42,
@@ -161,22 +171,22 @@ var LOOK = {
 /* 合法体型（view-test 用） */
 var BODIES = ['bean', 'sleek', 'ball', 'disc', 'long'];
 
-/* ---------------- 每物种糖果配色（和果冻按钮同一族） ---------------- */
+/* ---------------- 每物种糖果配色（0.29 调亮调鲜：更接近马卡龙软糖） ---------------- */
 var SKIN = {
-    gold_fish:      { top: '#ffd08a', main: '#ff9f43', deep: '#e0691f', belly: '#ffefcb', fin: '#ffb765', finDeep: '#f0812e', finTip: '#ffe9c2', accent: '#ff7d3a' },
-    blue_zebra:     { top: '#d6f6ff', main: '#8adcf5', deep: '#3fa8d3', belly: '#f2fcff', fin: '#b7ecfb', finDeep: '#5fc2e6', finTip: '#f0fcff', accent: '#ffffff' },
-    peach_koi:      { top: '#ffe6eb', main: '#ffbfce', deep: '#ed86a2', belly: '#fff7f4', fin: '#ffd0db', finDeep: '#f39ab1', finTip: '#fff2f5', accent: '#ff8fa9' },
-    reef_shark:     { top: '#c3d5e2', main: '#93adc1', deep: '#5f7e97', belly: '#f0f6f9', fin: '#a3bccf', finDeep: '#6f8fa7', finTip: '#e4eef4', accent: '#ffffff' },
-    gold_lamp:      { top: '#fff3b5', main: '#ffd45c', deep: '#e39c24', belly: '#fff7d8', fin: '#ffe484', finDeep: '#f0ae32', finTip: '#fff6d0', accent: '#ffe27a' },
-    violet:         { top: '#ead6ff', main: '#c59af2', deep: '#8f5fd0', belly: '#f6edff', fin: '#d6b9fa', finDeep: '#a87ae2', finTip: '#f5eaff', accent: '#ffe27a' },
+    gold_fish:      { top: '#ffe3a6', main: '#ffa63c', deep: '#ef7a1e', belly: '#fff4dc', fin: '#ffc272', finDeep: '#ff8a2e', finTip: '#fff1d2', accent: '#ff6a2c' },
+    blue_zebra:     { top: '#e8fbff', main: '#92e1f9', deep: '#48b2df', belly: '#f7feff', fin: '#c4f2fd', finDeep: '#66c9ec', finTip: '#f4fdff', accent: '#ffffff' },
+    peach_koi:      { top: '#fff0f4', main: '#ffb9cd', deep: '#f288a7', belly: '#fffaf8', fin: '#ffc9d8', finDeep: '#f596b2', finTip: '#fff4f7', accent: '#ff86a4' },
+    reef_shark:     { top: '#d6e6f2', main: '#9dbcd2', deep: '#6a8ca6', belly: '#f5fafc', fin: '#b0cade', finDeep: '#7496b0', finTip: '#eef6fb', accent: '#ffffff' },
+    gold_lamp:      { top: '#fff6bf', main: '#ffd85e', deep: '#f0a828', belly: '#fffae0', fin: '#ffe88c', finDeep: '#f5b43a', finTip: '#fff8d6', accent: '#ffe27a' },
+    violet:         { top: '#f1e2ff', main: '#c79bf7', deep: '#9a6bdb', belly: '#fbf5ff', fin: '#ddc2fc', finDeep: '#b184e8', finTip: '#f8f0ff', accent: '#ffe27a' },
     jade:           { top: '#fffdf8', main: '#fdf1ea', deep: '#ecd0ca', belly: '#ffffff', fin: '#ffdcd5', finDeep: '#f3aa9f', finTip: '#fff6f2', accent: '#ff6355' },
-    dusk_betta:     { top: '#8aa8ee', main: '#4d73cc', deep: '#2a3f90', belly: '#a9c0f4', fin: '#7395e4', finDeep: '#3c57b2', finTip: '#c2d3ff', accent: '#7de0ff' },
-    red_arrow:      { top: '#ffa48a', main: '#ff6f5b', deep: '#cc3f3a', belly: '#ffdfd0', fin: '#ff8f76', finDeep: '#e0544a', finTip: '#ffe4d7', accent: '#ffd166' },
-    gold_dragon:    { top: '#ffecab', main: '#ffcc55', deep: '#d18c24', belly: '#fff5cf', fin: '#ffdc74', finDeep: '#e2a436', finTip: '#fff2c2', accent: '#ff7a3c' },
+    dusk_betta:     { top: '#93b2f5', main: '#587fe0', deep: '#3448a2', belly: '#b3c8f8', fin: '#7d9fec', finDeep: '#4460bd', finTip: '#ccdbff', accent: '#7de0ff' },
+    red_arrow:      { top: '#ffb09a', main: '#ff7059', deep: '#d8423a', belly: '#ffe6da', fin: '#ff9a80', finDeep: '#e65a4a', finTip: '#ffeadf', accent: '#ffd166' },
+    gold_dragon:    { top: '#ffefb0', main: '#ffcf58', deep: '#dd9426', belly: '#fff7d6', fin: '#ffe07c', finDeep: '#e8aa3c', finTip: '#fff4c9', accent: '#ff7a3c' },
     gold_koi:       { top: '#fff3d2', main: '#ffd998', deep: '#de9648', belly: '#fff8e6', fin: '#ffd28e', finDeep: '#e39a46', finTip: '#fff0cc', accent: '#ff5f3c' },
-    honey_puffer:   { top: '#fff6cf', main: '#ffd978', deep: '#e3a338', belly: '#fffbe9', fin: '#ffe7a0', finDeep: '#efb54e', finTip: '#fff8dd', accent: '#b96c2c' },
-    moon_butterfly: { top: '#ffffff', main: '#dff2ff', deep: '#88bfe8', belly: '#ffffff', fin: '#b7e4ff', finDeep: '#5e9fdc', finTip: '#f2fbff', accent: '#2a3b98' },
-    crimson_lion:   { top: '#fffaf3', main: '#fff0e2', deep: '#f2c0aa', belly: '#fffdf8', fin: '#ff9d76', finDeep: '#e0522c', finTip: '#ffd6ae', accent: '#e8452c' }
+    honey_puffer:   { top: '#fff8d8', main: '#ffe08c', deep: '#eab04a', belly: '#fffdf0', fin: '#ffeaa8', finDeep: '#f0b954', finTip: '#fffae2', accent: '#b96c2c' },
+    moon_butterfly: { top: '#ffffff', main: '#e0f3ff', deep: '#8dc3ea', belly: '#ffffff', fin: '#bfe7ff', finDeep: '#5e9fdc', finTip: '#f4fcff', accent: '#2a3b98' },
+    crimson_lion:   { top: '#fffbf5', main: '#fff1e4', deep: '#f2c2ac', belly: '#fffefb', fin: '#ff9268', finDeep: '#e8492c', finTip: '#ffd9b4', accent: '#ef4529' }
 };
 
 /* 进化阶染色：阶数越高越往赤金靠 */
@@ -280,9 +290,10 @@ function dorsalPath(ctx, a, b, lk) {
     ctx.beginPath();
     var dh = lk.dorsalH || 0.4;
     if (lk.dorsal === 'shark') {
-        ctx.moveTo(a * 0.20, b * 0.08);
-        ctx.quadraticCurveTo(a * 0.08, -b * dh * 0.70, -a * 0.14, -b * dh * 1.62);
-        ctx.quadraticCurveTo(-a * 0.24, -b * dh * 0.78, -a * 0.36, b * 0.04);
+        /* 0.29 超萌：小鲨鱼的背鳍变短变圆钝（原来像一把大尖刀） */
+        ctx.moveTo(a * 0.22, b * 0.08);
+        ctx.quadraticCurveTo(a * 0.10, -b * dh * 0.72, -a * 0.06, -b * dh * 1.34);
+        ctx.quadraticCurveTo(-a * 0.20, -b * dh * 0.80, -a * 0.34, b * 0.04);
         ctx.closePath();
     } else if (lk.dorsal === 'spike') {
         ctx.moveTo(a * 0.24, b * 0.06);
@@ -738,7 +749,7 @@ function drawAnalFin(ctx, a, b, lk, skin, lw, ang, detail) {
 /* ---------------- 胸鳍（原点在胸鳍根，拍动） ---------------- */
 
 function drawPectoral(ctx, a, b, lk, skin, ang, lw) {
-    var k = lk.pectoral == null ? 1 : lk.pectoral;
+    var k = (lk.pectoral == null ? 1 : lk.pectoral) * 1.14;   /* 0.29 超萌：小鳍加厚变圆 */
     if (!k) return;
     var wing = lk.pectoralType === 'wing';
     ctx.save();
@@ -747,24 +758,34 @@ function drawPectoral(ctx, a, b, lk, skin, ang, lw) {
     ctx.beginPath();
     ctx.moveTo(0, 0);
     if (wing) {
-        ctx.bezierCurveTo(-a * 0.10, b * 0.34 * k, -a * 0.30, b * 0.48 * k, -a * 0.40 * k, b * 0.32 * k);
-        ctx.bezierCurveTo(-a * 0.36 * k, b * 0.14 * k, -a * 0.18, b * 0.02, 0, 0);
+        ctx.bezierCurveTo(-a * 0.10, b * 0.36 * k, -a * 0.30, b * 0.52 * k, -a * 0.40 * k, b * 0.34 * k);
+        ctx.bezierCurveTo(-a * 0.38 * k, b * 0.14 * k, -a * 0.18, b * 0.02, 0, 0);
     } else {
-        ctx.bezierCurveTo(-a * 0.05, b * 0.22 * k, -a * 0.17, b * 0.44 * k, -a * 0.29 * k, b * 0.36 * k);
-        ctx.bezierCurveTo(-a * 0.25 * k, b * 0.16 * k, -a * 0.13, b * 0.05, 0, 0);
+        /* 圆钝的小花瓣鳍 */
+        ctx.bezierCurveTo(-a * 0.05, b * 0.26 * k, -a * 0.19, b * 0.49 * k, -a * 0.32 * k, b * 0.37 * k);
+        ctx.bezierCurveTo(-a * 0.34 * k, b * 0.16 * k, -a * 0.15, b * 0.03, 0, 0);
     }
     ctx.closePath();
     var g = ctx.createLinearGradient(0, 0, -a * 0.52 * k, b * 0.58 * k);
     U.stop(g, 0, skin.finDeep);
+    U.stop(g, 0.55, skin.fin);
     U.stop(g, 1, skin.finTip);
     ctx.save();
-    ctx.globalAlpha = 0.94;
+    ctx.globalAlpha = 0.96;
     ctx.fillStyle = g || skin.fin;
     ctx.fill();
     ctx.restore();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = lw * 0.8;
+    ctx.lineWidth = lw * 0.86;
     ctx.lineJoin = 'round';
+    ctx.stroke();
+    /* 鳍面高光 */
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = Math.max(1, lw * 0.42);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-a * 0.08, b * 0.10 * k);
+    ctx.quadraticCurveTo(-a * 0.16, b * 0.26 * k, -a * 0.24 * k, b * 0.32 * k);
     ctx.stroke();
     ctx.restore();
 }
@@ -772,27 +793,28 @@ function drawPectoral(ctx, a, b, lk, skin, ang, lw) {
 /* ---------------- 腹鳍「小脚」（两条小鳍交替划水） ---------------- */
 
 function drawVentral(ctx, a, b, lk, skin, lw, wt) {
-    var k = lk.ventral;
+    var k = lk.ventral ? lk.ventral * 1.12 : 0;   /* 0.29 超萌：小脚更圆更明显 */
     if (!k) return;
     for (var i = 0; i < 2; i++) {
         var fx = a * (0.06 - i * 0.22);
-        var fy = b * 0.93;
+        var fy = b * 0.90;
         var sw = Math.sin(wt * 0.95 + i * Math.PI) * 0.22;
         ctx.save();
         ctx.translate(fx, fy);
         ctx.rotate(sw);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(a * 0.03 * k, b * 0.22 * k, -a * 0.07 * k, b * 0.34 * k, -a * 0.18 * k, b * 0.26 * k);
-        ctx.bezierCurveTo(-a * 0.18 * k, b * 0.12 * k, -a * 0.08 * k, b * 0.03 * k, 0, 0);
+        ctx.bezierCurveTo(a * 0.04 * k, b * 0.24 * k, -a * 0.06 * k, b * 0.38 * k, -a * 0.19 * k, b * 0.28 * k);
+        ctx.bezierCurveTo(-a * 0.21 * k, b * 0.13 * k, -a * 0.09 * k, b * 0.02 * k, 0, 0);
         ctx.closePath();
         var g = ctx.createLinearGradient(0, 0, -a * 0.16 * k, b * 0.30 * k);
         U.stop(g, 0, skin.finDeep);
+        U.stop(g, 0.55, skin.fin);
         U.stop(g, 1, skin.finTip);
         ctx.fillStyle = g || skin.fin;
         ctx.fill();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = lw * 0.75;
+        ctx.lineWidth = lw * 0.8;
         ctx.lineJoin = 'round';
         ctx.stroke();
         ctx.restore();
@@ -1087,71 +1109,81 @@ function drawPattern(ctx, sp, a, b, lk, skin, detail, t) {
     }
 }
 
-/* ---------------- 眼睛（会眨眼、饿了半睁、开心弯成月牙） ---------------- */
+/* ---------------- 眼睛（0.29 超萌大眼：大虹膜 + 三点高光 + 上睫毛弧线） ---------------- */
 
 function drawEye(ctx, a, b, er, ex, ey, skin, blink, hungry, lw, happy, eyeStyle) {
     if (happy) {
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.8, lw * 1.02);
+        ctx.lineWidth = Math.max(2.0, lw * 1.12);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(ex, ey + er * 0.22, er * 0.78, Math.PI * 1.14, Math.PI * 1.86);
+        ctx.arc(ex, ey + er * 0.20, er * 0.76, Math.PI * 1.10, Math.PI * 1.90);
         ctx.stroke();
         ctx.restore();
         return;
     }
-    var lid = Math.max(blink, hungry ? 0.48 : 0, eyeStyle === 'cool' ? 0.26 : 0);
+    var lid = Math.max(blink, hungry ? 0.46 : 0, eyeStyle === 'cool' ? 0.24 : 0);
     if (lid >= 0.97) {
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.4, lw * 0.95);
+        ctx.lineWidth = Math.max(1.6, lw * 1.0);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(ex, ey - er * 0.15, er * 0.86, 0.18 * Math.PI, 0.82 * Math.PI);
+        ctx.arc(ex, ey - er * 0.15, er * 0.84, 0.16 * Math.PI, 0.84 * Math.PI);
         ctx.stroke();
         ctx.restore();
         return;
     }
     ctx.save();
-    /* 眼白 */
+    /* 眼白（更亮更干净） */
     ctx.beginPath();
     ctx.arc(ex, ey, er, 0, 6.2832);
-    ctx.fillStyle = '#fffdf8';
+    ctx.fillStyle = '#fffefa';
     ctx.fill();
-    ctx.strokeStyle = U.hexA(INK, 0.78);
-    ctx.lineWidth = Math.max(1, lw * 0.62);
+    ctx.strokeStyle = U.hexA(INK, 0.82);
+    ctx.lineWidth = Math.max(1.1, lw * 0.70);
     ctx.stroke();
-    /* 虹膜：棕渐变（金瞳换成琥珀金）+ 下缘反光 */
-    var ir = er * (hungry ? 0.50 : 0.66);
-    var ix = ex + er * 0.16;
-    var iy = ey + er * 0.06;
+    /* 虹膜：占眼睛约 3/4，棕渐变（金瞳换琥珀金）+ 下缘反光 + 深色瞳孔圈 */
+    var ir = er * (hungry ? 0.56 : 0.74);
+    var ix = ex + er * 0.12;
+    var iy = ey + er * 0.05;
     var ig = ctx.createLinearGradient(0, iy - ir, 0, iy + ir);
     if (eyeStyle === 'gold') {
-        U.stop(ig, 0, '#ffe9a8');
-        U.stop(ig, 0.5, '#d4952c');
-        U.stop(ig, 1, '#7a4310');
+        U.stop(ig, 0, '#fff0bc');
+        U.stop(ig, 0.48, '#e0a233');
+        U.stop(ig, 1, '#8a4c12');
     } else {
-        U.stop(ig, 0, '#7a5233');
-        U.stop(ig, 0.5, '#4a2c1c');
-        U.stop(ig, 1, '#24120c');
+        U.stop(ig, 0, '#8a5c38');
+        U.stop(ig, 0.48, '#56311e');
+        U.stop(ig, 1, '#2a150d');
     }
     ctx.beginPath();
     ctx.arc(ix, iy, ir, 0, 6.2832);
     ctx.fillStyle = ig || '#3a2418';
     ctx.fill();
+    /* 下缘反光（糖果色眼美瞳感） */
     ctx.beginPath();
-    ctx.arc(ix, iy, ir * 0.78, 0.16 * Math.PI, 0.84 * Math.PI);
-    ctx.strokeStyle = U.hexA(skin.accent, 0.72);
-    ctx.lineWidth = Math.max(1, ir * 0.24);
+    ctx.arc(ix, iy, ir * 0.76, 0.16 * Math.PI, 0.84 * Math.PI);
+    ctx.strokeStyle = U.hexA(skin.accent, 0.78);
+    ctx.lineWidth = Math.max(1.2, ir * 0.26);
     ctx.stroke();
-    /* 两点高光 */
+    /* 瞳孔中心再压深一点 */
+    ctx.beginPath();
+    ctx.arc(ix + ir * 0.04, iy + ir * 0.02, ir * 0.42, 0, 6.2832);
+    ctx.fillStyle = eyeStyle === 'gold' ? 'rgba(78,40,8,0.42)' : 'rgba(18,8,5,0.42)';
+    ctx.fill();
+    /* 三点高光：大圆 + 小圆 + 微小反光 */
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(ix - ir * 0.34, iy - ir * 0.40, ir * 0.36, 0, 6.2832);
+    ctx.arc(ix - ir * 0.34, iy - ir * 0.38, ir * 0.42, 0, 6.2832);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(ix + ir * 0.36, iy + ir * 0.36, ir * 0.16, 0, 6.2832);
+    ctx.arc(ix + ir * 0.36, iy + ir * 0.36, ir * 0.20, 0, 6.2832);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.86)';
+    ctx.beginPath();
+    ctx.arc(ix - ir * 0.46, iy + ir * 0.16, ir * 0.11, 0, 6.2832);
     ctx.fill();
     /* 星星眼：多一颗小星芒 */
     if (eyeStyle === 'sparkle') {
@@ -1159,14 +1191,26 @@ function drawEye(ctx, a, b, er, ex, ey, skin, blink, hungry, lw, happy, eyeStyle
         ctx.beginPath();
         for (var k = 0; k < 8; k++) {
             var ang = -Math.PI / 2 + k * Math.PI / 4;
-            var rr = k % 2 === 0 ? ir * 0.52 : ir * 0.17;
-            var px = ex + er * 0.28 + Math.cos(ang) * rr;
-            var py = ey - er * 0.30 + Math.sin(ang) * rr;
+            var rr = k % 2 === 0 ? ir * 0.54 : ir * 0.18;
+            var px = ex + er * 0.30 + Math.cos(ang) * rr;
+            var py = ey - er * 0.32 + Math.sin(ang) * rr;
             if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
         ctx.closePath();
         ctx.fill();
     }
+    /* 粗粗的上睫毛弧线（可可棕眼线，外眼角带一根小翘睫） */
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.9, lw * 1.16);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(ex, ey, er * 1.0, Math.PI * 1.06, Math.PI * 1.94);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1.5, lw * 0.88);
+    ctx.beginPath();
+    ctx.moveTo(ex - er * 0.90, ey - er * 0.40);
+    ctx.lineTo(ex - er * 1.16, ey - er * 0.60);
+    ctx.stroke();
     /* 眼睑：从眼白顶部往下盖（眨眼 / 饿了半睁 / 酷酷半眯） */
     if (lid > 0.02) {
         ctx.save();
@@ -1175,7 +1219,7 @@ function drawEye(ctx, a, b, er, ex, ey, skin, blink, hungry, lw, happy, eyeStyle
         ctx.clip();
         var top = ey - er;
         var hh = er * 2 * lid;
-        ctx.fillStyle = mix(skin.main, skin.deep, 0.35);
+        ctx.fillStyle = mix(skin.main, skin.deep, 0.28);
         ctx.fillRect(ex - er - 1, top - 1, er * 2 + 2, hh + 1);
         ctx.strokeStyle = INK;
         ctx.lineWidth = Math.max(1.2, lw * 0.75);
@@ -1188,19 +1232,19 @@ function drawEye(ctx, a, b, er, ex, ey, skin, blink, hungry, lw, happy, eyeStyle
     /* 眉毛：酷酷的斜眉 / 饥饿的八字眉 */
     if (eyeStyle === 'cool') {
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.4, lw * 0.8);
+        ctx.lineWidth = Math.max(1.5, lw * 0.86);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(ex - er * 0.85, ey - er * 1.32);
-        ctx.quadraticCurveTo(ex, ey - er * 1.46, ex + er * 0.95, ey - er * 1.16);
+        ctx.moveTo(ex - er * 0.82, ey - er * 1.30);
+        ctx.quadraticCurveTo(ex, ey - er * 1.44, ex + er * 0.92, ey - er * 1.14);
         ctx.stroke();
     } else if (hungry) {
         ctx.strokeStyle = U.hexA(INK, 0.85);
         ctx.lineWidth = Math.max(1.2, lw * 0.68);
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(ex - er * 0.80, ey - er * 1.12);
-        ctx.quadraticCurveTo(ex, ey - er * 1.36, ex + er * 0.80, ey - er * 1.12);
+        ctx.moveTo(ex - er * 0.78, ey - er * 1.10);
+        ctx.quadraticCurveTo(ex, ey - er * 1.34, ex + er * 0.78, ey - er * 1.10);
         ctx.stroke();
     }
     ctx.restore();
@@ -1252,7 +1296,7 @@ function drawMouth(ctx, a, b, lk, chew, t, ph, hungry, lw, happy) {
     } else if (style === 'teeth') {
         /* 鲨鱼：宽宽的笑 + 三颗小尖牙 */
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.4, lw * 0.82);
+        ctx.lineWidth = Math.max(1.5, lw * 0.88);
         ctx.beginPath();
         ctx.moveTo(a * 0.68, b * 0.10);
         ctx.quadraticCurveTo(a * 0.82, b * 0.44, a * 0.95, b * 0.08);
@@ -1279,17 +1323,18 @@ function drawMouth(ctx, a, b, lk, chew, t, ph, hungry, lw, happy) {
         ctx.stroke();
     } else if (happy) {
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.6, lw * 0.86);
+        ctx.lineWidth = Math.max(1.7, lw * 0.92);
         ctx.beginPath();
-        ctx.moveTo(a * 0.68, b * 0.02);
-        ctx.quadraticCurveTo(a * 0.84, b * 0.48, a * 0.99, b * 0.02);
+        ctx.moveTo(a * 0.72, b * 0.02);
+        ctx.quadraticCurveTo(a * 0.85, b * 0.46, a * 0.97, b * 0.02);
         ctx.stroke();
     } else {
+        /* 微笑小弧：更短更圆更深，像一颗小 U */
         ctx.strokeStyle = INK;
-        ctx.lineWidth = Math.max(1.4, lw * 0.82);
+        ctx.lineWidth = Math.max(1.5, lw * 0.90);
         ctx.beginPath();
-        ctx.moveTo(a * 0.76, b * 0.10);
-        ctx.quadraticCurveTo(a * 0.85, b * 0.33, a * 0.95, b * 0.08);
+        ctx.moveTo(a * 0.78, b * 0.06);
+        ctx.quadraticCurveTo(a * 0.845, b * 0.34, a * 0.94, b * 0.045);
         ctx.stroke();
     }
     ctx.restore();
@@ -1392,8 +1437,8 @@ function draw(ctx, o) {
 
     var L = o.L || 44;
     var S = L * 1.32;
-    var a = S * lk.a;
-    var b = S * lk.b;
+    var a = S * lk.a * CUTE_A;
+    var b = S * lk.b * CUTE_B;
     var t = o.t || 0;
     var ph = o.phase || 0;
     var belly = U.clamp(o.belly == null ? 0.35 : o.belly, 0, 1);
@@ -1405,7 +1450,7 @@ function draw(ctx, o) {
     var dance = U.clamp(o.dance || 0, 0, 1);
     var turn = o.turn || 0;
     var st = styleOf(sp.id);
-    var lw = Math.max(1.7, Math.min(3.4, S * 0.04));
+    var lw = Math.max(1.9, Math.min(3.8, S * 0.048));
     var detail = o.detail == null ? S >= 56 : o.detail;
     var eyeStyle = lk.eyeStyle || 'round';
     var happy = chew > 0.28 || dance > 0.25;
@@ -1542,6 +1587,14 @@ function draw(ctx, o) {
         ctx.lineJoin = 'round';
         ctx.stroke();
         if (detail && lk.tail !== 'crescent' && lk.tail !== 'fork') {
+            /* 尾鳍果冻高光（沿上缘的一道亮弧） */
+            ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+            ctx.lineWidth = Math.max(1.3, lw * 0.52);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(-tl * 0.14, -b * 0.16);
+            ctx.quadraticCurveTo(-tl * 0.46, -sp * 0.50, -tl * 0.78, -sp * 0.74 + swLag * b * 0.08);
+            ctx.stroke();
             /* 鳍条：几道淡淡的放射线 */
             ctx.strokeStyle = U.hexA(INK, 0.16);
             ctx.lineWidth = Math.max(1, S * 0.012);
@@ -1571,43 +1624,64 @@ function draw(ctx, o) {
     ctx.clip();
 
     var bellyK = hungry ? 0.88 : 1;
-    var bel = ctx.createLinearGradient(0, -b * 0.10, 0, b * 1.04);
+    var bel = ctx.createLinearGradient(0, -b * 0.06, 0, b * 1.04);
     U.stop(bel, 0, U.hexA(skin.belly, 0));
-    U.stop(bel, 0.50, U.hexA(skin.belly, (0.55 + belly * 0.25) * bellyK));
-    U.stop(bel, 1, U.hexA(skin.belly, 0.95));
+    U.stop(bel, 0.52, U.hexA(skin.belly, (0.42 + belly * 0.20) * bellyK));
+    U.stop(bel, 1, U.hexA(skin.belly, 0.86));
     ctx.fillStyle = bel;
     ctx.fillRect(-a * 1.1, -b * 1.1, a * 2.3, b * 2.25);
 
     var shd = ctx.createLinearGradient(0, b * 0.35, 0, b * 1.06);
     U.stop(shd, 0, U.hexA(skin.deep, 0));
-    U.stop(shd, 1, U.hexA(skin.deep, 0.34));
+    U.stop(shd, 1, U.hexA(skin.deep, 0.26));
     ctx.fillStyle = shd;
     ctx.fillRect(-a * 1.1, b * 0.30, a * 2.3, b * 0.85);
 
     drawPattern(ctx, sp, a, b, lk, skin, detail, t);
 
-    /* 顶部果冻高光 */
-    ctx.fillStyle = 'rgba(255,255,255,0.42)';
+    /* 顶部果冻高光（0.29：更大更亮，像软糖表面的反光） */
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
     ctx.beginPath();
-    U.ellipse(ctx, a * 0.24, -b * 0.66, a * 0.32, b * 0.16, -0.20);
+    U.ellipse(ctx, a * 0.20, -b * 0.64, a * 0.30, b * 0.135, -0.20);
     ctx.fill();
     if (detail) {
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillStyle = 'rgba(255,255,255,0.68)';
         ctx.beginPath();
-        U.ellipse(ctx, a * 0.36, -b * 0.70, a * 0.12, b * 0.06, -0.20);
+        U.ellipse(ctx, a * 0.36, -b * 0.66, a * 0.10, b * 0.05, -0.20);
         ctx.fill();
+        /* 头顶边缘的一道弧形亮边 */
+        ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+        ctx.lineWidth = Math.max(1.2, a * 0.045);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-a * 0.18, -b * 0.90);
+        ctx.quadraticCurveTo(a * 0.16, -b * 1.00, a * 0.46, -b * 0.80);
+        ctx.stroke();
     }
 
-    /* 腮红（河豚更大更明显） */
-    var blushK = lk.special === 'puff' ? 1.3 : 1;
-    ctx.fillStyle = 'rgba(255,120,140,' + (0.16 * (happy ? 1.35 : 1)) + ')';
+    /* 腮红（0.29 超萌：更大更粉，带两道小斜线；河豚再加大） */
+    var blushK = lk.special === 'puff' ? 1.28 : 1.08;
+    var blx = a * 0.20, bly = b * 0.34;
+    var blA = happy ? 1.35 : 1;
+    ctx.fillStyle = 'rgba(255,112,136,' + (0.20 * blA).toFixed(3) + ')';
     ctx.beginPath();
-    U.ellipse(ctx, a * 0.20, b * 0.34, a * 0.20 * blushK, b * 0.14 * blushK, -0.10);
+    U.ellipse(ctx, blx, bly, a * 0.23 * blushK, b * 0.16 * blushK, -0.10);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,120,140,' + (0.24 * (happy ? 1.3 : 1)) + ')';
+    ctx.fillStyle = 'rgba(255,112,136,' + (0.32 * blA).toFixed(3) + ')';
     ctx.beginPath();
-    U.ellipse(ctx, a * 0.20, b * 0.34, a * 0.13 * blushK, b * 0.085 * blushK, -0.10);
+    U.ellipse(ctx, blx, bly, a * 0.15 * blushK, b * 0.10 * blushK, -0.10);
     ctx.fill();
+    if (detail) {
+        ctx.strokeStyle = 'rgba(226,84,110,' + (0.52 * blA).toFixed(3) + ')';
+        ctx.lineWidth = Math.max(1.1, a * 0.032);
+        ctx.lineCap = 'round';
+        for (var bi = -1; bi <= 1; bi += 2) {
+            ctx.beginPath();
+            ctx.moveTo(blx + bi * a * 0.055 - a * 0.02, bly + b * 0.055);
+            ctx.lineTo(blx + bi * a * 0.055 + a * 0.028, bly - b * 0.055);
+            ctx.stroke();
+        }
+    }
 
     /* 鳃线 */
     if (detail) {
@@ -1645,10 +1719,10 @@ function draw(ctx, o) {
         drawPectoral(ctx, a, b, lk, skin, pAng, lw);
     }
 
-    /* 6. 眼睛（鱼苗眼睛占比更大；饥饿半睁；开心月牙） */
+    /* 6. 眼睛（0.29 超萌大眼：更大更靠前；鱼苗眼睛占比更大；饥饿半睁；开心月牙） */
     var eyeK = 1.12 - growth * 0.0014;
-    var er = b * 0.35 * (lk.eye || 1) * eyeK;
-    drawEye(ctx, a, b, er, a * 0.42, -b * 0.16, skin, blink, hungry, lw, happy, eyeStyle);
+    var er = b * 0.40 * (lk.eye || 1) * eyeK;
+    drawEye(ctx, a, b, er, a * 0.38, -b * 0.10, skin, blink, hungry, lw, happy, eyeStyle);
 
     /* 7. 嘴 */
     drawMouth(ctx, a, b, lk, chew, t, ph, hungry, lw, happy);
@@ -1716,7 +1790,7 @@ function drawThumb(ctx, speciesId, x, y, w, h, opt) {
     else tailSpan = 0.74 + lk.tailLen;
     var topH;
     if (lk.dorsal === 'veil') topH = 1.30;
-    else if (lk.dorsal === 'shark') topH = 0.88;
+    else if (lk.dorsal === 'shark') topH = 0.25 + 0.95 * lk.dorsalH;
     else if (lk.dorsal === 'sickle') topH = 0.43 + 0.95 * lk.dorsalH;
     else if (lk.dorsal === 'crown') topH = 1.10;
     else topH = 0.58;
@@ -1731,16 +1805,18 @@ function drawThumb(ctx, speciesId, x, y, w, h, opt) {
         else botH = Math.max(botH, 0.45 + (lk.anal.len || 0.4) * 0.5);
     }
     if (lk.special === 'puff') botH += 0.20;
-    var spanX = lk.a * (1 + tailSpan) * (lk.barbel ? 1.05 : 1.0);
-    var spanY = lk.b * (1 + topH + botH);
+    var aC = lk.a * CUTE_A;
+    var bC = lk.b * CUTE_B;
+    var spanX = aC * (1 + tailSpan) * (lk.barbel ? 1.05 : 1.0);
+    var spanY = bC * (1 + topH + botH);
     /* 圆盘 / 圆球太宽或太高时补一点余量 */
-    if (lk.body === 'disc') spanY = Math.max(spanY, lk.b * (topH + botH + 1.0));
+    if (lk.body === 'disc') spanY = Math.max(spanY, bC * (topH + botH + 1.0));
 
     var S = Math.min(w / spanX, h / spanY) * 0.98;
     var L = S / 1.32;
     /* 包围盒中心相对原点的偏移：把整条鱼（含尾）摆正 */
-    var cxLocal = lk.a * (tailSpan - 0.26) / 2;
-    var cyLocal = lk.b * (topH - botH) / 2;
+    var cxLocal = aC * (tailSpan - 0.26) / 2;
+    var cyLocal = bC * (topH - botH) / 2;
 
     ctx.save();
     ctx.translate(x + w / 2 + cxLocal * S, y + h / 2 + cyLocal * S);
