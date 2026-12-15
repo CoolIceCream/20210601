@@ -372,10 +372,10 @@ test('滑到第二段鱼缸后点屏上的鱼仍能选中', function () {
     return '世界 (' + f.x + ',' + f.y + ') → 屏幕 (' + sx.toFixed(0) + ',' + sy.toFixed(0) + ')';
 });
 
-test('物种动作风格表：11 种齐全，体型/摆尾/波长各不相同', function () {
+test('物种动作风格表：14 种齐全，体型/摆尾/波长各不相同', function () {
     var art = require('../render/fishart.js');
     var species = require('../config/species.js');
-    assert(species.length === 11, '应有 11 个物种，实际 ' + species.length);
+    assert(species.length === 14, '应有 14 个物种，实际 ' + species.length);
     var shapes = {}, wags = {}, waves = {};
     for (var i = 0; i < species.length; i++) {
         var id = species[i].id;
@@ -400,10 +400,13 @@ test('物种动作风格表：11 种齐全，体型/摆尾/波长各不相同', 
     assert(art.STYLE.dusk_betta.wag > art.STYLE.gold_fish.wag, '斗鱼摆尾应比小金鱼活跃');
     assert(art.STYLE.gold_dragon.wave > art.STYLE.gold_fish.wave, '金龙游动波长应更长');
     assert(art.STYLE.reef_shark.bob < art.STYLE.blue_zebra.bob, '鲨鱼浮沉应比蓝泡泡小');
-    return '11 种 · 体型 ' + Object.keys(shapes).length + ' 组 · 摆尾 ' + Object.keys(wags).length + ' 档 · 波长 ' + Object.keys(waves).length + ' 档';
+    assert(art.STYLE.crimson_lion.freq < art.STYLE.gold_fish.freq, '狮子鱼游得比小金鱼慢');
+    assert(art.STYLE.honey_puffer.bob > art.STYLE.gold_fish.bob, '河豚浮沉应比小金鱼弹');
+    assert(art.STYLE.moon_butterfly.roll > art.STYLE.gold_fish.roll, '蝶鱼侧摇应比小金鱼大');
+    return species.length + ' 种 · 体型 ' + Object.keys(shapes).length + ' 组 · 摆尾 ' + Object.keys(wags).length + ' 档 · 波长 ' + Object.keys(waves).length + ' 档';
 });
 
-test('物种拖尾：11 种全覆盖且互不相同', function () {
+test('物种拖尾：14 种全覆盖且互不相同', function () {
     var fishRender = require('../render/fish.js');
     var species = require('../config/species.js');
     var kinds = {};
@@ -414,13 +417,13 @@ test('物种拖尾：11 种全覆盖且互不相同', function () {
     }
     var uniq = Object.keys(kinds).length;
     assert(uniq === species.length, '每种鱼都应有专属拖尾，实际 ' + uniq + '/' + species.length);
-    return '11 种鱼 → ' + uniq + ' 种拖尾样式';
+    return species.length + ' 种鱼 → ' + uniq + ' 种拖尾样式';
 });
 
-test('矢量鱼部件（0.27.0）：11 种外形与配色齐全，尾型互不相同', function () {
+test('矢量鱼部件（0.28.0）：14 种外形与配色齐全，5 种体型 + 9 种尾型', function () {
     var art = require('../render/fishart.js');
     var species = require('../config/species.js');
-    var kinds = {};
+    var kinds = {}, bodies = {};
     for (var i = 0; i < species.length; i++) {
         var id = species[i].id;
         assert(art.LOOK[id], '缺少外形：' + id);
@@ -430,17 +433,23 @@ test('矢量鱼部件（0.27.0）：11 种外形与配色齐全，尾型互不�
         for (var k = 0; k < keys.length; k++) {
             assert(/^#[0-9a-f]{6}$/i.test(sk[keys[k]]), id + ' 配色 ' + keys[k] + ' 非法：' + sk[keys[k]]);
         }
-        assert(['chubby', 'sleek'].indexOf(art.LOOK[id].body) >= 0, id + ' 体型非法');
+        var bd = art.LOOK[id].body;
+        assert(art.BODIES.indexOf(bd) >= 0, id + ' 体型非法：' + bd);
+        bodies[bd] = 1;
         kinds[art.LOOK[id].tail] = 1;
     }
-    assert(Object.keys(kinds).length >= 5, '尾型至少 5 种，实际 ' + Object.keys(kinds).length);
+    assert(Object.keys(bodies).length >= 5, '体型至少 5 种，实际 ' + Object.keys(bodies).length);
+    assert(Object.keys(kinds).length >= 8, '尾型至少 8 种，实际 ' + Object.keys(kinds).length);
     assert(art.LOOK.reef_shark.tail === 'crescent', '鲨鱼应为新月尾');
     assert(art.LOOK.violet.tail === 'curl', '紫罗兰应为卷尾');
     assert(art.LOOK.dusk_betta.tail === 'veil', '斗鱼应为纱尾');
-    return '11 种 · 尾型 ' + Object.keys(kinds).length + ' 种';
+    assert(art.LOOK.honey_puffer.special === 'puff' && art.LOOK.honey_puffer.spines >= 8, '河豚应带鼓球与短刺');
+    assert(art.LOOK.moon_butterfly.body === 'disc' && art.LOOK.moon_butterfly.tail === 'moon', '月光蝶鱼应为圆盘身+尾丝');
+    assert(art.LOOK.crimson_lion.dorsal === 'crown' && art.LOOK.crimson_lion.pectoralType === 'plume', '赤焰狮子鱼应为毒棘冠+羽扇胸鳍');
+    return species.length + ' 种 · 体型 ' + Object.keys(bodies).length + ' 种 · 尾型 ' + Object.keys(kinds).length + ' 种';
 });
 
-test('矢量鱼绘制（0.27.0）：可可棕描边 + 多层填色，眨眼 / 饥饿 / 吃食 / 进化阶都不报错', function () {
+test('矢量鱼绘制（0.28.0）：描边/填色齐全，巡游/冲刺/进食/撒欢/饥饿/进化阶都不报错', function () {
     var art = require('../render/fishart.js');
     var species = require('../config/species.js');
     function rec() {
@@ -468,11 +477,13 @@ test('矢量鱼绘制（0.27.0）：可可棕描边 + 多层填色，眨眼 / �
         assert((ctx.log.stroke || 0) >= 4, id + ' 至少应有身体/尾鳍/眼/嘴等描边，实际 ' + (ctx.log.stroke || 0));
         assert(ctx.ink >= 4, id + ' 应使用主题同族的可可棕描边，实际 ' + ctx.ink);
         assert((ctx.log.fill || 0) >= 8, id + ' 应画出多层填色部件，实际 ' + (ctx.log.fill || 0));
-        /* 饥饿半睁眼 + 吃食张嘴 + 真龙角 + 不眨眼缩略图 */
+        /* 饥饿半睁眼 + 吃食张嘴 + 冲刺拉伸 + 撒欢转圈 + 真龙角 + 不眨眼缩略图 */
         art.draw(ctx, { speciesId: id, L: 60, t: 1.3, hunger: 10, chew: 0.8, evo: 3, dir: -1 });
+        art.draw(ctx, { speciesId: id, L: 60, t: 2.1, dash: 1, dance: 1, chew: 0.9, dir: 1, turn: 1 });
+        art.draw(ctx, { speciesId: id, L: 60, t: 3.4, dash: 0, dance: 0, chew: 0.9, dir: 1 });
         art.drawThumb(ctx, id, 0, 0, 58, 58, { t: 2 });
     }
-    return species.length + ' 种 × 3 状态全部通过';
+    return species.length + ' 种 × 动作状态全部通过';
 });
 
 /* ---------------- 珊瑚摆件（0.22.1 卡通贴图） ---------------- */

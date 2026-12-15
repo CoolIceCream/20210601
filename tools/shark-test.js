@@ -143,10 +143,11 @@ test('SR / SSR 卵抽不到小鲨鱼', function () {
     return '各抽 2000 次，0 命中';
 });
 
-test('鱼卵卡展示隐藏彩蛋：仍显示 3 种，卖价区间不含鲨鱼', function () {
+test('鱼卵卡展示隐藏彩蛋：仍显示 4 种，卖价区间不含鲨鱼', function () {
     var s = fresh();
     var st = shop.eggStatusOf(s, 'R');
-    assert(st.count === 3, '展示的鱼种数应为 3，实际 ' + st.count);
+    assert(st.count === 4, '展示的鱼种数应为 4，实际 ' + st.count);
+    assert(st.names.indexOf('蜜糖河豚') >= 0, '新增 R 级蜜糖河豚应出现在展示名单');
     assert(st.names.indexOf('小鲨鱼') < 0, '展示名单不该剧透小鲨鱼');
     assert(st.secretHint === '0.1% 隐藏款', '应该提示有 0.1% 隐藏款，实际 ' + st.secretHint);
     assert(st.rep.id !== SHARK, '代言人不该换成鲨鱼');
@@ -158,7 +159,7 @@ test('鱼卵卡展示隐藏彩蛋：仍显示 3 种，卖价区间不含鲨鱼',
 test('R 卵定价仍把 0.1% 的鲨鱼期望算进去', function () {
     var S = cfg.economy.sell;
     var normal = [
-        ['gold_fish', 20], ['blue_zebra', 20], ['peach_koi', 16]
+        ['gold_fish', 20], ['blue_zebra', 20], ['peach_koi', 16], ['honey_puffer', 18]
     ];
     var sum = 0;
     var total = 0;
@@ -225,7 +226,7 @@ test('鱼卵货架共四款，传奇卵排在最后', function () {
     var list = shop.eggList(s);
     assert(list.length === 4, '应有四款卵，实际 ' + list.length);
     assert(list[3].rarity === 'LEGEND', '传奇卵应排第四');
-    assert(list[0].count === 3 && list[0].names.indexOf('小鲨鱼') < 0, '普通卵仍不剧透鲨鱼');
+    assert(list[0].count === 4 && list[0].names.indexOf('小鲨鱼') < 0, '普通卵仍不剧透鲨鱼');
     return list.map(function (e) { return e.rarity; }).join(' / ');
 });
 

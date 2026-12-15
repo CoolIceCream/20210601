@@ -4,7 +4,7 @@
  * 一条鱼的全部数值都在这张表里，core 层只读不写。
  *
  * 字段说明
- *   palette       配色序号（0-7，对应 render/fishart.js 的 PALETTE）
+ *   palette       配色序号（0-11，对应 render/fishart.js 的 PALETTE）
  *                 外形另在 render/fishart.js 的 LOOK 表里按 id 取（圆胖/长身/大尾）
  *   rarity        品质：R / SR / SSR，决定解锁阶段与抽中权重
  *   sizeScale     体型系数，同时影响观感尺寸与产出（越大越能赚）
@@ -45,6 +45,12 @@ module.exports = [
         desc: '粉白鳞片，R 品质里最能赚的一条，成鱼慢一点'
     },
     {
+        id: 'honey_puffer', name: '蜜糖河豚', rarity: 'R', palette: 9,
+        sizeScale: 0.94, incomeMul: 2.7, matureSeconds: 125, feedMul: 0.94,
+        drawWeight: 18,
+        desc: '圆滚滚的蜜糖球，吃食或开心时会鼓成小刺球'
+    },
+    {
         /* 0.1% 彩蛋：不按权重抽，也不出现在鱼卵卡的「可能出几种」里。
          * 不吃饲料，靠吃缸里别的鱼长大 —— 养它要留神。
          * 想稳定拿到它可以直接买「传奇鱼卵」。 */
@@ -74,6 +80,13 @@ module.exports = [
         desc: '红白分明，SR 顶配，成鱼后一条顶五条小金鱼'
     },
 
+    {
+        id: 'moon_butterfly', name: '月光蝶鱼', rarity: 'SR', palette: 10,
+        sizeScale: 1.12, incomeMul: 13.5, matureSeconds: 600, feedMul: 0.52,
+        drawWeight: 2.6,
+        desc: '圆盘银身配深蓝眼罩带，游起来像一片会发光的月亮'
+    },
+
     /* ---------- SSR · 长线（成鱼 20-35 分钟） ---------- */
     {
         id: 'dusk_betta', name: '幽蓝斗鱼', rarity: 'SSR', palette: 1,
@@ -92,6 +105,13 @@ module.exports = [
         sizeScale: 1.34, incomeMul: 85.0, matureSeconds: 2100, feedMul: 0.28,
         drawWeight: 0.22,
         desc: '缸里的顶级收藏，产出是全缸基准的八十五倍'
+    },
+
+    {
+        id: 'crimson_lion', name: '赤焰狮子鱼', rarity: 'SSR', palette: 11,
+        sizeScale: 1.30, incomeMul: 74.0, matureSeconds: 1800, feedMul: 0.30,
+        drawWeight: 0.28,
+        desc: '红白条纹配火焰羽鳍，开心时把大扇胸鳍整个展开'
     },
 
     /* ---------- 传奇 · 金鲤鱼（M14） ----------

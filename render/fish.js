@@ -2,8 +2,8 @@
  * render/fish.js · 缸里游动的鱼
  *
  * 只负责「把一条鱼的数据翻译成绘制参数」，
- * 具体长什么样在 render/fishart.js（0.27.0：糖果果冻风矢量鱼，
- * 部位独立动画 + 眨眼/张嘴，和 UI 同一套可可棕描边语言）。
+ * 具体长什么样在 render/fishart.js（0.28.0：糖果果冻风矢量鱼，
+ * 14 种体型/尾型 + 河豚鼓球/狮子鱼展鳍 + 眨眼/张嘴/撒欢/饥饿表演）。
  *
  * 动画层（纯视觉，不进存档）：
  *   · 物种游动个性：摆尾幅度/频率/波数、浮沉与侧摇（fishart.STYLE）
@@ -142,7 +142,10 @@ var TRAIL = {
     dusk_betta: 'ribbon',
     red_arrow: 'streak',
     gold_dragon: 'ember',
-    gold_koi: 'gold'
+    gold_koi: 'gold',
+    honey_puffer: 'honey',
+    moon_butterfly: 'moon',
+    crimson_lion: 'flame'
 };
 
 function drawTrail(ctx, f, L, dir, bob, t, ph, speed) {
@@ -269,6 +272,48 @@ function drawTrail(ctx, f, L, dir, bob, t, ph, speed) {
             by = y - p * L * 0.28 + Math.cos(p * 4 + i) * L * 0.08;
             drawStar4(ctx, bx, by, 2.2 + a * 2.2, a, '#ffe680', 'rgba(210,150,30,0.5)');
         }
+    } else if (kind === 'honey') {
+        /* 蜜糖河豚：身后拖一串甜甜的蜂蜜色小泡 */
+        for (i = 0; i < 3; i++) {
+            p = frac(t * 0.46 + ph * 0.29 + i * 0.33);
+            a = Math.sin(Math.PI * p) * 0.62;
+            if (a < 0.03) continue;
+            bx = x - dir * (L * 0.40 + p * L * 0.44) + Math.sin(p * 5 + ph + i * 1.8) * L * 0.09;
+            by = y - L * 0.02 - p * L * 0.30 + Math.cos(p * 4 + i) * 3;
+            r = (1.6 + (i % 2) * 1.0) * (0.65 + p * 0.55);
+            drawBubbleDot(ctx, bx, by, r, a, '255,224,150', 0.55);
+        }
+    } else if (kind === 'moon') {
+        /* 月光蝶鱼：清冷的月晕 + 身后飘小月牙 */
+        drawWarmGlow(ctx, x, y, L * 1.15, '190,228,255', 0.48 + 0.10 * Math.sin(t * 1.8 + ph));
+        for (i = 0; i < 3; i++) {
+            p = frac(t * 0.32 + ph * 0.21 + i * 0.34);
+            a = Math.sin(Math.PI * p) * 0.8;
+            if (a < 0.04) continue;
+            bx = x - dir * (L * 0.42 + p * L * 0.60) + Math.sin(p * 5 + ph + i * 2.0) * L * 0.12;
+            by = y - p * L * 0.26 + Math.cos(p * 4 + i) * L * 0.08;
+            r = (2.0 + (i % 2) * 1.0) * (0.6 + p * 0.5);
+            ctx.save();
+            ctx.globalAlpha = a;
+            ctx.fillStyle = i % 2 ? '#eef9ff' : '#bfe4ff';
+            ctx.beginPath();
+            ctx.arc(bx, by, r, 0.45, Math.PI * 2 - 0.45);
+            ctx.arc(bx + r * 0.45, by - r * 0.05, r * 0.84, Math.PI * 2 - 0.2, 0.2, true);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+    } else if (kind === 'flame') {
+        /* 赤焰狮子鱼：尾后上飘的暖橙火星，慢悠悠的华丽感 */
+        drawWarmGlow(ctx, x, y, L * 1.05, '255,170,110', 0.36 + 0.10 * Math.sin(t * 1.8 + ph));
+        for (i = 0; i < 3; i++) {
+            p = frac(t * 0.40 + ph * 0.31 + i * 0.33);
+            a = (1 - p) * 0.85;
+            if (a < 0.05) continue;
+            bx = x - dir * (L * 0.34 + p * L * 0.46) + Math.sin(p * 6 + ph + i * 1.6) * L * 0.11;
+            by = y + L * 0.06 - p * L * 0.34 + Math.cos(p * 5 + i) * L * 0.06;
+            drawStar4(ctx, bx, by, 1.8 + (1 - p) * 1.9 * a, a, i % 2 ? '#ffd27a' : '#ff9a66', 'rgba(190,70,20,0.5)');
+        }
     } else {
         /* 小鲨鱼：尾后两道淡淡的水痕 */
         ctx.lineCap = 'round';
@@ -346,6 +391,57 @@ function drawEvoSparkles(ctx, f, L, t, ph) {
         if (tw <= 0.08) continue;
         drawStar4(ctx, sx, sy, 3.2 + tw * 2.4, tw * 0.85);
     }
+    ctx.restore();
+}
+
+/* 撒欢转圈：鱼身周围绕一圈彩色小星星和泡泡，只在这 1 秒左右出现 */
+function drawDanceFx(ctx, f, L, dir, bob, t, ph, dance) {
+    if (dance < 0.03) return;
+    var cols = ['#ffe27a', '#ff9fb6', '#9fe0ff', '#b8f2c8'];
+    ctx.save();
+    for (var i = 0; i < 4; i++) {
+        var a = t * 5.2 + ph + i * Math.PI / 2;
+        var rad = L * (0.74 + 0.10 * Math.sin(t * 3.1 + i));
+        var sx = f.x + Math.cos(a) * rad * (dir >= 0 ? 1 : -1);
+        var sy = f.y + bob + Math.sin(a) * rad * 0.58;
+        var sc = 2.3 + 1.3 * Math.abs(Math.sin(t * 4.2 + i));
+        drawStar4(ctx, sx, sy, sc, dance * 0.95, cols[i % cols.length], 'rgba(90,59,49,0.35)');
+    }
+    for (var k = 0; k < 2; k++) {
+        var p = frac(t * 1.4 + ph + k * 0.5);
+        var ba = Math.sin(Math.PI * p) * 0.55 * dance;
+        if (ba < 0.03) continue;
+        drawBubbleDot(ctx, f.x - dir * L * (0.2 + p * 0.3), f.y + bob - L * (0.5 + p * 0.5), 1.6 + p * 1.4, ba, '255,255,255', 0.4);
+    }
+    ctx.restore();
+}
+
+/* 饥饿：头顶一滴小汗珠，慢慢往下滑，提醒该喂了 */
+function drawHungryDrop(ctx, f, L, dir, bob, t, ph) {
+    var k = frac(t * 0.42 + ph * 0.31);
+    var a = Math.sin(Math.PI * k) * 0.85;
+    if (a < 0.05) return;
+    var x = f.x + dir * L * 0.52;
+    var y = f.y + bob - L * 0.68 + k * L * 0.16;
+    var r = Math.max(2.0, L * 0.062);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.rotate(0.35);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.7);
+    ctx.bezierCurveTo(r * 1.05, -r * 0.3, r * 1.15, r * 0.55, 0, r);
+    ctx.bezierCurveTo(-r * 1.15, r * 0.55, -r * 1.05, -r * 0.3, 0, -r * 1.7);
+    ctx.closePath();
+    ctx.fillStyle = '#bfe8ff';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(90,59,49,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.28, -r * 0.1, r * 0.3, 0, 6.2832);
+    ctx.fill();
     ctx.restore();
 }
 
@@ -428,6 +524,18 @@ function drawOne(ctx, f, t) {
     var eatT = f._eatAt == null ? -1 : t - f._eatAt;
     var chew = eatT >= 0 && eatT < 0.85 ? Math.max(0, 1 - eatT / 0.85) : 0;
 
+    var hungry = fishLib.isHungry(f);
+
+    /* 撒欢（0.28.0）：每 8.5~14.5 秒跳一小段 1~1.5 秒的转圈舞 —— 纯时间/相位函数。
+     * 饿着的鱼没力气跳舞，原地不动。 */
+    var dance = 0;
+    if (!hungry) {
+        var dcyc = 8.5 + (ph % 1) * 6.0;
+        var du = (((t + ph * 2.9) % dcyc) + dcyc) % dcyc / dcyc;
+        if (du > 0.90) dance = Math.sin((du - 0.90) / 0.10 * Math.PI);
+    }
+    if (dance > 1) dance = 1;
+
     /* 浮沉：双频叠加（一快一慢），停着也像悬在水里而不是钉住。
      * 不同物种的浮沉幅度由 st.bob 决定（鲨鱼稳、河豚/金灯更弹）。 */
     var bobAmp = Math.min(3.6, L * 0.052) * (st.bob || 1);
@@ -443,21 +551,26 @@ function drawOne(ctx, f, t) {
     if (fishLib.evoOf(f) >= 2) drawEvoSparkles(ctx, f, L, t, ph);
     drawBubbleStream(ctx, f, L, dir, bob, t, ph);
 
-    /* 摆尾「划水」节奏：慢悠悠巡游时轻摆，冲刺时幅度和频率一起拉满 */
+    /* 摆尾「划水」节奏：慢悠悠巡游时轻摆，冲刺时幅度和频率一起拉满；撒欢时狂甩 */
     var stroke = 0.10 * Math.sin(t * 0.72 + ph * 2.0);
-    var wag = 0.36 + Math.min(speed / 95, 1.05) + stroke * 0.8;
+    var wag = 0.36 + Math.min(speed / 95, 1.05) + stroke * 0.8 + dance * 0.35;
     if (wag < 0.30) wag = 0.30;
     if (wag > 1.40) wag = 1.40;
+
+    /* 冲刺强度：平时 0，突然窜出去（速度 > 74）时拉到 1，身体被水流拉长 */
+    var dash = U.clamp((speed - 74) / 42, 0, 1);
 
     var tilt = U.clamp(f.vy / 140, -0.45, 0.45) + Math.sin(t * 1.15 + ph * 0.9) * 0.025;
     var roll = Math.sin(t * 0.86 + ph * 1.3) * 0.05 * (st.roll || 1) +
         Math.sin(t * 0.47 + ph * 0.6) * 0.018 * (st.roll || 1) +
-        turnAmt * 0.13 * turnSign;
+        turnAmt * 0.13 * turnSign +
+        Math.sin(t * 5.6 + ph) * 0.20 * dance;
 
     ctx.save();
-    /* 悬停时也有一点前后轻晃（只改绘制位置，不干扰点击坐标） */
-    var driftX = Math.sin(t * 0.55 + ph * 1.4) * L * 0.028;
-    ctx.translate(f.x + driftX, f.y + bob);
+    /* 悬停时也有一点前后轻晃；撒欢时走一个小圆圈（只改绘制位置，不干扰点击坐标） */
+    var driftX = Math.sin(t * 0.55 + ph * 1.4) * L * 0.028 + Math.cos(t * 5.0 + ph) * L * 0.055 * dance;
+    var danceY = Math.sin(t * 6.4 + ph) * L * 0.055 * dance;
+    ctx.translate(f.x + driftX, f.y + bob + danceY);
     art.draw(ctx, {
         speciesId: f.speciesId,
         L: L,
@@ -469,6 +582,8 @@ function drawOne(ctx, f, t) {
         /* 慢摇：和摆尾、呼吸的频率错开，幅度由物种决定 */
         roll: roll,
         wag: wag,
+        dash: dash,
+        dance: dance,
         /* 转身时把尾巴向内侧甩一下，别像贴纸直接翻面 */
         turn: turnAmt * turnSign,
         belly: f.belly || 0,
@@ -482,6 +597,10 @@ function drawOne(ctx, f, t) {
     ctx.restore();
 
     drawSheen(ctx, f, L, dir, st, bob, t, ph, tilt);
+
+    /* 撒欢星星 / 饥饿汗珠 */
+    drawDanceFx(ctx, f, L, dir, bob, t, ph, dance);
+    if (hungry) drawHungryDrop(ctx, f, L, dir, bob, t, ph);
 
     /* 吃到东西时嘴边飘出小爱心 */
     if (eatT >= 0 && eatT < 0.85) drawEatHearts(ctx, f, L, dir, bob, eatT);

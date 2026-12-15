@@ -331,7 +331,7 @@ test('买卵：随机开出该品质的鱼，且带品质与名字', function ()
     assert(r.species && r.species.name, '应返回物种信息');
     assert(r.species.rarity === 'R', '买 R 卵不该开出 ' + r.species.rarity);
     assert(s.fish.length === 1, '应入缸一条');
-    assert(fishLib.all.length === 11, '应有 11 条鱼种（含彩蛋小鲨鱼与传奇金鲤鱼）');
+    assert(fishLib.all.length === 14, '应有 14 条鱼种（含彩蛋小鲨鱼与传奇金鲤鱼）');
 
     /* 每条鱼都要有专属外形参数，否则会退化成小金鱼，缸里看着像同一种 */
     var art = require('../render/fishart.js');
