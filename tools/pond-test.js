@@ -759,6 +759,65 @@ test('触摸：长按到没钱自动停手', function () {
     return '2 个 · 余 5';
 });
 
+/* ---------------- 一键捕捞成鱼（M17） ---------------- */
+
+test('一键捕捞：只捞当前缸的成鱼，鱼苗/幼鱼和别的缸不动', function () {
+    var s = fresh();
+    s.fish = [];
+    s.caught = [];
+    s.tankCount = 2;
+    s.activeTank = 0;
+    var a1 = fishLib.create(cfg.species[0].id, { growth: 100, tank: 0 });
+    var a2 = fishLib.create(cfg.species[1].id, { growth: 100, tank: 0 });
+    var juv = fishLib.create(cfg.species[0].id, { growth: 50, tank: 0 });
+    var fry = fishLib.create(cfg.species[0].id, { growth: 10, tank: 0 });
+    var other = fishLib.create(cfg.species[0].id, { growth: 100, tank: 1 });
+    s.fish = [a1, juv, a2, fry, other];
+    s.view.selFish = a1.id;
+
+    var n0 = pond.adultCountOf(s);
+    var r = pond.dumpAdultsToBag(s);
+
+    assert(n0 === 2, '当前缸成鱼应 2 条，实际 ' + n0);
+    assert(r.ok && r.count === 2, '应捞 2 条，实际 ' + r.count);
+    assert(s.fish.length === 3, '缸里应剩 3 条，实际 ' + s.fish.length);
+    assert(s.fish.indexOf(a1) < 0 && s.fish.indexOf(a2) < 0, '两条成鱼应离开鱼缸');
+    assert(s.fish.indexOf(juv) >= 0 && s.fish.indexOf(fry) >= 0 && s.fish.indexOf(other) >= 0,
+        '幼鱼/鱼苗/别的缸的鱼应留下');
+    assert(s.caught.length === 2 && s.caught[0] === a1 && s.caught[1] === a2,
+        '仓库应按原顺序收到 2 条');
+    assert(s.view.selFish === '', '被捞走的选中成鱼应清掉选中');
+    assert(a1.tank === 0 && a1.x === 0 && a1.y === 0, '进仓库后应清掉位置');
+    assert(pond.adultCountOf(s) === 0, '捞完后当前缸应没有成鱼');
+    return '成鱼 2 → 仓库 · 留 3';
+});
+
+test('一键捕捞：没有成鱼时返回失败、不动鱼', function () {
+    var s = fresh();
+    s.fish = [];
+    s.caught = [];
+    s.fish.push(fishLib.create(cfg.species[0].id, { growth: 99, tank: 0 }));
+    var r = pond.dumpAdultsToBag(s);
+    assert(!r.ok && r.count === 0, '没有成鱼应返回 ok:false');
+    assert(s.fish.length === 1 && s.caught.length === 0, '鱼和仓库都不该变');
+    return 'ok=false';
+});
+
+test('鱼缸动作按钮布局：两枚都在鱼缸内、互不重叠、不压底栏和提示条', function () {
+    var a = L.actBtnRect(0);
+    var b = L.actBtnRect(1);
+    function noOverlap(r1, r2) {
+        return r1.x + r1.w <= r2.x || r2.x + r2.w <= r1.x ||
+            r1.y + r1.h <= r2.y || r2.y + r2.h <= r1.y;
+    }
+    assert(noOverlap(a, b), '两枚悬浮按钮不应重叠');
+    assert(a.x >= C.FRAME_X && b.x + b.w <= C.W - C.FRAME_X, '按钮应留在鱼缸玻璃内');
+    assert(a.y >= C.TANK_TOP + 6 && a.y + a.h < C.TANK_TOP + 80, '按钮应贴近鱼缸顶部');
+    assert(noOverlap(a, L.STORE_BTN) && noOverlap(b, L.SYS_BTN), '不应压到底栏按钮');
+    assert(a.w >= 90 && b.w >= 60, '按钮宽度应容得下文字');
+    return 'x=' + a.x + ' / ' + b.x + ' · y=' + a.y + ' · h=' + a.h;
+});
+
 /* ---------------- 汇总 ---------------- */
 console.log('');
 console.log('鱼塘 / 仓库专项测试');

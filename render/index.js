@@ -96,6 +96,8 @@ function draw(state, session, dt) {
     diag.guard('topbar', function () { hud.drawTopBar(ctx, state); });
     diag.guard('tanktabs', function () { hud.drawTankTabs(ctx, state); });
     diag.guard('buttons', function () { hud.drawButtons(ctx); });
+    /* 鱼缸右上角的悬浮动作按钮：一键捕捞 / 繁育（M17） */
+    diag.guard('actions', function () { hud.drawActionButtons(ctx, state); });
     /* 选中鱼的信息卡：屏幕坐标，压在按钮之上、面板之下。
      * 面板一开始升起（even 一点）就收起来，避免和半透明的面板叠在一起。 */
     diag.guard('fishcard', function () {

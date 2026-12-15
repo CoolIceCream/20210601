@@ -14,6 +14,7 @@ var U = require('./util.js');
 var L = require('../ui/layout.js');
 var wallet = require('../core/wallet.js');
 var storage = require('../core/storage.js');
+var pondCore = require('../core/pond.js');
 var Th = require('./theme.js');
 var itemArt = require('./itemart.js');
 var fishArt = require('./fishart.js');
@@ -417,6 +418,103 @@ function drawButtons(ctx) {
     }
 }
 
+/* ---------------- 鱼缸内悬浮动作按钮（M17） ----------------
+ * 右上角并排两枚糖果胶囊：一键捕捞 / 繁育。
+ * 和底部五枚徽章同一套语言：奶白描边 + 糖果色渐变 + 白字棕描边。 */
+
+var ACT_STYLES = [
+    /* 一键捕捞 · 蜜橘黄 */
+    { top: '#ffd36b', bottom: '#ff9838', deep: '#c2611a' },
+    /* 繁育 · 珊瑚粉 */
+    { top: '#ffb3c4', bottom: '#ff7b96', deep: '#b5466a' }
+];
+
+function drawHeartIcon(ctx, cx, cy, s, color) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.72);
+    ctx.bezierCurveTo(cx - s * 1.25, cy - s * 0.05, cx - s * 0.70, cy - s * 1.05, cx, cy - s * 0.36);
+    ctx.bezierCurveTo(cx + s * 0.70, cy - s * 1.05, cx + s * 1.25, cy - s * 0.05, cx, cy + s * 0.72);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    /* 左上一点奶油高光，心形才不扁 */
+    ctx.beginPath();
+    U.ellipse(ctx, cx - s * 0.38, cy - s * 0.34, s * 0.22, s * 0.13, -0.6);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fill();
+}
+
+function drawActionButton(ctx, k, r, o, badge, t) {
+    var col = ACT_STYLES[k];
+    var cy = r.y + r.h / 2 - 1;
+    var on = o.on;
+
+    ctx.save();
+    if (!on) ctx.globalAlpha = 0.82;
+
+    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: on ? col.top : TT.greyTop,
+        bottom: on ? col.bottom : TT.greyBottom,
+        deep: on ? col.deep : TT.greyDeep,
+        r: r.h / 2,
+        depth: 3,
+        ink: on ? TT.ink : 'rgba(90,59,49,0.34)',
+        lw: 2.2,
+        gloss: on
+    });
+
+    /* 图标：白色，和底部五枚按钮的白色图标同族 */
+    var iconCol = on ? '#fffdf6' : 'rgba(120,100,88,0.62)';
+    if (k === 0) {
+        /* 小鱼尾巴向左伸到 -2.0s，圆心往右挪一点才居中 */
+        drawFishIcon(ctx, r.x + 22, cy, 5.2, iconCol);
+    } else {
+        drawHeartIcon(ctx, r.x + 19, cy, 7.4, iconCol);
+    }
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 12px ' + TT.font;
+    ctx.lineJoin = 'round';
+    var tx = r.x + (k === 0 ? 34 : 30);
+    var ty = r.y + r.h / 2 + 0.5;
+    if (on) {
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(60,36,26,0.72)';
+        ctx.strokeText(o.label, tx, ty);
+        ctx.fillStyle = TT.textOnDark;
+    } else {
+        ctx.fillStyle = TT.textSoft;
+    }
+    ctx.fillText(o.label, tx, ty);
+
+    /* 成鱼数量角标：只在有货时出现，轻轻呼吸 */
+    if (badge > 0) {
+        var bx = r.x + r.w - 4;
+        var by = r.y + 3;
+        var br = 9 + Math.sin(t * 4) * 0.6;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, 6.2832);
+        ctx.fillStyle = TT.vermilion;
+        ctx.fill();
+        ctx.strokeStyle = '#fffdf6';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = '800 10px ' + TT.font;
+        ctx.fillStyle = '#fffdf6';
+        ctx.fillText(badge > 99 ? '99+' : String(badge), bx, by + 0.5);
+    }
+    ctx.restore();
+}
+
+function drawActionButtons(ctx, state) {
+    var n = pondCore.adultCountOf(state);
+    var t = state.t || 0;
+    drawActionButton(ctx, 0, L.actBtnRect(0), { label: '一键捕捞', on: n > 0 }, n, t);
+    drawActionButton(ctx, 1, L.actBtnRect(1), { label: '繁育', on: true }, 0, t);
+}
+
 /* ---------------- 其它 ---------------- */
 
 function drawFloaters(ctx, state) {
@@ -454,7 +552,8 @@ function drawHint(ctx, state) {
      * 做成一张浮在水里的半透明小卡片，和底部按钮是同一套语言 */
     var tw = ctx.measureText(txt).width;
     var bw = tw + 34;
-    var by = C.TANK_TOP + 26;
+    /* M17 起水面右上角放了悬浮动作按钮，提示条往下让一行 */
+    var by = C.TANK_TOP + 62;
 
     Th.jelly(ctx, (W - bw) / 2, by, bw, 34, {
         top: 'rgba(255,250,240,0.94)',
@@ -533,6 +632,7 @@ module.exports = {
     drawTopBar: drawTopBar,
     drawTankTabs: drawTankTabs,
     drawButtons: drawButtons,
+    drawActionButtons: drawActionButtons,
     drawZoom: drawZoom,
     drawFloaters: drawFloaters,
     drawHint: drawHint,

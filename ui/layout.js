@@ -93,11 +93,34 @@ function fishCardBtnRect(k, count) {
     return { x: c.x + 14 + k * (bw + gap), y: c.y + c.h - 52, w: bw, h: 40 };
 }
 
+/* ---- 鱼缸内悬浮动作按钮（M17）----
+ * 鱼缸右上角并排两枚糖果胶囊：
+ *   0 = 一键捕捞（当前缸的成鱼一次全捞进仓库）
+ *   1 = 繁育（直接打开繁育浮层，不用先进仓库）
+ * 底部主栏仍是 5 个入口，不和它们抢位置。 */
+var ACT_BTN_H = 38;
+var ACT_BTN_Y = C.TANK_TOP + 12;
+var ACT_BTN_GAP = 8;
+var ACT_BTN_W0 = 104;   /* 一键捕捞 */
+var ACT_BTN_W1 = 70;    /* 繁育 */
+var ACT_BTN_RIGHT = W - 16;
+
+function actBtnRect(k) {
+    if (k === 0) {
+        return {
+            x: ACT_BTN_RIGHT - ACT_BTN_W1 - ACT_BTN_GAP - ACT_BTN_W0,
+            y: ACT_BTN_Y, w: ACT_BTN_W0, h: ACT_BTN_H
+        };
+    }
+    return { x: ACT_BTN_RIGHT - ACT_BTN_W1, y: ACT_BTN_Y, w: ACT_BTN_W1, h: ACT_BTN_H };
+}
+
 /* ---- 缸内缩放（M10 去按钮）----
  * 原来贴在玻璃右上角的 +/− 两枚按钮已经删掉：
  * 玻璃整块都还给鱼，缩放只靠双指捏合、平移只靠单指滑动、双击还原。
- * 这里只剩一个只读的倍率角标位置，用来在放大时提示当前倍率。 */
-var ZOOM_BADGE = { x: W - 60, y: C.TANK_TOP + 10, w: 46, h: 20 };
+ * 这里只剩一个只读的倍率角标位置，用来在放大时提示当前倍率。
+ * M17 起右上角让给悬浮动作按钮，角标挪到它们下面一行。 */
+var ZOOM_BADGE = { x: W - 60, y: C.TANK_TOP + 58, w: 46, h: 20 };
 
 /* ---- 顶部：玩家卡 + 两个资源条 ----
  * 左边一张卡：头像 + 缸名 + 鱼位进度；右边两条胶囊：鱼币、鱼数。
@@ -676,5 +699,12 @@ module.exports = {
     pickRowRect: pickRowRect,
     pickBtnRect: pickBtnRect,
     bagBreedRect: bagBreedRect,
-    BAG_BREED_W: BAG_BREED_W
+    BAG_BREED_W: BAG_BREED_W,
+
+    /* M17 鱼缸内悬浮动作按钮 */
+    ACT_BTN_H: ACT_BTN_H,
+    ACT_BTN_Y: ACT_BTN_Y,
+    ACT_BTN_W0: ACT_BTN_W0,
+    ACT_BTN_W1: ACT_BTN_W1,
+    actBtnRect: actBtnRect
 };

@@ -203,6 +203,57 @@ function dumpToBag(state, fishId) {
     };
 }
 
+/* ---------------- 一键捕捞成鱼（M17） ----------------
+ * 把当前鱼缸里的「成鱼」一次全捞进仓库鱼篓，鱼位立刻空出来。
+ * 只动当前缸（多缸时不会把别的缸也清空），鱼苗和幼鱼留在缸里继续长。
+ * 去处和单条「捞出到仓库」完全一致：之后可以在仓库批量卖出、繁育或再放回缸，
+ * 所以这里不直接卖鱼、也不碰鱼币 —— 一键只是省掉逐条点选。
+ */
+function isAdultFish(f) {
+    return fishLib.stageOf(f.growth) === 'adult';
+}
+
+function adultsOf(state) {
+    var act = state.activeTank || 0;
+    var out = [];
+    for (var i = 0; i < state.fish.length; i++) {
+        var f = state.fish[i];
+        if ((f.tank || 0) === act && isAdultFish(f)) out.push(f);
+    }
+    return out;
+}
+
+function adultCountOf(state) {
+    return adultsOf(state).length;
+}
+
+function dumpAdultsToBag(state) {
+    var act = state.activeTank || 0;
+    var keep = [];
+    var moved = [];
+    /* 顺序扫一遍：留下的按原顺序回填，捞走的按原顺序追加进仓库 */
+    for (var i = 0; i < state.fish.length; i++) {
+        var f = state.fish[i];
+        if ((f.tank || 0) === act && isAdultFish(f)) {
+            /* 仓库里的鱼没有位置概念，清掉坐标，再放回缸时由 ensurePlacement 重新摆 */
+            f.tank = 0;
+            f.x = 0;
+            f.y = 0;
+            state.caught.push(f);
+            moved.push(f);
+            if (state.view && state.view.selFish === f.id) state.view.selFish = '';
+        } else {
+            keep.push(f);
+        }
+    }
+    if (moved.length) {
+        /* 原地改同一个数组，外部持有的 state.fish 引用不会失效 */
+        state.fish.length = 0;
+        for (var k = 0; k < keep.length; k++) state.fish.push(keep[k]);
+    }
+    return { ok: moved.length > 0, count: moved.length, fish: moved, total: state.caught.length };
+}
+
 /* 仓库鱼 → 鱼缸：找得到空位才搬，找不到返回 full */
 function moveToTank(state, fishId) {
     var idx = -1;
@@ -330,6 +381,9 @@ module.exports = {
     breakOyster: breakOyster,
     sellPearl: sellPearl,
     dumpToBag: dumpToBag,
+    adultsOf: adultsOf,
+    adultCountOf: adultCountOf,
+    dumpAdultsToBag: dumpAdultsToBag,
     moveToTank: moveToTank,
     sellCaught: sellCaught,
     moveManyToTank: moveManyToTank,

@@ -136,6 +136,17 @@ function doDump(env, fishId) {
     env.session.showToast('捞出 ' + r.name + ' · 已放进仓库');
 }
 
+/* 鱼缸右上角「一键捕捞」：当前缸的成鱼一次全捞进仓库（不卖鱼、不动鱼币） */
+function doHarvestAdults(env) {
+    var r = pondCore.dumpAdultsToBag(env.state);
+    if (!r.ok) {
+        env.session.showToast('缸里还没有成鱼 · 养到 100% 再来');
+        return;
+    }
+    env.session.showToast('捕捞 ' + r.count + ' 条成鱼 · 已放进仓库');
+    if (env.saveNow) env.saveNow();
+}
+
 /* 信息卡上的「吞噬」：吃掉一条同族金鲤鱼，升一阶 */
 function doDevour(env, fishId) {
     var r = dragonCore.devour(env.state, fishId);
@@ -761,6 +772,17 @@ function tap(x, y, env) {
          * 极快连点时遇到过，这里直接吞掉动画中的点击。 */
         if (session.sheetOpen && session.sheetEase < 0.05) return;
         handleSheet(x, y, env);
+        return;
+    }
+
+    /* 5.5 鱼缸右上角悬浮按钮：一键捕捞成鱼 / 独立繁育入口（M17）
+     *      放在点鱼和撒食之前，点按钮不会被当成点水面或误选后面的鱼。 */
+    if (U.inRect(x, y, L.actBtnRect(0))) {
+        doHarvestAdults(env);
+        return;
+    }
+    if (U.inRect(x, y, L.actBtnRect(1))) {
+        openBreed(env);
         return;
     }
 

@@ -457,6 +457,72 @@ test('开宝箱全流程整帧渲染：每个阶段都不产生运行异常', fu
     return frames.length + ' 帧抽检 · 0 异常';
 });
 
+/* ---------------- 一键捕捞成鱼 + 独立繁育按钮（M17） ---------------- */
+
+test('悬浮按钮「一键捕捞」：当前缸成鱼一次进仓库，鱼币不变、不撒食', function () {
+    var env = setup();
+    var s = env.state;
+    s.fish = [];
+    s.caught = [];
+    var ad = fishLib.create('gold_fish', { growth: 100, tank: 0 });
+    var ad2 = fishLib.create('blue_zebra', { growth: 100, tank: 0 });
+    var juv = fishLib.create('gold_fish', { growth: 40, tank: 0 });
+    s.fish.push(ad, ad2, juv);
+    sim.ensurePlacement(s, vp);
+    var coins = s.coins.fish;
+    var b = btnCenter(L.actBtnRect(0));
+    touch.tap(b.x, b.y, env);
+
+    assert(s.fish.length === 1 && s.fish[0] === juv, '缸里应只剩幼鱼，实际 ' + s.fish.length);
+    assert(s.caught.length === 2, '仓库应收到 2 条成鱼，实际 ' + s.caught.length);
+    assert(s.coins.fish === coins, '捕捞不是卖鱼，鱼币不该变');
+    assert(session.toast && session.toast.text.indexOf('捕捞 2 条') >= 0,
+        '应提示捕捞 2 条，实际 ' + (session.toast && session.toast.text));
+    assert(s.foods.length === 0, '点按钮不该顺手撒食');
+    assert(session.sheetOpen === false && session.breedOpen === false, '不该打开面板或繁育浮层');
+    assert(s.view.selFish === '', '不该选中后面的鱼');
+    return session.toast.text;
+});
+
+test('悬浮按钮「一键捕捞」：没有成鱼时只提示，不动鱼', function () {
+    var env = setup();
+    var s = env.state;
+    var before = s.fish.length;
+    var b = btnCenter(L.actBtnRect(0));
+    touch.tap(b.x, b.y, env);
+
+    assert(s.fish.length === before && s.caught.length === 0, '没有成鱼时不应搬鱼');
+    assert(session.toast && session.toast.text.indexOf('还没有成鱼') >= 0,
+        '应提示还没有成鱼，实际 ' + (session.toast && session.toast.text));
+    return session.toast.text;
+});
+
+test('悬浮按钮「繁育」：不进仓库也能直接打开繁育浮层', function () {
+    var env = setup();
+    assert(session.sheetOpen === false, '前置条件：面板应关闭');
+    var b = btnCenter(L.actBtnRect(1));
+    touch.tap(b.x, b.y, env);
+
+    assert(session.breedOpen === true, '应直接打开繁育浮层');
+    assert(session.sheetOpen === false, '不该顺手打开仓库/商店面板');
+    assert(env.state.foods.length === 0, '点按钮不该撒食');
+    return 'breedOpen=true';
+});
+
+test('悬浮按钮整帧渲染：有成鱼角标时也 0 异常', function () {
+    var env = setup();
+    var renderer = require('../render/index.js');
+    var diag = require('../ui/diag.js');
+    env.state.fish[0].growth = 100;
+    sim.ensurePlacement(env.state, vp);
+    renderer.init(env.state);
+    diag.reset();
+    renderer.draw(env.state, session, 0.016);
+    renderer.draw(env.state, session, 0.016);
+    assert(diag.state.count === 0, '渲染异常：' + JSON.stringify(diag.state.kinds));
+    return '2 帧 · 0 异常';
+});
+
 /* ---------------- 汇总 ---------------- */
 
 function pad(s, n) {
