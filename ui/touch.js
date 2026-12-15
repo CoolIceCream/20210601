@@ -15,6 +15,7 @@ var sheetRender = require('../render/sheet.js');
 var debugPanel = require('./debug-panel.js');
 var shop = require('../core/shop.js');
 var pondCore = require('../core/pond.js');
+var sportsCore = require('../core/sports.js');
 var breedCore = require('../core/breed.js');
 var dragonCore = require('../core/dragon.js');
 var cloudsave = require('../core/cloudsave.js');
@@ -58,8 +59,19 @@ function buyBaitOnce(env) {
 /**
  * 按下：只有落在鱼饵购买键上才进入长按待命状态。
  * 手势层和测试都走这里，保证测的是同一条路。
+ *
+ * 小鱼运动会跳高阶段：按住屏幕任意位置（关闭键除外）= 开始蓄力。
  */
 function press(x, y, env) {
+    var sp = env && env.session && env.session.sports;
+    if (sp && sp.open) {
+        hold = null;
+        if (sp.phase === 'jump' && sp.meet && !U.inRect(x, y, L.sportsCloseRect())) {
+            sportsCore.jumpPress(sp.meet.events.jump);
+        }
+        return;
+    }
+
     var br = baitBuyRect(env.session, env.state);
     hold = (br && U.inRect(x, y, br))
         ? { ox: x, oy: y, x: x, y: y, at: platform.now(), last: 0, active: false, fired: false }
@@ -67,10 +79,23 @@ function press(x, y, env) {
 }
 
 /**
- * 抬手：返回 true 表示这次长按已经连买过，
- * 调用方应吞掉本次点击，避免又多买一个。
+ * 抬手：返回 true 表示这次长按已经连买过（或跳高松手起跳了），
+ * 调用方应吞掉本次点击，避免又多买一个 / 又被当成普通点击。
  */
-function release() {
+function release(env) {
+    var sp = env && env.session && env.session.sports;
+    if (sp && sp.open) {
+        hold = null;
+        if (sp.phase === 'jump' && sp.meet) {
+            var ev = sp.meet.events.jump;
+            if (ev && ev.holding) {
+                sportsCore.jumpRelease(ev);
+                return true;
+            }
+        }
+        return false;
+    }
+
     var fired = !!(hold && hold.fired);
     hold = null;
     return fired;
@@ -78,6 +103,11 @@ function release() {
 
 /* 每帧由 boot.js 的主循环调用，负责长按的计时与连发 */
 function step(env, dt) {
+    /* 小鱼运动会：动作阶段的实时步进（竞速/跳高/搏斗） */
+    if (env.session && env.session.sports && env.session.sports.open) {
+        sportsTick(env, dt);
+        return;
+    }
     if (!hold) return;
 
     var session = env.session;
@@ -251,8 +281,12 @@ function handleSheet(x, y, env) {
         }
     }
 
-    /* 鱼塘页：抛竿 */
+    /* 鱼塘页：抛竿 / 运动会入口 */
     if (session.sheetTab === 3) {
+        if (U.inRect(x, y, L.pondSportRect(ease))) {
+            openSports(env);
+            return;
+        }
         if (U.inRect(x, y, L.pondCastRect(ease))) {
             /* 连点冷却：cd 内直接吞掉，避免一划手指连钓十次 */
             var cd = ((cfg.pond.castCooldown || 0.5) * 1000);
@@ -663,6 +697,249 @@ function handleBreed(x, y, env) {
     if (!U.inRect(x, y, L.breedCardRect())) session.breedOpen = false;
 }
 
+/* ---------------- 小鱼运动会浮层 ----------------
+ * 五个阶段：
+ *   lineup                  选鱼 + 给三项各指派一条
+ *   race / jump / grapple   比赛进行中：连点冲刺 / 按住蓄力松手 / 连点拔河
+ *   eventEnd                单项名次卡 → 下一项
+ *   meetEnd                 总成绩 + 奖励
+ * 逻辑全在 core/sports.js，渲染在 render/sports.js；这里只做路由、
+ * 实时步进（sportsTick，由主循环调）和结算落盘。 */
+
+var SPEVENTS = cfg.sports.events;
+
+/** 打开运动会浮层：从鱼塘按钮进来，总是先到报名页 */
+function openSports(env) {
+    var state = env.state;
+    sportsCore.ensureDay(state, Date.now());
+    env.session.sports = {
+        open: true,
+        phase: 'lineup',
+        eventIdx: 0,
+        page: 0,
+        pick: { race: '', jump: '', grapple: '' },
+        meet: null,
+        idx: 0,
+        endWait: 0
+    };
+}
+
+/** 当前阶段对应的比赛事件对象（race / jump / grapple） */
+function sportsEvOf(sp) {
+    if (!sp || !sp.meet || !sp.phase) return null;
+    return sp.meet.events[sp.phase] || null;
+}
+
+/** 总成绩页「再来一场」：回报名页，保留上次阵容（已不在仓库的鱼自动清掉） */
+function sportsBackToLineup(env) {
+    var sp = env.session.sports;
+    var state = env.state;
+    if (!sp) return;
+    sp.meet = null;
+    sp.phase = 'lineup';
+    sp.idx = 0;
+    sp.eventIdx = 0;
+    sp.page = 0;
+    sp.endWait = 0;
+    for (var i = 0; i < SPEVENTS.length; i++) {
+        var fid = sp.pick[SPEVENTS[i].id];
+        if (fid && !sportsCore.findCaught(state, fid)) sp.pick[SPEVENTS[i].id] = '';
+    }
+}
+
+/**
+ * 每帧推进比赛（主循环 → step → 这里）。
+ * 竞速 / 跳高 / 搏斗各自 step；分出结果后停一小会儿再切到名次卡，
+ * 让玩家看清冲线 / 落地 / 夺冠的那一下。搏斗半决赛结束是 roundEnd，
+ * 等玩家点「进入决赛 / 进入季军赛」，不自动跳。
+ */
+function sportsTick(env, dt) {
+    var sp = env.session && env.session.sports;
+    if (!sp || !sp.open || !sp.meet) return;
+    if (sp.phase !== 'race' && sp.phase !== 'jump' && sp.phase !== 'grapple') return;
+    var ev = sportsEvOf(sp);
+    if (!ev) return;
+
+    if (!ev.over) {
+        if (sp.phase === 'race') sportsCore.raceStep(ev, dt);
+        else if (sp.phase === 'jump') sportsCore.jumpStep(ev, dt);
+        else sportsCore.grappleStep(ev, dt);
+
+        if (!ev.over) return;
+        sp.endWait = sp.phase === 'jump' ? 0.75 : 0.9;
+        return;
+    }
+    if (sp.phase === 'grapple' && ev.phase === 'roundEnd') return;
+    if (sp.endWait > 0) {
+        sp.endWait -= dt;
+        return;
+    }
+    sp.phase = 'eventEnd';
+}
+
+/** 报名页点击：项目卡切换 / 翻页 / 点鱼指派 / 自动推荐 / 开始 */
+function sportsLineupTap(x, y, env) {
+    var session = env.session;
+    var state = env.state;
+    var sp = session.sports;
+
+    for (var k = 0; k < SPEVENTS.length; k++) {
+        if (U.inRect(x, y, L.sportsEventCardRect(k))) {
+            sp.eventIdx = k;
+            return;
+        }
+    }
+
+    var list = sportsCore.candidates(state);
+    var pageCount = Math.max(1, Math.ceil(list.length / L.SP_PER_PAGE));
+    if (sp.page >= pageCount) sp.page = pageCount - 1;
+    if (sp.page < 0) sp.page = 0;
+    if (U.inRect(x, y, L.sportsPickerPrevRect())) {
+        if (sp.page > 0) sp.page -= 1;
+        return;
+    }
+    if (U.inRect(x, y, L.sportsPickerNextRect())) {
+        if (sp.page < pageCount - 1) sp.page += 1;
+        return;
+    }
+
+    /* 鱼格：点空位 = 指派，点已选中的同一条 = 换下，
+     * 点到已上别的项目的鱼 = 两项互换（当前项目的鱼挪过去） */
+    var base = sp.page * L.SP_PER_PAGE;
+    for (var i = 0; i < L.SP_PER_PAGE; i++) {
+        var idx = base + i;
+        if (idx >= list.length) break;
+        if (!U.inRect(x, y, L.sportsPickCellRect(i))) continue;
+        var fid = list[idx].id;
+        var curEv = SPEVENTS[sp.eventIdx];
+        var cur = sp.pick[curEv.id] || '';
+        if (cur === fid) {
+            sp.pick[curEv.id] = '';
+            return;
+        }
+        var otherId = '';
+        for (var e = 0; e < SPEVENTS.length; e++) {
+            if (SPEVENTS[e].id !== curEv.id && sp.pick[SPEVENTS[e].id] === fid) otherId = SPEVENTS[e].id;
+        }
+        sp.pick[curEv.id] = fid;
+        if (otherId) sp.pick[otherId] = cur;
+        return;
+    }
+
+    if (U.inRect(x, y, L.sportsAutoBtnRect())) {
+        var best = sportsCore.autoPick(state);
+        if (!best) {
+            session.showToast('仓库里至少要有 3 条鱼才能参赛');
+            return;
+        }
+        sp.pick = best;
+        session.showToast('已按三项战力自动排好阵容');
+        return;
+    }
+
+    if (U.inRect(x, y, L.sportsStartBtnRect())) {
+        var v = sportsCore.validateLineup(state, sp.pick);
+        if (!v.ok) {
+            if (v.reason === 'empty') session.showToast('三项都要选鱼才能开始');
+            else if (v.reason === 'dup') session.showToast('同一条鱼不能参加两项');
+            else session.showToast('有鱼已经不在仓库了，重新选一条');
+            return;
+        }
+        if (sportsCore.attemptsLeft(state, Date.now()) <= 0) {
+            session.showToast('今日次数已用完，明天再来');
+            return;
+        }
+        var made = sportsCore.createMeet(state, sp.pick);
+        if (!made.ok) {
+            session.showToast('报名失败，请重新选鱼');
+            return;
+        }
+        sportsCore.consumeAttempt(state, Date.now());
+        sp.meet = made.meet;
+        sp.idx = 0;
+        sp.phase = 'race';
+        sp.endWait = 0;
+        if (env.saveNow) env.saveNow();
+        return;
+    }
+}
+
+/** 运动会浮层点击总入口（tap 路由到这里） */
+function handleSports(x, y, env) {
+    var session = env.session;
+    var sp = session.sports;
+    if (!sp || !sp.open) return;
+
+    /* 右上角关闭：任意阶段都能退出（次数已在开始时扣掉） */
+    if (U.inRect(x, y, L.sportsCloseRect())) {
+        session.sports = null;
+        return;
+    }
+
+    if (sp.phase === 'lineup') {
+        sportsLineupTap(x, y, env);
+        return;
+    }
+
+    if (sp.phase === 'race') {
+        var rev = sp.meet && sp.meet.events.race;
+        if (!rev) return;
+        if (rev.over) { sp.endWait = 0; return; }
+        sportsCore.raceTap(rev);
+        return;
+    }
+
+    if (sp.phase === 'jump') {
+        /* 按住 / 松手走 press() / release()；能走到 tap 说明不是蓄力按住，
+         * 只在结果停顿时点一下直接看成绩、飞行中跳过动画 */
+        var jev = sp.meet && sp.meet.events.jump;
+        if (!jev) return;
+        if (jev.over) { sp.endWait = 0; return; }
+        if (jev.flying) jev.flyT = 999;
+        return;
+    }
+
+    if (sp.phase === 'grapple') {
+        var gev = sp.meet && sp.meet.events.grapple;
+        if (!gev) return;
+        if (gev.over) { sp.endWait = 0; return; }
+        if (gev.phase === 'roundEnd') {
+            if (gev.round === 'semi') sportsCore.grappleBeginNext(gev);
+            return;
+        }
+        sportsCore.grappleTap(gev);
+        return;
+    }
+
+    if (sp.phase === 'eventEnd') {
+        if (!U.inRect(x, y, L.sportsEventEndBtnRect())) return;
+        var me = sp.meet;
+        if (!me) return;
+        if (sp.idx < me.order.length - 1) {
+            sp.idx += 1;
+            sp.phase = me.order[sp.idx];
+            sp.endWait = 0;
+            if (env.saveNow) env.saveNow();
+            return;
+        }
+        /* 三项都打完了：结算发奖（只能结一次，内部有 settled 保护） */
+        var res = sportsCore.settle(env.state, me, Date.now());
+        if (res && env.saveNow) env.saveNow();
+        sp.phase = 'meetEnd';
+        return;
+    }
+
+    if (sp.phase === 'meetEnd') {
+        if (U.inRect(x, y, L.sportsMeetEndBtnRect(0))) {
+            sportsBackToLineup(env);
+            return;
+        }
+        if (U.inRect(x, y, L.sportsMeetEndBtnRect(1))) {
+            session.sports = null;
+        }
+    }
+}
+
 function tap(x, y, env) {
     var session = env.session;
     var state = env.state;
@@ -697,6 +974,12 @@ function tap(x, y, env) {
     /* 1.6 繁育浮层：盖在面板之上，进来之后先吃点击 */
     if (session.breedOpen) {
         handleBreed(x, y, env);
+        return;
+    }
+
+    /* 1.7 小鱼运动会浮层：同样盖在面板之上 */
+    if (session.sports && session.sports.open) {
+        handleSports(x, y, env);
         return;
     }
 
@@ -888,8 +1171,8 @@ function attach(env) {
             return;
         }
 
-        /* 长按连买已经出过手：这次抬手不再当成一次点击，避免多买一个 */
-        if (release()) {
+        /* 长按连买已经出过手 / 跳高松手起跳：这次抬手不再当成一次点击 */
+        if (release(env)) {
             pending = null;
             drag = null;
             return;
@@ -930,5 +1213,19 @@ module.exports = {
     tap: tap,
     step: step,
     press: press,
-    release: release
+    release: release,
+    openSports: openSports,
+    handleSports: handleSports
 };
+
+/* 浏览器预览/截图壳用：把运动会入口挂到 window（小游戏里没有 window，不影响线上） */
+if (typeof window !== 'undefined') {
+    window.__sports = {
+        open: openSports,
+        tap: handleSports,
+        press: press,
+        release: release,
+        step: step,
+        core: sportsCore
+    };
+}

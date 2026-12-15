@@ -40,6 +40,22 @@ function packFish(f) {
     };
 }
 
+function packSports(sp) {
+    sp = sp || {};
+    var m = sp.medals || {};
+    return {
+        day: Math.max(0, Math.floor(sp.day || 0)),
+        count: Math.max(0, Math.floor(sp.count || 0)),
+        best: Math.max(0, Math.floor(sp.best || 0)),
+        total: Math.max(0, Math.floor(sp.total || 0)),
+        medals: {
+            gold: Math.max(0, Math.floor(m.gold || 0)),
+            silver: Math.max(0, Math.floor(m.silver || 0)),
+            bronze: Math.max(0, Math.floor(m.bronze || 0))
+        }
+    };
+}
+
 function serialize(state) {
     return {
         v: cfg.saveVersion,
@@ -70,6 +86,9 @@ function serialize(state) {
         },
         /* 仓库里的鱼还没进缸，不存坐标，放进去时由 ensurePlacement 兜底 */
         caught: (state.caught || []).map(packFish),
+
+        /* 0.30.0 小鱼运动会：今日次数 / 最佳成绩 / 奖牌 */
+        sports: packSports(state.sports),
 
         fish: state.fish.map(function (f) {
             return {
@@ -172,6 +191,9 @@ function deserializeV2(raw) {
             bornAt: cf.b
         }));
     }
+
+    /* 0.30.0 小鱼运动会：老档没有这个字段，补默认值就等于迁移 */
+    s.sports = packSports(raw.sports);
 
     /* M12 繁育的旧容器：0.25.0 起鱼卵 / 培育栏位 / 培育缸都不再存在，
      * 老档里的蛋（含双生）和旧培育缸里的鱼苗一律转成鱼苗并入鱼篓，老玩家不丢子代。 */

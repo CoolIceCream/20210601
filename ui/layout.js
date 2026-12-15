@@ -187,11 +187,14 @@ var CODEX_TOP = 116;   /* 进度条在 88~108，卡片从 116 起，留出间距
 var CODEX_ROWS = Math.ceil(cfg.species.length / CODEX_COLS);
 
 /* ---- M9 鱼塘页（第 4 个页签）----
- * 上半是池塘插图，下半是等级/鱼饵信息和一颗大「抛竿」按钮。 */
+ * 上半是池塘插图，下半是等级/鱼饵信息和两颗大按钮：
+ * 抛竿钓鱼 + 小鱼运动会（0.30.0）。 */
 var POND_TOP = 92;
 var POND_SCENE_H = 196;
 var POND_CAST_Y = POND_TOP + POND_SCENE_H + 58;
 var POND_CAST_H = 56;
+var POND_SPORT_Y = POND_CAST_Y + POND_CAST_H + 14;
+var POND_SPORT_H = 56;
 
 /* ---- M15 仓库页（第 5 个页签）----
  * 两个子页（道具 / 鱼）共用一套版式，照参考游戏改的：
@@ -268,7 +271,7 @@ var BOTTOM_PAD = 72;
 var itemsBottom = ITEM_TOP + cfg.items.length * (ITEM_H + ITEM_GAP) - ITEM_GAP;
 var eggsBottom = EGG_TOP + EGG_ROWS * (EGG_H + EGG_GAP) - EGG_GAP;
 var codexBottom = CODEX_TOP + CODEX_ROWS * (CODEX_CARD_H + CODEX_GAP) - CODEX_GAP;
-var pondBottom = POND_CAST_Y + POND_CAST_H;
+var pondBottom = POND_SPORT_Y + POND_SPORT_H;
 var bagBottom = BAG_DETAIL_Y + BAG_DETAIL_H;
 
 var SHEET_H = Math.min(H * 0.9,
@@ -367,6 +370,145 @@ function pondSceneRect(ease) {
 function pondCastRect(ease) {
     var top = sheetTop(ease);
     return { x: 16, y: top + POND_CAST_Y, w: W - 32, h: POND_CAST_H };
+}
+
+function pondSportRect(ease) {
+    var top = sheetTop(ease);
+    return { x: 16, y: top + POND_SPORT_Y, w: W - 32, h: POND_SPORT_H };
+}
+
+/* ---- 0.30.0 小鱼运动会（全屏浮层）----
+ * 浮层盖在商店面板之上，所有命中区仍集中在 layout，
+ * 渲染（render/sports.js）与触摸（ui/touch.js）共用这一份坐标。
+ * 浮层内部分 5 个阶段：
+ *   lineup   选鱼 + 分配 3 个项目
+ *   race / jump / grapple  三项比赛进行中
+ *   eventEnd 单项名次卡
+ *   meetEnd  总成绩 + 奖励
+ */
+var SP_TOP = C.SB + 12;
+var SP_SAFE = Math.min(C.SAFE_BOTTOM || 0, 16);
+var SP_BOTTOM = H - 18 - SP_SAFE;
+var SP_EVENT_Y = SP_TOP + 46;
+
+function sportsCloseRect() {
+    return { x: W - 52, y: SP_TOP, w: 36, h: 36 };
+}
+
+/* --- 报名页：3 个项目卡 + 鱼格 + 底部按钮 --- */
+var SP_EV_Y = SP_TOP + 48;
+var SP_EV_H = 62;
+var SP_EV_GAP = 8;
+
+function sportsEventCardRect(k) {
+    return { x: 14, y: SP_EV_Y + k * (SP_EV_H + SP_EV_GAP), w: W - 28, h: SP_EV_H };
+}
+
+var SP_PICKER_Y = SP_EV_Y + 3 * SP_EV_H + 2 * SP_EV_GAP + 14;
+var SP_GRID_Y = SP_PICKER_Y + 30;
+var SP_CELL_GAP = 8;
+var SP_COLS = 4;
+var SP_CELL_W = (W - 28 - SP_CELL_GAP * (SP_COLS - 1)) / SP_COLS;
+var SP_BTN_H = 54;
+var SP_BTN_Y = SP_BOTTOM - SP_BTN_H;
+/* 底部操作条上方留 80 给提示卡；剩余高度给鱼格（高屏 3 行、矮屏 2 行） */
+var SP_GRID_ROOM = SP_BTN_Y - 14 - 80 - 10 - SP_GRID_Y;
+var SP_GRID_ROWS = SP_GRID_ROOM >= (3 * 74 + 16) ? 3 : 2;
+var SP_CELL_H = Math.max(64, Math.min(88,
+    (SP_GRID_ROOM - (SP_GRID_ROWS - 1) * SP_CELL_GAP) / SP_GRID_ROWS));
+SP_CELL_H = Math.min(SP_CELL_H, SP_CELL_W * 1.06);
+var SP_PER_PAGE = SP_COLS * SP_GRID_ROWS;
+var SP_GRID_H = SP_GRID_ROWS * SP_CELL_H + (SP_GRID_ROWS - 1) * SP_CELL_GAP;
+
+function sportsPickCellRect(i) {
+    var col = i % SP_COLS;
+    var row = Math.floor(i / SP_COLS);
+    return {
+        x: 14 + col * (SP_CELL_W + SP_CELL_GAP),
+        y: SP_GRID_Y + row * (SP_CELL_H + SP_CELL_GAP),
+        w: SP_CELL_W,
+        h: SP_CELL_H
+    };
+}
+
+function sportsPickerPrevRect() {
+    return { x: W - 106, y: SP_PICKER_Y, w: 26, h: 26 };
+}
+function sportsPickerNextRect() {
+    return { x: W - 40, y: SP_PICKER_Y, w: 26, h: 26 };
+}
+function sportsHintRect() {
+    return { x: 14, y: SP_GRID_Y + SP_GRID_H + 10, w: W - 28, h: 68 };
+}
+function sportsAutoBtnRect() {
+    return { x: 14, y: SP_BTN_Y, w: 112, h: SP_BTN_H };
+}
+function sportsStartBtnRect() {
+    var a = sportsAutoBtnRect();
+    return { x: a.x + a.w + 10, y: a.y, w: W - 28 - a.w - 10, h: SP_BTN_H };
+}
+
+/* --- 三项比赛场地 ---
+ * 高屏把场地尽量拉大（泳池 / 龙门 / 擂台更有气势），操作板吃剩下的高度；
+ * 矮屏（667 一类）按比例收缩，保证操作板至少还有 110~190。 */
+var SP_AREA = SP_BOTTOM - SP_EVENT_Y;
+function sportsRacePoolRect() {
+    var h = Math.min(390, Math.max(230, Math.round(SP_AREA * 0.50)));
+    return { x: 14, y: SP_EVENT_Y, w: W - 28, h: h };
+}
+function sportsPadRect() {
+    var p = sportsRacePoolRect();
+    var y = p.y + p.h + 14;
+    return { x: 14, y: y, w: W - 28, h: Math.max(120, SP_BOTTOM - y) };
+}
+
+function sportsJumpArenaRect() {
+    var h = Math.min(380, Math.max(210, Math.round(SP_AREA * 0.48)));
+    return { x: 14, y: SP_EVENT_Y, w: W - 28, h: h };
+}
+function sportsJumpBoardRect() {
+    var a = sportsJumpArenaRect();
+    return { x: 14, y: a.y + a.h + 8, w: W - 28, h: 124 };
+}
+function sportsJumpPadRect() {
+    var b = sportsJumpBoardRect();
+    var y = b.y + b.h + 10;
+    return { x: 14, y: y, w: W - 28, h: Math.max(110, SP_BOTTOM - y) };
+}
+
+function sportsGrappleBracketRect() {
+    return { x: 14, y: SP_EVENT_Y, w: W - 28, h: 84 };
+}
+function sportsGrappleArenaRect() {
+    var h = Math.min(290, Math.max(190, Math.round(SP_AREA * 0.36)));
+    return { x: 14, y: SP_EVENT_Y + 92, w: W - 28, h: h };
+}
+function sportsGrapplePadRect() {
+    var a = sportsGrappleArenaRect();
+    var y = a.y + a.h + 10;
+    return { x: 14, y: y, w: W - 28, h: Math.max(110, SP_BOTTOM - y) };
+}
+
+/* --- 结算卡 --- */
+function sportsEventEndCardRect() {
+    var w = W - 56;
+    var h = 372;
+    return { x: (W - w) / 2, y: Math.max(SP_TOP + 40, Math.round((H - h) / 2 - 10)), w: w, h: h };
+}
+function sportsEventEndBtnRect() {
+    var c = sportsEventEndCardRect();
+    return { x: c.x + 24, y: c.y + c.h - 64, w: c.w - 48, h: 46 };
+}
+function sportsMeetEndCardRect() {
+    var w = W - 48;
+    var h = Math.min(470, H - 170);
+    return { x: (W - w) / 2, y: Math.max(SP_TOP + 44, Math.round((H - h) / 2 - 10)), w: w, h: h };
+}
+function sportsMeetEndBtnRect(k) {
+    var c = sportsMeetEndCardRect();
+    var gap = 10;
+    var bw = (c.w - 40 - gap) / 2;
+    return { x: c.x + 16 + k * (bw + gap), y: c.y + c.h - 60, w: bw, h: 44 };
 }
 
 /* ---- 仓库页：5 列网格（三个子页共用）---- */
@@ -645,6 +787,39 @@ module.exports = {
     POND_CAST_H: POND_CAST_H,
     pondSceneRect: pondSceneRect,
     pondCastRect: pondCastRect,
+    pondSportRect: pondSportRect,
+    POND_SPORT_Y: POND_SPORT_Y,
+    POND_SPORT_H: POND_SPORT_H,
+
+    /* 0.30.0 小鱼运动会 */
+    SP_TOP: SP_TOP,
+    SP_BOTTOM: SP_BOTTOM,
+    SP_EVENT_Y: SP_EVENT_Y,
+    SP_PER_PAGE: SP_PER_PAGE,
+    SP_GRID_ROWS: SP_GRID_ROWS,
+    SP_COLS: SP_COLS,
+    SP_CELL_W: SP_CELL_W,
+    SP_CELL_H: SP_CELL_H,
+    sportsCloseRect: sportsCloseRect,
+    sportsEventCardRect: sportsEventCardRect,
+    sportsPickCellRect: sportsPickCellRect,
+    sportsPickerPrevRect: sportsPickerPrevRect,
+    sportsPickerNextRect: sportsPickerNextRect,
+    sportsHintRect: sportsHintRect,
+    sportsAutoBtnRect: sportsAutoBtnRect,
+    sportsStartBtnRect: sportsStartBtnRect,
+    sportsRacePoolRect: sportsRacePoolRect,
+    sportsPadRect: sportsPadRect,
+    sportsJumpArenaRect: sportsJumpArenaRect,
+    sportsJumpBoardRect: sportsJumpBoardRect,
+    sportsJumpPadRect: sportsJumpPadRect,
+    sportsGrappleBracketRect: sportsGrappleBracketRect,
+    sportsGrappleArenaRect: sportsGrappleArenaRect,
+    sportsGrapplePadRect: sportsGrapplePadRect,
+    sportsEventEndCardRect: sportsEventEndCardRect,
+    sportsEventEndBtnRect: sportsEventEndBtnRect,
+    sportsMeetEndCardRect: sportsMeetEndCardRect,
+    sportsMeetEndBtnRect: sportsMeetEndBtnRect,
     BAG_TOP: BAG_TOP,
     BAG_SUB_H: BAG_SUB_H,
     BAG_SUB_W: BAG_SUB_W,

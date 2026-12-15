@@ -375,11 +375,27 @@ function drawPond(ctx, state, ease) {
     ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : TT.textSoft;
     ctx.fillText(on ? '消耗鱼饵 ×1' : '鱼饵不足 · 去商店买', b.x + b.w / 2, b.y + b.h / 2 + 13);
 
-    /* 概率小字 */
-    ctx.font = '600 11px ' + TT.font;
+    /* 概率小字：挪到信息行右侧，给下面的运动会按钮腾位置 */
+    ctx.textAlign = 'right';
+    ctx.font = '600 10px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
     ctx.fillText('约 ' + Math.round((1 - st.oysterRate) * 100) + '% 出鱼 · ' +
-        Math.round(st.oysterRate * 100) + '% 出珍珠贝', b.x + b.w / 2, b.y + b.h + 15);
+        Math.round(st.oysterRate * 100) + '% 出珍珠贝', W - 18, iy + 21);
+
+    /* 小鱼运动会入口（0.30.0）：糖果蓝按钮，和橙色抛竿按钮并排成上下两颗 */
+    var sr = L.pondSportRect(ease);
+    Th.jelly(ctx, sr.x, sr.y, sr.w, sr.h, {
+        top: '#9be6ff', bottom: '#4fb9ee', deep: 'rgba(12,80,140,0.28)',
+        r: 18, depth: 4, ink: '#5a3b31', lw: 2.6
+    });
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    Th.textOutlined(ctx, '小鱼运动会', sr.x + sr.w / 2, sr.y + sr.h / 2 - 8, 18,
+        '#fffdf6', '#2b6b85', 2.4);
+    ctx.font = '600 11px ' + TT.font;
+    ctx.fillStyle = 'rgba(255,255,255,0.94)';
+    var limitN = (cfg.sports && cfg.sports.dailyLimit) || 5;
+    ctx.fillText('选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', sr.x + sr.w / 2, sr.y + sr.h / 2 + 14);
 }
 
 /* ---------------- 仓库页（两子页：道具 / 鱼） ----------------

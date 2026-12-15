@@ -121,6 +121,7 @@ function start() {
             session.cloudOpen = false;
             session.bagSels = [];
             session.bagMode = false;
+            session.sports = null;
             view.reset();
             renderer.init(env.state);
             env.saveNow();
@@ -135,6 +136,7 @@ function start() {
             sim.seedBubbles(env.state, vp, 10 * screen.WORLD_SCREENS);
             session.sheetOpen = false;
             session.modal = null;
+            session.sports = null;
             session.debug.open = false;
             view.reset();
             renderer.init(env.state);
@@ -145,6 +147,9 @@ function start() {
 
     diag.guard('offline', function () { settleOffline(env.state); });
     diag.guard('init', function () { renderer.init(env.state); });
+
+    /* 浏览器截图壳用：暴露环境句柄，小游戏里没有 window 不受影响 */
+    if (typeof window !== 'undefined') window.__gameEnv = env;
 
     if (cfg.debug.startOpen) session.debug.open = true;
 

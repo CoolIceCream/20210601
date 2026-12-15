@@ -22,6 +22,9 @@ module.exports = {
     breedMother: '',    /* 选中的雌鱼 id */
     breedFather: '',    /* 选中的雄鱼 id */
 
+    /* 小鱼运动会浮层（0.30.0）：打开时是 { open, phase, eventIdx, page, pick, meet } */
+    sports: null,
+
     /* 模态弹窗：{ type:'offline', seconds, gain, capped } */
     modal: null,
 
