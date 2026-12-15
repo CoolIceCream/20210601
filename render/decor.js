@@ -3,18 +3,34 @@
  *
  * 水草、碎石、悬浮微粒、珊瑚。这些都是「看起来怎样」的东西，
  * 全部放在渲染层，逻辑层完全不感知。
+ *
+ * 珊瑚（0.22.1）：原来是几根细彩色线条，和贴图鱼/糖果 UI 完全
+ * 不在一个画风里。现在改成 4 种卡通贴图摆件（椒粉鹿角 / 蜜橘脑 /
+ * 葡萄紫管 / 薄荷海葵），这里只负责生成位置、造型编号、翻转与
+ * 摇摆相位；具体画法在 scene.js。
  * ============================================================ */
 
 var U = require('./util.js');
 
-function makeCoral(x, hue) {
-    var n = 4 + Math.floor(Math.random() * 3);
+/* 珊瑚造型数：必须和 art-assets 的 coral_* 张数一致 */
+var CORAL_KINDS = 4;
+
+function makeCoral(x, kind) {
+    var n = 4 + Math.floor(Math.random() * 2);
     var br = [];
     for (var i = 0; i < n; i++) {
-        var a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.44;
-        br.push({ a: a, len: U.rand(22, 46), w: U.rand(4, 7) });
+        var a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.52;
+        br.push({ a: a, len: U.rand(0.46, 0.72), w: U.rand(0.10, 0.15) });
     }
-    return { x: x, hue: hue, br: br, s: U.rand(0.85, 1.2) };
+    return {
+        x: x,
+        kind: kind || 0,
+        s: U.rand(0.82, 1.14),
+        flip: Math.random() > 0.5,
+        ph: U.rand(0, 6.28),
+        spd: U.rand(0.75, 1.05),
+        br: br
+    };
 }
 
 function build(W, H, ground, corals, top) {
@@ -56,11 +72,41 @@ function build(W, H, ground, corals, top) {
     return d;
 }
 
+/* 摆件沿缸底均匀排开，左右各留出半个身位，不贴边也不会叠在一起。
+ * 5 株以内排成一排；再多就分前后两排（后排小一点、位置高一点），
+ * 既看得清每一株，也不会挤成一坨看不出谁是谁。
+ * fit 是「这一排的槽位宽度」给的缩放上限，株数越多单株越小。 */
 function buildCorals(W, corals) {
     var list = [];
-    for (var i = 0; i < corals; i++) {
-        var hue = 8 + i * 47;
-        list.push(makeCoral(W * ((i + 0.6) / (corals + 0.6)) + U.rand(-20, 20), hue));
+    if (corals <= 0) return list;
+
+    var rows = corals <= 5 ? 1 : 2;
+    var pad = 44;
+    var seq = 0;
+    for (var r = 0; r < rows; r++) {
+        var n = rows === 1 ? corals : (r === 0 ? Math.ceil(corals / 2) : Math.floor(corals / 2));
+        if (n <= 0) continue;
+        var span = Math.max(1, (W - pad * 2) / n);
+        var fit = Math.max(0.68, Math.min(1, span / 96));
+        for (var i = 0; i < n; i++) {
+            var x = pad + span * (i + 0.5) + U.rand(-span * 0.16, span * 0.16);
+            /* 造型错开取，相邻两个不会撞款 */
+            var c = makeCoral(x, (seq * 3 + 1) % CORAL_KINDS);
+            c.fit = fit;
+            if (rows === 2) {
+                if (r === 0) {
+                    /* 后排：半藏在水草里，稍微抬高一点做纵深 */
+                    c.dy = -16;
+                    c.s *= 0.78;
+                    c.back = true;
+                } else {
+                    c.dy = 4;
+                    c.s *= 0.94;
+                }
+            }
+            list.push(c);
+            seq += 1;
+        }
     }
     return list;
 }
@@ -82,6 +128,7 @@ function updateMotes(d, dt, W, H, top) {
 }
 
 module.exports = {
+    CORAL_KINDS: CORAL_KINDS,
     build: build,
     buildCorals: buildCorals,
     updateMotes: updateMotes

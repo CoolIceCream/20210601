@@ -276,6 +276,57 @@ test('放大平移后点鱼仍能选中（命中走逆变换）', function () {
     return '屏幕 (' + sx + ',' + sy + ') → 鱼 ' + f.id;
 });
 
+/* ---------------- 珊瑚摆件（0.22.1 卡通贴图） ---------------- */
+
+test('珊瑚摆件：数量正确，多株自动分前后两排且不越界', function () {
+    var decorLib = require('../render/decor.js');
+    assert(decorLib.buildCorals(390, 0).length === 0, '0 株应返回空列表');
+
+    var one = decorLib.buildCorals(390, 1);
+    assert(one.length === 1 && one[0].kind >= 0 && one[0].kind < 4, '单株应有合法造型编号');
+    assert(one[0].br && one[0].br.length >= 4, '应有降级矢量分叉数据');
+
+    var three = decorLib.buildCorals(390, 3);
+    assert(three.length === 3, '3 株应返回 3 个');
+    for (var i = 0; i < three.length; i++) {
+        assert(!three[i].back, '5 株以内不该分后排');
+        assert(three[i].x > 20 && three[i].x < 370, 'x 越界：' + three[i].x);
+        assert(three[i].fit > 0.68 && three[i].fit <= 1, 'fit 应在 0.68–1，实际 ' + three[i].fit);
+    }
+
+    var six = decorLib.buildCorals(390, 6);
+    var back = 0, front = 0;
+    for (var j = 0; j < six.length; j++) {
+        if (six[j].back) {
+            back += 1;
+            assert(six[j].dy < 0, '后排应抬高（dy<0）');
+        } else front += 1;
+    }
+    assert(back === 3 && front === 3, '6 株应分成 3 后排 + 3 前排，实际 ' + back + '/' + front);
+
+    var many = decorLib.buildCorals(390, 12);
+    assert(many.length === 12, '12 株应全部保留');
+    assert(many[0].fit < three[0].fit, '株数越多单株应越小');
+    return '1/3/6/12 株 · 6 株分 3+3 两排 · fit ' + many[0].fit.toFixed(2);
+});
+
+test('带珊瑚的鱼缸整帧渲染无异常（矢量降级 + 气泡）', function () {
+    var env = setup();
+    var renderer = require('../render/index.js');
+    var diag = require('../ui/diag.js');
+    env.state.corals = 6;
+    env.state.fish.push(require('../core/fish.js').create('peach_koi', { growth: 30 }));
+    renderer.init(env.state);
+    diag.reset();
+    for (var i = 0; i < 3; i++) {
+        env.state.t = 0.8 + i * 0.7;
+        renderer.draw(env.state, session, 0.016);
+    }
+    assert(diag.state.count === 0, '渲染异常：' + JSON.stringify(diag.state.kinds));
+    assert(env.state.fish.length === 2, '前置条件：缸里有两条鱼');
+    return '6 株珊瑚 · 3 帧 · 0 异常';
+});
+
 /* ---------------- 汇总 ---------------- */
 
 console.log('');

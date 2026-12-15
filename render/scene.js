@@ -8,6 +8,7 @@
 var C = require('./canvas.js');
 var U = require('./util.js');
 var fishRender = require('./fish.js');
+var sprite = require('./sprite.js');
 
 var W = C.W;
 var H = C.H;
@@ -177,34 +178,134 @@ function drawGround(ctx, decor) {
     }
 }
 
+/* ---------------- 珊瑚摆件 ----------------
+ * 0.22.1 换成 4 张 AI 卡通贴图（椒粉鹿角 / 蜜橘脑 / 葡萄紫管 / 薄荷海葵），
+ * 和鱼是同一套粗描边 + 柔光渐变语言。贴图没解码完（或 Node 测试环境）
+ * 时走 drawCoralFallback，同样是粗圆头 + 可可棕描边，不会退回旧版细线。 */
+var CORAL_SPRITES = ['coral_pink', 'coral_orange', 'coral_violet', 'coral_mint'];
+var CORAL_COLORS = [
+    { mid: '#f4869c', light: '#ffb6c5', deep: '#c9556f' },
+    { mid: '#ffad4b', light: '#ffd27a', deep: '#d9761f' },
+    { mid: '#b088e6', light: '#d9c0fb', deep: '#834fc4' },
+    { mid: '#79d6bf', light: '#b6f2e3', deep: '#42ad94' }
+];
+var CORAL_INK = '#5a3b31';
+
+function drawCoralFallback(ctx, c, box) {
+    var col = CORAL_COLORS[(c.kind || 0) % CORAL_COLORS.length];
+    var br = c.br || [];
+    var i, b, ex, ey;
+
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    /* 先统一描粗边，再统一填色：分叉接缝处不会出现内描边 */
+    ctx.strokeStyle = CORAL_INK;
+    for (i = 0; i < br.length; i++) {
+        b = br[i];
+        ex = Math.cos(b.a) * b.len * box;
+        ey = Math.sin(b.a) * b.len * box - box * 0.05;
+        ctx.lineWidth = b.w * box + box * 0.075;
+        ctx.beginPath();
+        ctx.moveTo(0, -box * 0.06);
+        ctx.quadraticCurveTo(ex * 0.42, ey * 0.66, ex, ey);
+        ctx.stroke();
+    }
+    for (i = 0; i < br.length; i++) {
+        b = br[i];
+        ex = Math.cos(b.a) * b.len * box;
+        ey = Math.sin(b.a) * b.len * box - box * 0.05;
+        ctx.strokeStyle = col.mid;
+        ctx.lineWidth = b.w * box;
+        ctx.beginPath();
+        ctx.moveTo(0, -box * 0.06);
+        ctx.quadraticCurveTo(ex * 0.42, ey * 0.66, ex, ey);
+        ctx.stroke();
+    }
+    /* 圆头高光 */
+    for (i = 0; i < br.length; i++) {
+        b = br[i];
+        ex = Math.cos(b.a) * b.len * box;
+        ey = Math.sin(b.a) * b.len * box - box * 0.05;
+        ctx.fillStyle = col.light;
+        ctx.beginPath();
+        ctx.arc(ex - b.w * box * 0.16, ey - b.w * box * 0.2, b.w * box * 0.3, 0, 6.2832);
+        ctx.fill();
+    }
+    /* 底部小沙丘，把枝根收进去 */
+    ctx.fillStyle = CORAL_INK;
+    ctx.beginPath();
+    U.ellipse(ctx, 0, 0, box * 0.2, box * 0.085, 0);
+    ctx.fill();
+    ctx.fillStyle = col.deep;
+    ctx.beginPath();
+    U.ellipse(ctx, 0, -1.5, box * 0.14, box * 0.05, 0);
+    ctx.fill();
+}
+
+/* 珊瑚顶上偶尔冒两颗小泡泡，周期由相位决定，不用存状态 */
+function drawCoralBubbles(ctx, c, box, baseY, t) {
+    var ph = c.ph || 0;
+    var P = 4.2;
+    for (var k = 0; k < 2; k++) {
+        var local = ((t + ph * 1.9 + k * P * 0.55) % P + P) % P / P;
+        if (local > 0.72) continue;
+        var p = local / 0.72;
+        var bx = c.x + (k ? 0.17 : -0.13) * box + Math.sin(p * 5 + ph + k * 2) * 3;
+        var by = baseY - box * 0.9 - p * (box * 0.6);
+        var r = (1.6 + k * 0.5) * (0.8 + 0.4 * p);
+        var a = Math.sin(Math.PI * Math.min(1, p * 1.1)) * 0.55;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, 6.2832);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath();
+        ctx.arc(bx - r * 0.32, by - r * 0.34, r * 0.3, 0, 6.2832);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
 function drawCorals(ctx, decor, t) {
     for (var i = 0; i < decor.corals.length; i++) {
         var c = decor.corals[i];
+        var box = Math.round(106 * (c.s || 1) * (c.fit || 1));
+        var baseY = ground + 10 + (c.dy || 0);
+        var ph = c.ph || 0;
+        var sway = Math.sin(t * (c.spd || 0.9) + ph);
+        var name = CORAL_SPRITES[(c.kind || 0) % CORAL_SPRITES.length];
+
+        /* 底部投影：压在沙面上，不跟着摆 */
         ctx.save();
-        ctx.translate(c.x, ground + 4);
-        ctx.scale(c.s, c.s);
-        ctx.lineCap = 'round';
-
-        for (var j = 0; j < c.br.length; j++) {
-            var b = c.br[j];
-            var sway = Math.sin(t * 0.9 + c.x * 0.01 + b.a * 3) * 0.055;
-            var a = b.a + sway;
-            var ex = Math.cos(a) * b.len;
-            var ey = Math.sin(a) * b.len;
-
-            ctx.strokeStyle = U.hsl(c.hue, 62, 50);
-            ctx.lineWidth = b.w;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(ex * 0.35, ey * 0.62, ex, ey);
-            ctx.stroke();
-
-            ctx.fillStyle = U.hsl(c.hue, 72, 64);
-            ctx.beginPath();
-            ctx.arc(ex, ey, b.w * 0.62, 0, 6.2832);
-            ctx.fill();
-        }
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = '#5a4636';
+        ctx.beginPath();
+        U.ellipse(ctx, c.x, baseY + 3, box * 0.32, box * 0.07, 0);
+        ctx.fill();
         ctx.restore();
+
+        ctx.save();
+        ctx.translate(c.x, baseY);
+        /* 以根部为轴做剪切：越靠上摆得越开，像被水流轻轻推着 */
+        ctx.transform(1, 0, sway * 0.052, 1, 0, 0);
+        var br = 1 + Math.sin(t * 1.25 + ph * 1.6) * 0.018;
+        ctx.scale(br, 1);
+        if (c.flip) ctx.scale(-1, 1);
+
+        var drawn = false;
+        if (sprite.ready(name)) {
+            ctx.imageSmoothingEnabled = true;
+            /* 贴图底边略埋进沙里一点，根部才不像浮在地面上 */
+            drawn = sprite.drawFit(ctx, name, -box / 2, -box + box * 0.05, box, box);
+        }
+        if (!drawn) drawCoralFallback(ctx, c, box);
+        ctx.restore();
+
+        drawCoralBubbles(ctx, c, box, baseY, t);
     }
 }
 

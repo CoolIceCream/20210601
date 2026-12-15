@@ -6,6 +6,7 @@
  *
  *   鱼：fish-01 .. fish-11（与 config/species.js 的 id 一一对应）
  *   图标：icon-XX（按下面的 MAP 命名）
+ *   珊瑚：coral-01 .. coral-04（鱼缸装饰摆件）
  *
  * 运行：node tools/build-art-assets.js
  * ============================================================ */
@@ -48,6 +49,14 @@ var ICONS = {
     15: 'coral'
 };
 
+/* 珊瑚摆件（鱼缸装饰）：4 种造型，编号 → 名称 */
+var CORALS = {
+    1: 'pink',
+    2: 'orange',
+    3: 'violet',
+    4: 'mint'
+};
+
 function dataUrl(p) {
     return 'data:image/png;base64,' + fs.readFileSync(p).toString('base64');
 }
@@ -64,6 +73,12 @@ Object.keys(ICONS).forEach(function (n) {
     var p = path.join(BASE, 'icons', 'icon-' + (n < 10 ? '0' : '') + n + '.png');
     if (!fs.existsSync(p)) throw new Error('缺少素材：' + p);
     images['icon_' + ICONS[n]] = dataUrl(p);
+});
+
+Object.keys(CORALS).forEach(function (n) {
+    var p = path.join(BASE, 'coral', 'coral-' + (n < 10 ? '0' : '') + n + '.png');
+    if (!fs.existsSync(p)) throw new Error('缺少素材：' + p);
+    images['coral_' + CORALS[n]] = dataUrl(p);
 });
 
 var lines = [];
