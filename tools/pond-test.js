@@ -69,7 +69,7 @@ function setup() {
     session.sheetEase = 0;
     session.sheetTab = 0;
     session.codexDetail = null;
-    session.bagTab = 2;
+    session.bagTab = 1;
     session.modal = null;
     session.toast = null;
     session.bagSels = [];
@@ -407,7 +407,7 @@ test('鱼塘页整帧渲染不报错', function () {
     return '整帧渲染通过';
 });
 
-test('仓库页整帧渲染不报错（三个子页各画一帧）', function () {
+test('仓库页整帧渲染不报错（两个子页各画一帧）', function () {
     var session = require('../ui/session.js');
     var C = require('../render/canvas.js');
     var s = fresh();
@@ -415,10 +415,6 @@ test('仓库页整帧渲染不报错（三个子页各画一帧）', function ()
     s.bag.oyster = 2;
     s.bag.pearl = 1;
     s.bag.bait = 4;
-    s.hatchery.push({
-        id: 'h1', speciesId: 'gold_fish', sex: 'f', traits: [{ id: 'gold_scale', lv: 2 }],
-        startAt: Date.now() - 20000, hatchAt: Date.now() + 160000, seconds: 180, twin: true
-    });
     var f = fishLib.create(cfg.species[2].id, { growth: 88 });
     s.caught.push(f);
     s.caught.push(fishLib.create(cfg.species[0].id, { growth: 20 }));
@@ -431,12 +427,13 @@ test('仓库页整帧渲染不报错（三个子页各画一帧）', function ()
 
     var renderer = require('../render/index.js');
     var notes = [];
-    for (var i = 0; i < 3; i++) {
+    var names = ['道具', '鱼'];
+    for (var i = 0; i < 2; i++) {
         session.bagTab = i;
         renderer.draw(sharedCtx, s, session);
-        notes.push(['鱼卵', '道具', '鱼'][i]);
+        notes.push(names[i]);
     }
-    session.bagTab = 2;
+    session.bagTab = 1;
     return notes.join(' / ') + ' 各一帧通过';
 });
 
@@ -539,10 +536,10 @@ test('触摸：道具子页选中珍珠贝，点「打破」消耗一个', funct
     env.state.bag.oyster = 1;
     openTab(env, 4);
 
-    /* 仓库拆成 鱼卵 / 道具 / 鱼 三页，珍珠贝在「道具」页 */
-    var tr = L.bagTabRect(1, 1);
+    /* 仓库只有 道具 / 鱼 两页，珍珠贝在「道具」页（索引 0） */
+    var tr = L.bagTabRect(0, 1);
     touch.tap(center(tr), cY(tr), env);
-    assert(env.session.bagTab === 1, '应切到道具子页，实际 ' + env.session.bagTab);
+    assert(env.session.bagTab === 0, '应切到道具子页，实际 ' + env.session.bagTab);
 
     var c = L.bagCellRect(0, 1);
     touch.tap(center(c), cY(c), env);
@@ -554,14 +551,14 @@ test('触摸：道具子页选中珍珠贝，点「打破」消耗一个', funct
     return 'oyster 1 → 0';
 });
 
-test('触摸：仓库默认落在「鱼」子页，三个子页可来回切', function () {
+test('触摸：仓库默认落在「鱼」子页，两个子页可来回切', function () {
     var env = setup();
     openTab(env, 4);
-    assert(env.session.bagTab === 2, '默认应停在鱼子页，实际 ' + env.session.bagTab);
+    assert(env.session.bagTab === 1, '默认应停在鱼子页，实际 ' + env.session.bagTab);
 
     var notes = [];
-    var names = ['鱼卵', '道具', '鱼'];
-    for (var i = 0; i < 3; i++) {
+    var names = ['道具', '鱼'];
+    for (var i = 0; i < 2; i++) {
         var tr = L.bagTabRect(i, 1);
         touch.tap(center(tr), cY(tr), env);
         assert(env.session.bagTab === i, '应切到 ' + names[i] + ' 子页，实际 ' + env.session.bagTab);

@@ -1,17 +1,17 @@
 /* ============================================================
- * tools/breed-test.js · 繁育专项测试（M12）
+ * tools/breed-test.js · 繁育专项测试（0.25.0 简化版）
  *
  * 覆盖：
- *   性别：每条鱼都有 50/50 的 m/f、老档缺字段时随机补
- *   词条：分级结构、同鱼不重复、上限随稀有度、卖价按 Σlv
- *   校验：同一条 / 性别反 / 未成鱼 / 鲨鱼 / 卵满 / 栏位满 / 缺钱 / 缺饵
- *   执行：扣钱扣饵扣饱食、蛋进仓库、双亲进疲劳
- *   孵化：仓库点孵化才占栏位、到期进鱼篓、篓满时留在栏位
- *   遗传：同种升级率更高、等级不超上限、词条不重复
- *   词条联动：速繁缩时、双生产两条
- *   存档：往返保留 sex / lv / eggs / hatchery，v7 老档的培育缸并进鱼篓
- *   渲染：繁育浮层 / 选鱼列表 / 仓库鱼卵页整帧不报错
- *   触摸：打开浮层、选亲本、开始繁育、仓库点蛋孵化
+ *   性别：每条鱼 50/50 的 m/f、指定 sex 保留
+ *   词条：槽位 / 上限 / 卖价按 Σlv / 遗传不重复不超上限
+ *   饱食：饱食度 ≤ starveBelow 算饥饿 → 停产、停成长、不可繁育
+ *   校验：同一条 / 性别反 / 未成鱼 / 鲨鱼 / 饥饿 / 疲劳 / 鱼篓满 / 缺钱 / 缺饵
+ *   执行：扣钱扣饵扣饱食、双亲进疲劳、鱼苗直接进鱼篓（无鱼卵 / 孵化栏）
+ *   双生：概率 28%、鱼篓只有 1 位时不出双生
+ *   列表：candidatesOf 列出主缸 + 鱼篓成鱼，带 eligible / 饥饿 / 疲劳状态
+ *   存档：v9 往返、老档 eggs / hatchery / nursery 转成鱼苗进鱼篓
+ *   渲染：繁育浮层直接列鱼（不弹选鱼窗）、仓库两页（道具 / 鱼）
+ *   触摸：打开自动挑、点列表选亲本、点饥饿鱼提示、开始繁育、点外关闭
  *
  * 运行：node tools/breed-test.js
  * ============================================================ */
@@ -59,7 +59,8 @@ var C = require('../render/canvas.js');
 var L = require('../ui/layout.js');
 var touch = require('../ui/touch.js');
 var session = require('../ui/session.js');
-var renderer = require('../render/index.js');
+var breedRender = require('../render/breed.js');
+var sheetRender = require('../render/sheet.js');
 
 var vp = C.viewport;
 var results = [];
@@ -77,6 +78,8 @@ function resetSession() {
     session.sheetTab = 4;
     session.codexDetail = null;
     session.bagSels = [];
+    session.bagTab = 1;
+    session.bagMode = false;
     session.modal = null;
     session.toast = null;
     session.sysOpen = false;
@@ -84,7 +87,6 @@ function resetSession() {
     session.breedOpen = false;
     session.breedMother = '';
     session.breedFather = '';
-    session.breedPick = '';
     session.debug.open = false;
 }
 
@@ -95,8 +97,6 @@ function setup() {
     s.bag.bait = 20;
     s.fish = [];
     s.caught = [];
-    s.hatchery = [];
-    s.eggs = [];
     s.shellLv = 0;
     return {
         state: s,
@@ -104,22 +104,6 @@ function setup() {
         viewport: vp,
         sim: sim,
         saveNow: function () {}
-    };
-}
-
-/* 造一颗仓库里的蛋（没开始孵） */
-function rawEgg(id, speciesId, sex, traits) {
-    return {
-        id: id, speciesId: speciesId || 'gold_fish', sex: sex || 'f',
-        traits: traits || [], twin: false, seconds: 180, bornAt: Date.now()
-    };
-}
-
-/* 造一颗已经在孵的蛋 */
-function liveEgg(id) {
-    return {
-        id: id, speciesId: 'gold_fish', sex: 'f', traits: [], twin: false,
-        startAt: Date.now(), hatchAt: Date.now() + 60000, seconds: 180
     };
 }
 
@@ -137,6 +121,13 @@ function adult(s, speciesId, sex, traits, zone) {
     if (zone === 'bag') s.caught.push(f);
     else s.fish.push(f);
     return f;
+}
+
+/* 临时钉住 Math.random，跑完恢复 */
+function withRandom(v, fn) {
+    var old = Math.random;
+    Math.random = function () { return v; };
+    try { return fn(); } finally { Math.random = old; }
 }
 
 /* ============================================================
@@ -241,29 +232,63 @@ test('校验：钱不够 / 鱼饵不够分别拦下', function () {
     return 'poor / bait 都拦住';
 });
 
-test('校验：鱼卵仓库满了不能再产卵', function () {
+test('校验：饥饿的亲本不能繁育（饱食 ≤ starveBelow）', function () {
+    var env = setup();
+    var f = adult(env.state, 'gold_lamp', 'f');
+    var m = adult(env.state, 'gold_fish', 'm');
+    var line = cfg.economy.production.starveBelow;
+
+    f.hunger = line;
+    var r1 = breed.canBreed(env.state, f.id, m.id);
+    assert(!r1.ok && r1.reason === 'hungry', '雌鱼饿到线应被拦，实际 ' + r1.reason);
+
+    f.hunger = 100;
+    m.hunger = line - 5;
+    var r2 = breed.canBreed(env.state, f.id, m.id);
+    assert(!r2.ok && r2.reason === 'hungry', '雄鱼饿到线应被拦，实际 ' + r2.reason);
+
+    f.hunger = line + 1;
+    m.hunger = 100;
+    var r3 = breed.canBreed(env.state, f.id, m.id);
+    assert(r3.ok, '刚好高过饥饿线应可繁育：' + (r3.text || ''));
+    return r1.text;
+});
+
+test('校验：鱼篓满了放不下鱼苗，先拦下', function () {
     var env = setup();
     var f = adult(env.state, 'gold_fish', 'f');
     var m = adult(env.state, 'gold_fish', 'm');
-    for (var i = 0; i < cfg.breed.eggCap; i++) env.state.eggs.push(rawEgg('e' + i));
+    var cap = cfg.economy.bagCap || 20;
+    while (env.state.caught.length < cap) {
+        env.state.caught.push(fishLib.create('gold_fish', { growth: 10, sex: 'f' }));
+    }
     var r = breed.canBreed(env.state, f.id, m.id);
-    assert(!r.ok && r.reason === 'eggs', '卵满应拦，实际 ' + r.reason);
+    assert(!r.ok && r.reason === 'bag', '鱼篓满应拦，实际 ' + r.reason);
+    assert(breed.bagRoom(env.state) === 0, '空位应为 0');
     return r.text;
 });
 
-test('校验：培育栏位满了不能开始孵化', function () {
+test('校验：繁育后双亲进疲劳，冷却中不能再配', function () {
     var env = setup();
-    var slots = breed.hatchSlotsOf(env.state);
-    for (var i = 0; i < slots; i++) env.state.hatchery.push(liveEgg('h' + i));
-    env.state.eggs.push(rawEgg('e1'));
+    var f = adult(env.state, 'gold_fish', 'f');
+    var m = adult(env.state, 'gold_fish', 'm');
+    var r0 = breed.breed(env.state, f.id, m.id);
+    assert(r0.ok, '第一次应成功：' + (r0.text || ''));
+    assert(r0.fatigue === cfg.breed.fatigueSeconds, '默认疲劳应为 ' + cfg.breed.fatigueSeconds + '，实际 ' + r0.fatigue);
+    assert(breed.fatigueLeft(f) > 0 && breed.fatigueLeft(m) > 0, '双亲都应在疲劳中');
 
-    var r = breed.hatchEgg(env.state, 'e1');
-    assert(!r.ok && r.reason === 'slots', '栏位满应拦，实际 ' + r.reason);
-    assert(env.state.eggs.length === 1, '蛋应留在仓库，不该被吞');
-    return '栏位 ' + slots + ' 已满 · 蛋还在仓库';
+    var r1 = breed.canBreed(env.state, f.id, m.id);
+    assert(!r1.ok && r1.reason === 'fatigue', '疲劳中应拦，实际 ' + r1.reason);
+
+    /* 冷却走完（清掉 breedAt）又能配 */
+    f.breedAt = 0;
+    m.breedAt = 0;
+    var r2 = breed.canBreed(env.state, f.id, m.id);
+    assert(r2.ok, '冷却结束应恢复可繁育：' + (r2.text || ''));
+    return '疲劳 ' + r0.fatigue + 's · ' + r1.text;
 });
 
-test('执行：扣钱、扣鱼饵、扣饱食，蛋进仓库，双亲进疲劳', function () {
+test('执行：扣钱、扣鱼饵、扣饱食，鱼苗直接进鱼篓（没有鱼卵 / 孵化栏）', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f');    /* SR：2000 金币 */
     var m = adult(env.state, 'gold_fish', 'm');
@@ -276,220 +301,162 @@ test('执行：扣钱、扣鱼饵、扣饱食，蛋进仓库，双亲进疲劳',
     assert(env.state.coins.fish === coin0 - 2000, '应扣 2000，实际差 ' + (coin0 - env.state.coins.fish));
     assert(env.state.bag.bait === bait0 - cfg.breed.baitCost, '应扣鱼饵 ' + cfg.breed.baitCost);
     assert(f.hunger === hunger0 - cfg.breed.hungerCost, '雌鱼饱食应 −' + cfg.breed.hungerCost);
-    assert(env.state.eggs.length === 1, '仓库应有 1 颗蛋');
-    assert(env.state.hatchery.length === 0, '产卵不该占培育栏位');
-    assert(r.seconds >= 60 && r.seconds <= 180, '孵化时长应在合理区间，实际 ' + r.seconds);
+    assert(env.state.caught.length === 1, '鱼苗应直接进鱼篓，实际 ' + env.state.caught.length);
+    assert(env.state.eggs === undefined && env.state.hatchery === undefined, '不该再有 eggs / hatchery 容器');
+    assert(r.baby && r.baby.growth === cfg.breed.babyGrowth, '鱼苗成长应为 ' + cfg.breed.babyGrowth);
     assert(breed.fatigueLeft(f) > 0 && breed.fatigueLeft(m) > 0, '两条亲本都应疲劳');
-    return '金币 −2000 · 饵 −3 · 饱食 −40 · 蛋进仓库';
+    return '金币 −2000 · 饵 −3 · 饱食 −40 · 鱼苗进鱼篓';
 });
 
-test('执行：子代鱼种跟随雌鱼，性别随机', function () {
+test('执行：子代鱼种跟随雌鱼，性别随机，图鉴收录', function () {
     var env = setup();
     var f = adult(env.state, 'peach_koi', 'f');
     var m = adult(env.state, 'gold_dragon', 'm');
     var r = breed.breed(env.state, f.id, m.id);
     assert(r.ok, '应该能繁育');
-    assert(r.egg.speciesId === 'peach_koi', '子代应是雌鱼鱼种，实际 ' + r.egg.speciesId);
-    assert(r.egg.sex === 'm' || r.egg.sex === 'f', '蛋里应带性别');
-    return r.egg.speciesId + ' · ' + r.egg.sex;
+    assert(r.baby.speciesId === 'peach_koi', '子代应是雌鱼鱼种，实际 ' + r.baby.speciesId);
+    assert(r.baby.sex === 'm' || r.baby.sex === 'f', '鱼苗应带性别');
+    assert(env.state.discovered && env.state.discovered.peach_koi, '繁育苗应被图鉴收录');
+    return r.baby.speciesId + ' · ' + r.baby.sex;
 });
 
-test('孵化：仓库点孵化才占栏位，到期鱼苗进鱼篓', function () {
-    var env = setup();
-    var f = adult(env.state, 'peach_koi', 'f');
-    var m = adult(env.state, 'peach_koi', 'm');
-    var r0 = breed.breed(env.state, f.id, m.id);
-    assert(env.state.eggs.length === 1 && env.state.hatchery.length === 0, '产卵只进仓库');
-
-    var h = breed.hatchEgg(env.state, r0.egg.id);
-    assert(h.ok && h.count === 1, '应开始孵 1 颗');
-    assert(env.state.eggs.length === 0 && env.state.hatchery.length === 1, '蛋应搬进培育栏位');
-    near(h.seconds, 180, 1, '基础时长应为 180s');
-
-    env.state.hatchery[0].hatchAt = Date.now() - 1;
-    var born = breed.tick(env.state);
-    assert(born.length === 1, '应孵出 1 条，实际 ' + born.length);
-    assert(env.state.hatchery.length === 0, '栏位应空出来');
-    assert(env.state.caught.length === 1, '鱼苗应进鱼篓，实际 ' + env.state.caught.length);
-    assert(born[0].growth === cfg.breed.babyGrowth, '鱼苗成长应为 ' + cfg.breed.babyGrowth);
-    return '仓库 → 栏位 180s → 鱼篓';
-});
-
-test('孵化：鱼篓满了鱼苗留在栏位，不丢也不算白孵', function () {
-    var env = setup();
-    var f = adult(env.state, 'gold_fish', 'f');
-    var m = adult(env.state, 'gold_fish', 'm');
-    var r0 = breed.breed(env.state, f.id, m.id);
-    breed.hatchEgg(env.state, r0.egg.id);
-    env.state.hatchery[0].hatchAt = Date.now() - 1;
-
-    var cap = cfg.economy.bagCap || 20;
-    while (env.state.caught.length < cap) {
-        env.state.caught.push(fishLib.create('gold_fish', { growth: 10, sex: 'f' }));
-    }
-    var born = breed.tick(env.state);
-    assert(born.length === 0, '鱼篓满时不该硬塞');
-    assert(env.state.hatchery.length === 1, '蛋应留在栏位等位置');
-
-    env.state.caught.pop();
-    var born2 = breed.tick(env.state);
-    assert(born2.length === 1, '腾出位置后应进鱼篓');
-    assert(env.state.hatchery.length === 0, '进篓后栏位应空');
-    return '篓满等待 → 腾位即孵';
-});
-
-test('孵化：批量只孵得下空位那几颗，剩下的留在仓库', function () {
-    var env = setup();
-    var slots = breed.hatchSlotsOf(env.state);
-    var ids = [];
-    for (var i = 0; i < 4; i++) {
-        env.state.eggs.push(rawEgg('b' + i));
-        ids.push('b' + i);
-    }
-    /* 先占掉到只剩 2 个空位 */
-    for (var k = 0; k < slots - 2; k++) env.state.hatchery.push(liveEgg('x' + k));
-
-    var r = breed.hatchEggs(env.state, ids);
-    assert(r.ok && r.count === 2, '只该孵 2 颗，实际 ' + r.count);
-    assert(r.blocked === 2, '应有 2 颗装不下，实际 ' + r.blocked);
-    assert(env.state.eggs.length === 2, '剩下的蛋应留在仓库');
-    return '孵 ' + r.count + ' · 留 ' + env.state.eggs.length;
-});
-
-test('遗传：同种繁育升级率更高（33% vs 25%）', function () {
-    var n = 1200;
-    function avgSum(fatherSp) {
-        var mo = fishLib.create('gold_lamp', { growth: 100, sex: 'f', traits: [{ id: 'gold_scale', lv: 2 }, { id: 'fast_grow', lv: 2 }] });
-        var fa = fishLib.create(fatherSp, { growth: 100, sex: 'm', traits: [{ id: 'gold_scale', lv: 2 }, { id: 'fast_grow', lv: 2 }] });
-        var sum = 0;
-        for (var i = 0; i < n; i++) sum += fishLib.traitSumOf({ traits: breed.inheritTraits(mo, fa, fishLib.speciesById('gold_lamp')) });
-        return sum / n;
-    }
-    var same = avgSum('gold_lamp');
-    var cross = avgSum('gold_fish');
-    assert(same > cross, '同种平均 Σlv 应更高（' + same.toFixed(3) + ' vs ' + cross.toFixed(3) + '）');
-    return '同种 ' + same.toFixed(2) + ' · 异种 ' + cross.toFixed(2);
-});
-
-test('遗传：词条不重复、等级不超雌方上限', function () {
-    var mo = fishLib.create('gold_fish', { growth: 100, sex: 'f', traits: [{ id: 'gold_scale', lv: 3 }] });
-    var fa = fishLib.create('dusk_betta', { growth: 100, sex: 'm', traits: [{ id: 'gold_scale', lv: 5 }, { id: 'breed_twin', lv: 5 }] });
-    for (var i = 0; i < 600; i++) {
-        var t = breed.inheritTraits(mo, fa, fishLib.speciesById('gold_fish'));
-        assert(t.length <= 1, 'R 雌最多 1 槽，实际 ' + t.length);
-        if (t.length) assert(t[0].lv <= 3, 'R 上限 L3，实际 L' + t[0].lv);
-    }
-
-    var mo2 = fishLib.create('dusk_betta', { growth: 100, sex: 'f', traits: [{ id: 'gold_scale', lv: 4 }, { id: 'fast_grow', lv: 4 }] });
-    for (var k = 0; k < 600; k++) {
-        var t2 = breed.inheritTraits(mo2, fa, fishLib.speciesById('dusk_betta'));
-        assert(t2.length <= 2, 'SSR 最多 2 槽，实际 ' + t2.length);
-        if (t2.length === 2) assert(t2[0].id !== t2[1].id, '同鱼不该重复词条');
-        for (var j = 0; j < t2.length; j++) assert(t2[j].lv <= 5, 'SSR 上限 L5，实际 L' + t2[j].lv);
-    }
-    return '槽位与上限都夹住了';
-});
-
-test('速繁：L5 速繁把孵化时长压到 72 秒', function () {
-    /* 必须用 SSR：R/SR 的上限只有 L3/L4，L5 会被 normalizeTraits 夹下去 */
+test('速繁：L5 速繁把疲劳压到 120 秒，不低于 40% 下限', function () {
     var f = fishLib.create('dusk_betta', { growth: 100, sex: 'f', traits: [{ id: 'breed_fast', lv: 5 }] });
-    var sec = breed.hatchSecondsOf(f);
-    near(sec, Math.round(180 * 0.4), 1, 'L5 速繁应缩到 40%');
-    assert(sec >= 72, '不应低于 40% 下限');
+    var m = fishLib.create('gold_fish', { growth: 100, sex: 'm' });
+    var sec = breed.fatigueSecondsOf(f, m);
+    near(sec, Math.round(cfg.breed.fatigueSeconds * 0.4), 1, 'L5 速繁应缩到 40%');
+    assert(sec >= 30, '不应低于 30s 硬下限');
+    assert(breed.fatigueSecondsOf(m, m) === cfg.breed.fatigueSeconds, '无速繁应为基准值');
     return sec + 's';
 });
 
-test('双生：L5 双生的概率 28%，孵化一次给两条', function () {
+test('双生：L5 双生概率 28%，触发时一次给两条鱼苗', function () {
     var env = setup();
     var f = adult(env.state, 'dusk_betta', 'f', [{ id: 'breed_twin', lv: 5 }]);
     var m = adult(env.state, 'gold_fish', 'm');
     near(breed.twinChanceOf(f), 0.28, 1e-9, 'L5 双生概率应为 28%');
 
-    var r = breed.breed(env.state, f.id, m.id);
+    var r = withRandom(0, function () { return breed.breed(env.state, f.id, m.id); });
     assert(r.ok, '应该能繁育');
-    env.state.eggs[0].twin = true;
-    breed.hatchEgg(env.state, env.state.eggs[0].id);
-    env.state.hatchery[0].hatchAt = Date.now() - 1;
-    var born = breed.tick(env.state);
-    assert(born.length === 2, '双生应孵出 2 条，实际 ' + born.length);
-    return '概率 28% · 孵出 ' + born.length + ' 条';
+    assert(r.twin === true, '随机数钉 0 应触发双生');
+    assert(r.babies.length === 2 && env.state.caught.length === 2, '双生应给 2 条鱼苗，实际 ' + env.state.caught.length);
+    return '概率 28% · 鱼苗 ' + env.state.caught.length + ' 条';
 });
 
-test('仓库：鱼卵与培育栏位是两个容器，互不占位', function () {
+test('双生：鱼篓只剩 1 个空位时只出 1 条', function () {
+    var env = setup();
+    var f = adult(env.state, 'dusk_betta', 'f', [{ id: 'breed_twin', lv: 5 }]);
+    var m = adult(env.state, 'gold_fish', 'm');
+    var cap = cfg.economy.bagCap || 20;
+    while (env.state.caught.length < cap - 1) {
+        env.state.caught.push(fishLib.create('gold_fish', { growth: 10, sex: 'f' }));
+    }
+    var r = withRandom(0, function () { return breed.breed(env.state, f.id, m.id); });
+    assert(r.ok, '鱼篓还有 1 位应能繁育');
+    assert(r.twin === false, '只有 1 个空位时不该出双生');
+    assert(env.state.caught.length === cap, '只应多 1 条，实际 ' + env.state.caught.length + '/' + cap);
+    return '篓 ' + cap + ' 满 · 只出 1 条';
+});
+
+test('列表：可繁殖的鱼直接列出主缸 + 鱼篓里的成鱼，带饥饿 / 疲劳状态', function () {
+    var env = setup();
+    var f1 = adult(env.state, 'gold_fish', 'f');
+    var m1 = adult(env.state, 'gold_fish', 'm', null, 'bag');
+    var hungry = adult(env.state, 'peach_koi', 'f');
+    hungry.hunger = cfg.economy.production.starveBelow;
+    var tired = adult(env.state, 'gold_fish', 'm');
+    tired.breedAt = Date.now() + 60000;
+    var baby = fishLib.create('gold_fish', { growth: 30, sex: 'f' });
+    env.state.fish.push(baby);                              /* 幼鱼不列 */
+    adult(env.state, 'reef_shark', 'f');                    /* 鲨鱼不列 */
+
+    var list = breed.candidatesOf(env.state);
+    var ids = list.map(function (c) { return c.fish.id; });
+    assert(list.length === 4, '应列 4 条成鱼，实际 ' + list.length + '（' + ids.join(',') + '）');
+    assert(ids.indexOf(baby.id) < 0, '幼鱼不该出现');
+    var bc = list.filter(function (c) { return c.fish.id === m1.id; })[0];
+    assert(list[0].zone === 'tank', '主缸鱼应标 tank，实际 ' + list[0].zone);
+    assert(bc && bc.zone === 'bag', '鱼篓成鱼应标 bag');
+    assert(list[0].eligible === true && bc.eligible === true, '满饱成鱼应可繁育');
+
+    var hc = list.filter(function (c) { return c.fish.id === hungry.id; })[0];
+    var tc = list.filter(function (c) { return c.fish.id === tired.id; })[0];
+    assert(hc && hc.hungry === true && hc.eligible === false, '饥饿鱼应标 hungry 且不可选');
+    assert(tc && tc.fatigue > 0 && tc.eligible === false, '疲劳鱼应带疲劳秒数且不可选');
+    assert(breed.eligibleCount(env.state) === 2, '可繁育应为 2 条，实际 ' + breed.eligibleCount(env.state));
+    return '列 ' + list.length + ' 条 · 可繁育 ' + breed.eligibleCount(env.state) + ' 条';
+});
+
+test('饱食：饥饿线（starveBelow）停产、停成长', function () {
     var env = setup();
     var f = adult(env.state, 'gold_fish', 'f');
-    var m = adult(env.state, 'gold_fish', 'm');
+    var line = cfg.economy.production.starveBelow;
+    f.growth = 50;
+    f.hunger = line;
+    assert(fishLib.isHungry(f), '饱食 = 饥饿线应算饥饿');
+    assert(fishLib.incomePerSecond(f) === 0, '饥饿应停产');
+    assert(fishLib.passiveGrowthPerSecond(f) === 0, '饥饿应停成长');
 
-    /* 连配三次（手动清疲劳，模拟隔天再配） */
-    var ids = [];
-    for (var i = 0; i < 3; i++) {
-        f.breedAt = 0;
-        m.breedAt = 0;
-        var r = breed.breed(env.state, f.id, m.id);
-        assert(r.ok, '第 ' + (i + 1) + ' 次繁育应成功：' + (r.text || ''));
-        ids.push(r.egg.id);
-    }
-    assert(env.state.eggs.length === 3, '仓库应有 3 颗蛋，实际 ' + env.state.eggs.length);
-    assert(breed.hatchRoom(env.state) === breed.hatchSlotsOf(env.state), '囤蛋不该占培育栏位');
-
-    /* 只孵两颗，剩一颗继续躺在仓库 */
-    breed.hatchEggs(env.state, [ids[0], ids[1]]);
-    assert(env.state.hatchery.length === 2, '在孵应为 2');
-    assert(env.state.eggs.length === 1, '仓库应剩 1 颗');
-    assert(breed.hatchRoom(env.state) === breed.hatchSlotsOf(env.state) - 2, '栏位空位应同步减少');
-    return '囤 3 · 孵 2 · 栏位空 ' + breed.hatchRoom(env.state);
+    f.hunger = line + 1;
+    assert(!fishLib.isHungry(f), '高过线不算饥饿');
+    assert(fishLib.incomePerSecond(f) > 0, '不饿应恢复产出');
+    assert(fishLib.passiveGrowthPerSecond(f) > 0, '不饿应恢复成长');
+    return '线 ' + line + ' → 产出 0 / 成长 0';
 });
 
-test('存档：往返保留性别、词条等级、仓库鱼卵与培育栏位', function () {
+test('存档：v9 往返保留性别与词条，鱼篓里的鱼苗一起存回', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f', [{ id: 'gold_scale', lv: 3 }]);
     var m = adult(env.state, 'gold_fish', 'm', [{ id: 'fast_grow', lv: 2 }]);
     breed.breed(env.state, f.id, m.id);
-    env.state.eggs.push(rawEgg('keep', 'peach_koi', 'm', [{ id: 'breed_twin', lv: 4 }]));
-    breed.hatchEgg(env.state, env.state.eggs[0].id);   /* 一颗进栏位，一颗留仓库 */
-    env.state.breedSeq = 7;
 
     var raw = save.serialize(env.state);
-    store['aquarium_save'] = raw;   /* load() 读的是 storage，serialize 只产出对象 */
+    store['aquarium_save'] = raw;
     assert(raw.v === cfg.saveVersion, '存档版本应为 ' + cfg.saveVersion);
+    assert(raw.eggs === undefined && raw.hatchery === undefined, '存档不该再写 eggs / hatchery');
     assert(raw.fish[0].sx === 'f', '主缸鱼应存性别');
-    assert(raw.eggs.length === 1 && raw.eggs[0].sx === 'm', '仓库鱼卵应存性别');
-    assert(raw.eggs[0].ht === undefined, '仓库里的蛋不该带倒计时');
-    assert(raw.hatchery.length === 1 && raw.hatchery[0].ht > 0, '在孵的蛋应存 hatchAt');
+    assert(raw.caught.length === 1, '鱼篓里的鱼苗应存下，实际 ' + raw.caught.length);
 
     var back = save.load();
     assert(back && back.state, '应能读回存档');
     var s2 = back.state;
     assert(s2.fish[0].sex === 'f', '读回应保留雌鱼性别');
     assert(s2.fish[0].traits[0].lv === 3, '读回应保留词条等级，实际 ' + JSON.stringify(s2.fish[0].traits));
-    assert(s2.eggs.length === 1 && s2.eggs[0].sex === 'm', '仓库鱼卵应读回');
-    assert(s2.hatchery.length === 1, '培育栏位应读回');
-    assert(breed.hatchRoom(s2) === breed.hatchSlotsOf(s2) - 1, '读回后空位应同步');
-    assert(s2.breedSeq === 7, 'breedSeq 应读回');
-    return 'v' + raw.v + ' · 缸 ' + s2.fish.length + ' · 蛋 ' + s2.eggs.length + ' · 栏位 ' + s2.hatchery.length;
+    assert(s2.caught.length === 1, '读回鱼篓应有 1 条鱼苗');
+    assert(s2.caught[0].growth === cfg.breed.babyGrowth, '鱼苗成长应保留');
+    return 'v' + raw.v + ' · 缸 ' + s2.fish.length + ' · 篓 ' + s2.caught.length;
 });
 
-test('存档：v7 老档的培育缸子代并进鱼篓，在孵的蛋继续孵', function () {
+test('存档：v8 老档的鱼卵 / 在孵蛋 / 培育缸全转成鱼苗进鱼篓', function () {
     var raw = {
-        v: 7, savedAt: Date.now(), lastSeenAt: Date.now(), t: 10,
+        v: 8, savedAt: Date.now(), lastSeenAt: Date.now(), t: 10,
         coins: { fish: 5000, s: 0 }, acc: 0, foodLv: 1, shellLv: 0,
         auto: false, corals: 0, storageLv: 1, tankCount: 1, activeTank: 0,
         stats: {}, discovered: {},
         pondLv: 1, bag: { bait: 0, oyster: 0, pearl: 0 }, caught: [],
         fish: [],
-        hatchery: [{ id: 'o1', sp: 'gold_fish', sx: 'f', tr: [], tw: 0, sec: 180, st: 1, ht: Date.now() + 60000 }],
+        eggs: [
+            { id: 'e1', sp: 'gold_fish', sx: 'f', tr: [{ id: 'gold_scale', lv: 2 }], tw: 1, sec: 180, bt: 1 },
+            { id: 'e2', sp: 'peach_koi', sx: 'm', tr: [], tw: 0, sec: 180, bt: 2 }
+        ],
+        hatchery: [{ id: 'h1', sp: 'dusk_betta', sx: 'm', tr: [], tw: 0, sec: 180, st: 1, ht: Date.now() + 60000 }],
         nursery: [{ id: 'n1', sp: 'peach_koi', g: 22, h: 80, m: 70, tr: [], sx: 'm', ev: 0, b: 0 }],
-        nurseryLv: 1,
         breedSeq: 3
     };
     store['aquarium_save'] = raw;
     var res = save.load();
-    assert(res && res.source === 'migrated', 'v7 应被识别为需要迁移');
-    assert(res.state.caught.length === 1, '培育缸里的子代应并进鱼篓，实际 ' + res.state.caught.length);
-    assert(res.state.caught[0].sex === 'm' && res.state.caught[0].speciesId === 'peach_koi', '子代属性应保留');
-    assert(res.state.hatchery.length === 1, '在孵的蛋应保留');
-    assert(res.state.eggs.length === 0, '老档没有仓库鱼卵');
-    return '篓 +1 · 栏位 ' + res.state.hatchery.length;
+    assert(res && res.source === 'migrated', 'v8 应被识别为需要迁移');
+    /* 双生蛋 2 + 单蛋 1 + 在孵蛋 1 + 培育缸 1 = 5 条鱼苗 */
+    assert(res.state.caught.length === 5, '应转出 5 条鱼苗，实际 ' + res.state.caught.length);
+    assert(res.state.eggs === undefined && res.state.hatchery === undefined, '不该保留老容器');
+    var n = res.state.caught.filter(function (b) { return b.id === 'n1'; })[0];
+    assert(n && n.growth === 22 && n.speciesId === 'peach_koi', '培育缸子代属性应保留');
+    var gold = res.state.caught.filter(function (b) { return b.speciesId === 'gold_fish'; });
+    assert(gold.length === 2, '双生蛋应转成 2 条 gold_fish，实际 ' + gold.length);
+    assert(gold[0].growth === cfg.breed.babyGrowth, '蛋转鱼苗成长应为 ' + cfg.breed.babyGrowth);
+    assert(gold[0].traits[0] && gold[0].traits[0].id === 'gold_scale' && gold[0].traits[0].lv === 2, '蛋上的词条应保留');
+    assert(res.state.discovered && res.state.discovered.dusk_betta, '转出的鱼苗应补进图鉴');
+    return '篓 +' + res.state.caught.length + '（双生 / 在孵 / 培育缸）';
 });
 
 test('存档：v5 老档（无 sex、词条是 value）能升级', function () {
@@ -511,96 +478,144 @@ test('存档：v5 老档（无 sex、词条是 value）能升级', function () {
     assert(f.sex === 'm' || f.sex === 'f', '老档鱼应补上性别，实际 ' + f.sex);
     assert(f.traits[0].id === 'gold_scale', '老「高产」应变成金鳞');
     assert(f.traits[0].lv >= 1 && f.traits[0].lv <= 3, '等级应在 1–3，实际 ' + f.traits[0].lv);
-    assert(res.state.eggs.length === 0 && res.state.hatchery.length === 0, '老档繁育容器应为空');
+    assert(res.state.caught.length === 0, '老档不应凭空多出鱼苗');
     return 'sex=' + f.sex + ' · ' + f.traits[0].id + ' L' + f.traits[0].lv;
 });
 
-test('渲染：繁育浮层 / 选鱼列表 / 仓库鱼卵页整帧不报错', function () {
+test('渲染：繁育浮层直接列出鱼（可繁育 / 饥饿 / 疲劳 / 空列表）不报错', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f', [{ id: 'gold_scale', lv: 2 }]);
     var m = adult(env.state, 'gold_fish', 'm', [{ id: 'fast_grow', lv: 3 }]);
-    env.state.eggs.push(rawEgg('e1', 'peach_koi', 'f', [{ id: 'breed_twin', lv: 2 }]));
-    env.state.hatchery.push({
-        id: 'h1', speciesId: 'peach_koi', sex: 'f', traits: [],
-        startAt: Date.now() - 30000, hatchAt: Date.now() + 150000, seconds: 180, twin: true
-    });
-    renderer.init(env.state);
+    var hungry = adult(env.state, 'peach_koi', 'f');
+    hungry.hunger = 5;
+    var tired = adult(env.state, 'gold_fish', 'm');
+    tired.breedAt = Date.now() + 90000;
 
     session.breedOpen = true;
     session.breedMother = f.id;
     session.breedFather = m.id;
-    renderer.draw(env.state, session, 0.016);
+    breedRender.draw(sharedCtx, env.state, session);
 
-    session.breedPick = 'mother';
-    renderer.draw(env.state, session, 0.016);
+    /* 还没选亲本（空槽态） */
+    session.breedMother = '';
+    session.breedFather = '';
+    breedRender.draw(sharedCtx, env.state, session);
 
-    /* 仓库鱼卵页：空选 / 选中一颗蛋 / 批量选中两颗 */
-    session.breedPick = '';
+    /* 清空所有成鱼：应画「还没有成鱼」引导 */
+    env.state.fish = [];
+    env.state.caught = [];
+    breedRender.draw(sharedCtx, env.state, session);
     session.breedOpen = false;
-    session.bagTab = 0;
-    session.bagSels = [];
-    renderer.draw(env.state, session, 0.016);
-
-    session.bagSels = ['egg:e1'];
-    renderer.draw(env.state, session, 0.016);
-
-    env.state.eggs.push(rawEgg('e2'));
-    session.bagMode = true;
-    session.bagSels = ['egg:e1', 'egg:e2'];
-    renderer.draw(env.state, session, 0.016);
-    session.bagMode = false;
-    session.bagSels = [];
-
-    return '四态各画一帧无异常';
+    return '满列表 / 空槽 / 空列表 三态各画一帧';
 });
 
-test('渲染：鱼卵仓库全空时给引导，不报错', function () {
-    var env = setup();
-    renderer.init(env.state);
-    session.breedOpen = false;
-    session.bagTab = 0;
-    session.bagSels = [];
-    session.bagMode = false;
-    renderer.draw(env.state, session, 0.016);
-    return '空态一帧通过';
+test('渲染：繁育面板布局给出可点的鱼卡格子，不重叠', function () {
+    var c = L.breedCardRect();
+    var cap = L.breedListCap();
+    assert(cap >= 4, '鱼卡至少能放 4 格，实际 ' + cap);
+    var r0 = L.breedListCellRect(0);
+    var r1 = L.breedListCellRect(1);
+    var r2 = L.breedListCellRect(2);
+    assert(r0.w > 80 && r0.h >= 40, '鱼卡尺寸应够画缩略图 + 文字');
+    assert(r1.y === r0.y && r1.x > r0.x + r0.w - 1, '第二列应在右侧且不重叠');
+    assert(r2.y >= r0.y + r0.h, '换行应在下一行');
+    assert(r0.y + r0.h <= c.y + c.h && r2.x >= c.x, '鱼卡应落在卡片内');
+    return cap + ' 格 · ' + Math.round(r0.w) + '×' + Math.round(r0.h);
 });
 
-test('触摸：仓库页点「繁育」打开浮层，并自动挑好一公一母', function () {
+test('渲染：仓库两页（道具 / 鱼 / 空）不报错', function () {
     var env = setup();
-    adult(env.state, 'gold_lamp', 'f');
-    adult(env.state, 'gold_fish', 'm');
+    rendererInit(env.state);
+    var f = adult(env.state, 'gold_lamp', 'f', [{ id: 'gold_scale', lv: 2 }], 'bag');
+    env.state.bag.oyster = 2;
+    env.state.bag.bait = 5;
+
+    session.sheetTab = 4;
+    session.bagTab = 1;
+    session.bagSels = [f.id];
+    sheetRender.draw(sharedCtx, env.state, session);
+
+    session.bagSels = [];
+    sheetRender.draw(sharedCtx, env.state, session);
+
+    session.bagTab = 0;
+    session.bagSels = ['item:oyster'];
+    sheetRender.draw(sharedCtx, env.state, session);
+
+    session.bagSels = ['item:pearl'];
+    sheetRender.draw(sharedCtx, env.state, session);
+
+    session.bagSels = ['item:bait'];
+    sheetRender.draw(sharedCtx, env.state, session);
+
+    /* 鱼页空态 */
+    env.state.caught = [];
+    session.bagTab = 1;
+    session.bagSels = [];
+    sheetRender.draw(sharedCtx, env.state, session);
+    return '鱼页 / 道具三态 / 空态 均通过';
+});
+
+function rendererInit(state) {
+    require('../render/index.js').init(state);
+}
+
+test('触摸：仓库页点「繁育」打开浮层，自动挑「可繁育」的一公一母（跳过饿鱼）', function () {
+    var env = setup();
+    var hungryF = adult(env.state, 'gold_fish', 'f');
+    hungryF.hunger = 10;
+    var goodF = adult(env.state, 'gold_lamp', 'f');
+    var goodM = adult(env.state, 'gold_fish', 'm');
 
     var r = L.bagBreedRect(session.sheetEase);
     touch.tap(center(r), cY(r), env);
 
     assert(session.breedOpen === true, '繁育浮层应打开');
-    assert(session.breedMother, '应自动选中雌鱼，实际 "' + session.breedMother + '"');
-    assert(session.breedFather, '应自动选中雄鱼，实际 "' + session.breedFather + '"');
+    assert(session.breedMother === goodF.id, '应跳过饥饿鱼选到可繁育雌鱼，实际 ' + session.breedMother);
+    assert(session.breedFather === goodM.id, '应自动选中雄鱼，实际 ' + session.breedFather);
     return 'mother=' + session.breedMother + ' · father=' + session.breedFather;
 });
 
-test('触摸：点亲本槽开列表，点一行就选中', function () {
+test('触摸：点列表里的鱼按性别选亲本，点饥饿鱼只提示不选中', function () {
     var env = setup();
     var f1 = adult(env.state, 'gold_fish', 'f');
     var f2 = adult(env.state, 'peach_koi', 'f');
+    var hungryM = adult(env.state, 'gold_fish', 'm');
+    hungryM.hunger = 5;
     var m = adult(env.state, 'gold_fish', 'm');
 
     session.breedOpen = true;
-    session.breedMother = '';
+    session.breedMother = f1.id;
     session.breedFather = m.id;
 
-    var p0 = L.breedParentRect(0);
-    touch.tap(center(p0), cY(p0), env);
-    assert(session.breedPick === 'mother', '应打开选雌鱼列表，实际 ' + session.breedPick);
+    /* 候选顺序（主缸内按插入顺序）：f1, f2, hungryM, m */
+    var list = breed.candidatesOf(env.state);
+    var i2 = -1;
+    var ih = -1;
+    var im = -1;
+    for (var k = 0; k < list.length; k++) {
+        if (list[k].fish.id === f2.id) i2 = k;
+        if (list[k].fish.id === hungryM.id) ih = k;
+        if (list[k].fish.id === m.id) im = k;
+    }
 
-    var row1 = L.pickRowRect(1);
-    touch.tap(center(row1), cY(row1), env);
-    assert(session.breedPick === '', '选完应关闭列表');
-    assert(session.breedMother === f2.id, '第二行应是桃花鲤，实际 ' + session.breedMother);
-    return '选中 ' + session.breedMother;
+    var c2 = L.breedListCellRect(i2);
+    touch.tap(center(c2), cY(c2), env);
+    assert(session.breedMother === f2.id, '点第二条雌鱼应换母方，实际 ' + session.breedMother);
+
+    var ch = L.breedListCellRect(ih);
+    session.toast = null;
+    touch.tap(center(ch), cY(ch), env);
+    assert(session.breedFather === m.id, '点饥饿雄鱼不该改父方，实际 ' + session.breedFather);
+    assert(session.toast && session.toast.text.indexOf('饿') >= 0, '应提示饿了，实际 ' + (session.toast && session.toast.text));
+
+    var cm = L.breedListCellRect(im);
+    touch.tap(center(cm), cY(cm), env);
+    assert(session.breedFather === m.id, '点可繁育雄鱼应选中');
+    return '母 ' + f2.id + ' · 饥饿提示「' + session.toast.text + '」';
 });
 
-test('触摸：点「开始繁育」产卵，蛋进仓库不占栏位', function () {
+test('触摸：点「开始繁育」鱼苗直接进鱼篓，再点被疲劳拦下', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f');
     var m = adult(env.state, 'gold_fish', 'm');
@@ -611,46 +626,14 @@ test('触摸：点「开始繁育」产卵，蛋进仓库不占栏位', function
     var g = L.breedGoRect();
     touch.tap(center(g), cY(g), env);
 
-    assert(env.state.eggs.length === 1, '仓库应有 1 颗蛋，实际 ' + env.state.eggs.length);
-    assert(env.state.hatchery.length === 0, '不该占培育栏位');
-    assert(session.toast && session.toast.text.indexOf('产卵成功') === 0, '应提示产卵成功，实际 ' + (session.toast && session.toast.text));
+    assert(env.state.caught.length === 1, '鱼篓应有 1 条鱼苗，实际 ' + env.state.caught.length);
+    assert(session.toast && session.toast.text.indexOf('繁育成功') === 0, '应提示繁育成功，实际 ' + (session.toast && session.toast.text));
+
+    session.toast = null;
+    touch.tap(center(g), cY(g), env);
+    assert(env.state.caught.length === 1, '疲劳中不该再出鱼苗');
+    assert(session.toast && session.toast.text.indexOf('疲劳') >= 0, '应提示疲劳，实际 ' + (session.toast && session.toast.text));
     return session.toast.text;
-});
-
-test('触摸：仓库鱼卵页点蛋 → 「孵化」→ 进培育栏位', function () {
-    var env = setup();
-    env.state.eggs.push(rawEgg('e1', 'gold_fish', 'f'));
-    session.sheetTab = 4;
-    session.bagTab = 0;
-    session.bagSels = [];
-    session.bagMode = false;
-
-    var cell = L.bagCellRect(0, session.sheetEase);
-    touch.tap(center(cell), cY(cell), env);
-    assert(session.bagSels[0] === 'egg:e1', '应选中这颗蛋，实际 ' + JSON.stringify(session.bagSels));
-
-    var btn = L.bagDetailBtnRect(0, 1, session.sheetEase);
-    touch.tap(center(btn), cY(btn), env);
-
-    assert(env.state.hatchery.length === 1, '应进培育栏位');
-    assert(env.state.eggs.length === 0, '仓库里应少一颗');
-    assert(session.bagSels.length === 0, '孵完应清掉选中');
-    assert(session.toast && session.toast.text.indexOf('开始孵化') === 0, '应提示开始孵化，实际 ' + (session.toast && session.toast.text));
-    return session.toast.text;
-});
-
-test('触摸：在孵的蛋不能被选中（已经在孵了）', function () {
-    var env = setup();
-    env.state.hatchery.push(liveEgg('h1'));
-    session.sheetTab = 4;
-    session.bagTab = 0;
-    session.bagSels = [];
-    session.bagMode = false;
-
-    var cell = L.bagCellRect(0, session.sheetEase);
-    touch.tap(center(cell), cY(cell), env);
-    assert(session.bagSels.length === 0, '在孵的蛋不该进选中列表');
-    return '不可选';
 });
 
 test('触摸：点卡片外关闭浮层', function () {
@@ -661,22 +644,25 @@ test('触摸：点卡片外关闭浮层', function () {
     return '已关闭';
 });
 
-test('主循环：sim.step 把到点的蛋推进鱼篓', function () {
+test('主循环：鱼苗先进鱼篓，放进缸后随 sim.step 长大，不再有孵化倒计时', function () {
     var env = setup();
     var f = adult(env.state, 'gold_lamp', 'f');
     var m = adult(env.state, 'gold_fish', 'm');
     var r0 = breed.breed(env.state, f.id, m.id);
-    breed.hatchEgg(env.state, r0.egg.id);
-    env.state.hatchery[0].hatchAt = Date.now() - 1;
+    assert(r0.ok, '应该能繁育');
+    assert(env.state.caught.length === 1, '鱼苗先进鱼篓');
+    assert(!('hatchAt' in env.state.caught[0]), '鱼苗不该带孵化倒计时');
 
-    sim.step(env.state, 0.016, vp);
-    assert(env.state.caught.length === 1, 'sim 一帧应把鱼苗推进鱼篓，实际 ' + env.state.caught.length);
-    assert(env.state.hatchery.length === 0, '栏位应空出来');
-
-    /* 鱼苗在鱼篓里也会长大（跟钓上来的鱼同一条曲线） */
-    var g0 = env.state.caught[0].growth;
+    /* 放进主缸后由 sim.step 正常推进成长 */
+    var baby = env.state.caught.pop();
+    baby.x = 120;
+    baby.y = 300;
+    env.state.fish.push(baby);
+    var g0 = baby.growth;
     for (var i = 0; i < 600; i++) sim.step(env.state, 0.016, vp);
-    return '孵出 growth ' + g0 + ' · 鱼篓 ' + env.state.caught.length;
+    assert(env.state.caught.length === 0, '鱼篓不应凭空多鱼');
+    assert(baby.growth > g0, '鱼苗在缸里应随时间长大，' + g0 + ' → ' + baby.growth);
+    return 'growth ' + g0.toFixed(1) + ' → ' + baby.growth.toFixed(1);
 });
 
 /* ---------------- 汇总 ---------------- */

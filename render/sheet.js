@@ -18,12 +18,9 @@ var wallet = require('../core/wallet.js');
 var pond = require('../core/pond.js');
 var storage = require('../core/storage.js');
 var fishLib = require('../core/fish.js');
-var breed = require('../core/breed.js');
 var Th = require('./theme.js');
 var TT = Th.T;
 var codexRender = require('./codex.js');
-/* 蛋的画法和倒计时和繁育浮层共用一份，不在仓库页重抄 */
-var breedRender = require('./breed.js');
 
 var W = C.W;
 var H = C.H;
@@ -385,7 +382,7 @@ function drawPond(ctx, state, ease) {
         Math.round(st.oysterRate * 100) + '% 出珍珠贝', b.x + b.w / 2, b.y + b.h + 15);
 }
 
-/* ---------------- 仓库页（M15 重排） ----------------
+/* ---------------- 仓库页（两子页：道具 / 鱼） ----------------
  * 照参考游戏改成「网格 + 底部详情卡」：
  *
  *   子页签行（右端钉着「繁育」）
@@ -406,7 +403,7 @@ function drawPond(ctx, state, ease) {
  *   「图 + 价 + 成长」，详情全搬到下面那张卡里，两边都松快了。
  */
 
-var BAG_SUBS = ['鱼卵', '道具', '鱼'];
+var BAG_SUBS = ['道具', '鱼'];
 
 /* 道具在网格里的固定顺序；key 同时用作选中标识 */
 var PROP_DEFS = [
@@ -515,7 +512,7 @@ function selBadge(ctx, r, n) {
 function drawBagTabs(ctx, session, ease) {
     for (var i = 0; i < BAG_SUBS.length; i++) {
         var r = L.bagTabRect(i, ease);
-        var on = (session.bagTab || 0) === i;
+        var on = ((session.bagTab ? 1 : 0) === i);
 
         if (on) {
             Th.jelly(ctx, r.x, r.y, r.w, r.h, {
@@ -758,37 +755,20 @@ function propCells(state) {
     return out;
 }
 
-/* 鱼卵格：先「正在孵」的（培育栏位），再仓库里囤着的蛋。
- * 空培育位不在这一页占格子 —— 那是繁育页的事，
- * 摆一排空位只会把真正的鱼卵挤出首屏。 */
-function eggCells(state) {
-    var out = [];
-    var i;
-    var live = breed.hatchList(state);
-    for (i = 0; i < live.length; i++) {
-        out.push({ key: 'hatch:' + live[i].egg.id, kind: 'incubating', egg: live[i] });
-    }
-    var stored = breed.storedList(state);
-    for (i = 0; i < stored.length; i++) {
-        out.push({ key: 'egg:' + stored[i].egg.id, kind: 'egg', egg: stored[i] });
-    }
-    return out;
-}
-
-/* 当前子页的格子数据：渲染和触摸共用一份，避免两边各写一套顺序 */
+/* 当前子页的格子数据：渲染和触摸共用一份，避免两边各写一套顺序。
+ * 子页只有两页：0 = 道具，1（默认）= 鱼。 */
 function bagCellsOf(state, session) {
     var tab = session.bagTab || 0;
-    if (tab === 0) return eggCells(state);
-    if (tab === 1) return propCells(state);
+    if (tab === 0) return propCells(state);
     return fishCells(state);
 }
 
-/* 当前子页能选的 key（全选按钮用）。在孵的蛋不可选 —— 它已经在孵了 */
+/* 当前子页能选的 key（全选按钮用） */
 function bagKeysOf(state, session) {
     var cells = bagCellsOf(state, session);
     var out = [];
     for (var i = 0; i < cells.length && out.length < L.BAG_GRID_CAP; i++) {
-        if (cells[i].kind === 'empty' || cells[i].kind === 'incubating') continue;
+        if (cells[i].kind === 'empty') continue;
         out.push(cells[i].key);
     }
     return out;
@@ -803,24 +783,6 @@ function bagActionsOf(state, session) {
     if (!sels.length) return [];
 
     if (tab === 0) {
-        /* 选中的只可能是仓库鱼卵（在孵的蛋不进 sels），所以按钮就是「孵化」 */
-        var room = breed.hatchRoom(state);
-        if (sels.length === 1) {
-            return [{
-                key: 'hatch', label: '孵化',
-                sub: room > 0 ? '占 1 个培育位' : '培育位已满',
-                on: room > 0, kind: 'green'
-            }];
-        }
-        var k = Math.min(sels.length, room);
-        return [{
-            key: 'hatchMany', label: '批量孵化',
-            sub: k > 0 ? '孵 ' + k + ' 颗 · 空位 ' + room : '培育位已满',
-            on: k > 0, kind: 'green'
-        }];
-    }
-
-    if (tab === 1) {
         var st = pond.statusOf(state);
         var pearlPrice = wallet.format(cfg.pond.pearlPrice || 10000);
         if (sels[0] === 'item:oyster') {
@@ -982,7 +944,9 @@ function drawBagFish(ctx, state, ease, session) {
             price: wallet.format(one.cell.price),
             desc: [
                 sp.rarity + ' · ' + one.cell.stage + ' · 成长 ' + one.cell.growth + '%',
-                '饱食 ' + Math.round(f.hunger || 0) + '% · 心情 ' + Math.round(f.mood || 0) + '%'
+                fishLib.isHungry(f)
+                    ? '饥饿（饱食 ' + Math.round(f.hunger || 0) + '%）· 停止成长 / 不可繁育'
+                    : '饱食 ' + Math.round(f.hunger || 0) + '% · 心情 ' + Math.round(f.mood || 0) + '%'
             ],
             tags: tags,
             buttons: bagActionsOf(state, session)
@@ -1012,12 +976,6 @@ function drawBagFish(ctx, state, ease, session) {
         tags: [],
         buttons: bagActionsOf(state, session)
     }, ease);
-}
-
-/* 整段孵化时长，写成 3:00 这种 */
-function allClock(sec) {
-    var v = Math.max(0, Math.round(sec || 0));
-    return Math.floor(v / 60) + ':' + (v % 60 < 10 ? '0' : '') + (v % 60);
 }
 
 /* ---------------- 子页二：道具 ---------------- */
@@ -1117,156 +1075,11 @@ function drawBagProps(ctx, state, ease, session) {
     }
 }
 
-/* ---------------- 子页三：鱼卵（仓库囤着的 + 培育栏位里在孵的） ----------------
- * M16：蛋不再自动孵。产卵后先进这一页，点「孵化」才占一个培育位，
- * 到点鱼苗直接进鱼篓 —— 所以这一页既是仓库也是孵化台。 */
-
-function drawBagEggs(ctx, state, ease, session) {
-    var live = breed.hatchList(state);
-    var slots = breed.hatchSlotsOf(state);
-    var stored = breed.storedList(state);
-    var t = state.t || 0;
-    var sels = session.bagSels || [];
-
-    var cells = eggCells(state);
-    var storedN = stored.length;
-
-    drawBagHeader(ctx, session, ease,
-        '鱼卵 ' + storedN + '/' + breed.eggCapOf(state) + ' · 在孵 ' + live.length + '/' + slots,
-        storedN, sels.length);
-
-    if (!cells.length) {
-        var er = L.bagCellRect(0, ease);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '600 11.5px ' + TT.font;
-        ctx.fillStyle = TT.textSoft;
-        ctx.fillText('还没有鱼卵 · 点右上「繁育」配一窝', W / 2, er.y + 42);
-        drawBagEmptyDetail(ctx, ease, '配好的蛋会放到这里，再点「孵化」才开始倒数');
-        return;
-    }
-
-    for (var k = 0; k < L.BAG_GRID_CAP && k < cells.length; k++) {
-        var r = L.bagCellRect(k, ease);
-        var cell = cells[k];
-        var e = cell.egg;
-        var sel = sels.indexOf(cell.key) >= 0;
-
-        if (cell.kind === 'incubating') {
-            /* 在孵：金边 + 进度条，一眼区分于"还在仓库里等着"的蛋 */
-            cellFrame(ctx, r, { sel: false, line: U.hexA(TT.gold, 0.5) });
-            breedRender.drawEgg(ctx, r.x + r.w / 2 - 12, r.y + 6, 24, 29, e.ready, e.twin, t);
-
-            ctx.textAlign = 'left';
-            ctx.textBaseline = 'middle';
-            ctx.font = '800 9px ' + TT.font;
-            ctx.fillStyle = e.ready ? TT.goldDeep : TT.textSoft;
-            ctx.fillText(e.ready ? '可孵' : breedRender.clock(e.left), r.x + 5, r.y + r.h - 12);
-
-            ctx.textAlign = 'right';
-            ctx.font = '700 9px ' + TT.font;
-            ctx.fillStyle = TT.textSoft;
-            ctx.fillText('在孵', r.x + r.w - 5, r.y + r.h - 12);
-
-            roundRect(ctx, r.x + 5, r.y + r.h - 4, r.w - 10, 2.5, 1.25);
-            ctx.fillStyle = 'rgba(90,59,49,0.2)';
-            ctx.fill();
-            roundRect(ctx, r.x + 5, r.y + r.h - 4, Math.max(2, (r.w - 10) * e.progress), 2.5, 1.25);
-            ctx.fillStyle = e.ready ? TT.gold : TT.sky;
-            ctx.fill();
-            continue;
-        }
-
-        /* 仓库里的蛋：选中后详情卡给「孵化」 */
-        cellFrame(ctx, r, { sel: sel, line: U.hexA(TT.gold, 0.45) });
-        breedRender.drawEgg(ctx, r.x + r.w / 2 - 12, r.y + 6, 24, 29, false, e.twin, t);
-
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.font = '700 9px ' + TT.font;
-        ctx.fillStyle = TT.textSoft;
-        ctx.fillText('待孵', r.x + 5, r.y + r.h - 12);
-
-        ctx.textAlign = 'right';
-        ctx.font = '700 9px ' + TT.font;
-        ctx.fillStyle = e.egg.sex === 'f' ? '#d2799f' : '#6b9ad0';
-        ctx.fillText(e.egg.sex === 'f' ? '♀' : '♂', r.x + r.w - 5, r.y + r.h - 12);
-
-        if (sel) selBadge(ctx, r, 0);
-    }
-
-    if (cells.length > L.BAG_GRID_CAP) {
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        ctx.font = '600 10px ' + TT.font;
-        ctx.fillStyle = TT.textSoft;
-        ctx.fillText('还有 ' + (cells.length - L.BAG_GRID_CAP) + ' 颗未显示 · 孵掉几颗再看',
-            W - 18, L.bagDetailRect(ease).y - 8);
-    }
-
-    /* ---- 详情卡 ---- */
-    var pick = null;
-    for (var p = 0; p < cells.length; p++) {
-        if (sels.indexOf(cells[p].key) >= 0) { pick = cells[p]; break; }
-    }
-    if (!pick) {
-        drawBagEmptyDetail(ctx, ease, '点鱼卵 → 详情卡「孵化」 · 右上「繁育」配新一窝');
-        return;
-    }
-
-    var room = breed.hatchRoom(state);
-
-    if (sels.length > 1) {
-        drawBagDetail(ctx, {
-            draw: function (c3, box) {
-                breedRender.drawEgg(ctx, box.x + box.w / 2 - 14, box.y + 7, 28, 34, false, false, t);
-            },
-            name: '已选 ' + sels.length + ' 颗蛋',
-            price: '',
-            desc: [
-                '空培育位 ' + room + ' 个 · 装不下的留在仓库',
-                '孵出的鱼苗直接进鱼篓'
-            ],
-            tags: [],
-            buttons: bagActionsOf(state, session)
-        }, ease);
-        return;
-    }
-
-    var eg = pick.egg;
-    var tags = [];
-    var trs = eg.traits || [];
-    for (var q = 0; q < trs.length && q < 3; q++) {
-        var def = fishLib.traitDef(trs[q].id);
-        if (def) tags.push({ txt: def.name + ' L' + fishLib.traitLvOf(trs[q]), color: TT.gold });
-    }
-    if (eg.twin) tags.unshift({ txt: '双生', color: '#c99ae8' });
-
-    drawBagDetail(ctx, {
-        draw: function (c2, box) {
-            breedRender.drawEgg(ctx, box.x + box.w / 2 - 14, box.y + 7, 28, 34, false, eg.twin, t);
-        },
-        name: eg.species.name + ' 的蛋',
-        sub: eg.egg.sex === 'f' ? '♀' : '♂',
-        subColor: eg.egg.sex === 'f' ? '#d2799f' : '#6b9ad0',
-        price: '',
-        desc: [
-            '孵 ' + allClock(eg.seconds) + ' · 鱼苗直接进鱼篓',
-            eg.traits.length ? '带 ' + eg.traits.length + ' 条词条，孵出即成' : '没有词条，孵出是白板'
-        ],
-        tags: tags,
-        buttons: bagActionsOf(state, session)
-    }, ease);
-}
-
-
 /* 仓库入口：子页签固定在最上面，内容按 session.bagTab 分发 */
 function drawBag(ctx, state, ease, session) {
     drawBagTabs(ctx, session, ease);
 
-    var tab = session.bagTab || 0;
-    if (tab === 0) drawBagEggs(ctx, state, ease, session);
-    else if (tab === 1) drawBagProps(ctx, state, ease, session);
+    if ((session.bagTab || 0) === 0) drawBagProps(ctx, state, ease, session);
     else drawBagFish(ctx, state, ease, session);
 }
 
@@ -1366,7 +1179,7 @@ function draw(ctx, state, session) {
         '传奇卵 10% 出金鲤鱼 · 带「龙鳞」可吞噬同族化龙',
         '点开任意一条鱼查看资料 · 卖掉也会保留收录',
         '钓上来的鱼先进仓库 · 放缸养大更值钱',
-        '点格子选中 · 鱼卵可孵化 · 鱼可放缸或卖出 · 右上角进繁育'
+        '点格子选中 · 鱼可放缸或卖出 · 右上角「繁育」直接挑鱼配种'
     ];
     var tipY = H - C.SAFE_BOTTOM - 2;
     Th.jelly(ctx, 16, tipY, W - 32, 24, {

@@ -141,8 +141,6 @@ function freshState(coins) {
     s.coins.fish = coins || 5000;
     s.fish = [];
     s.caught = [];
-    s.eggs = [];
-    s.hatchery = [];
     s.shellLv = 0;
     return s;
 }

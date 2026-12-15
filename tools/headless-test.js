@@ -150,15 +150,23 @@ test('逻辑推进 10 秒：鱼不再自动产币', function () {
     return '10 秒金币 +0 · 成长 ' + g0.toFixed(1) + ' → ' + a.fish.growth.toFixed(1);
 });
 
-test('状态衰减：饿到 0 仍保留 floor 产出，不归零', function () {
+test('状态衰减：饥饿（饱食 ≤ starveBelow）直接停产，饥饿线以上按比例减产', function () {
     var a = adultFish('gold_fish');
     var fullRate = fishLib.incomePerSecond(a.fish);
+    var line = cfg.economy.production.starveBelow;
+    /* 刚好在饥饿线上：算饥饿，产出 0 */
+    a.fish.hunger = line;
+    var starveRate = fishLib.incomePerSecond(a.fish);
+    assert(fishLib.isHungry(a.fish), '饱食 = 饥饿线应判定为饥饿');
+    assert(starveRate === 0, '饥饿产出应为 0，实际 ' + starveRate);
+    /* 饥饿线以上：仍有产出，按 condition 系数折算 */
+    a.fish.hunger = line + 1;
+    var okRate = fishLib.incomePerSecond(a.fish);
+    assert(!fishLib.isHungry(a.fish), '饥饿线以上不算饥饿');
+    assert(okRate > 0 && okRate < fullRate, '饥饿线以上应减产但不归零');
     a.fish.hunger = 0;
-    var hungryRate = fishLib.incomePerSecond(a.fish);
-    var floor = cfg.economy.production.condition.hungerFloor;
-    near(hungryRate / fullRate, floor, 1e-9, '饥饿产出应为 floor 倍');
-    assert(hungryRate > 0, '不应直接停产');
-    return '满饱 ' + fullRate.toFixed(2) + ' → 饥饿 ' + hungryRate.toFixed(2) + '（' + Math.round(floor * 100) + '%）';
+    assert(fishLib.incomePerSecond(a.fish) === 0, '饿到 0 依旧停产');
+    return '满饱 ' + fullRate.toFixed(2) + ' → 饥饿线 ' + line + ' 时 0 · 线+1 时 ' + okRate.toFixed(2);
 });
 
 test('喂食衰减：越接近成鱼，单粒成长越少', function () {
@@ -175,14 +183,32 @@ test('喂食衰减：越接近成鱼，单粒成长越少', function () {
     return 'g0 ' + g0.toFixed(2) + ' → g50 ' + g50.toFixed(2) + ' → g90 ' + g90.toFixed(2);
 });
 
-test('喂食：饱了也吃，多出的营养折成鱼币', function () {
+test('饱食停食：吃饱（饱食 ≥ fullAt）的鱼不再进食，饲料留在水里', function () {
     var a = adultFish('gold_fish');
+    var before = a.state.foods.length;
     sim.feedAt(a.state, a.fish.x, a.fish.y, 1, VP);
+    var dropped = a.state.foods.length;
+    assert(dropped === before + 1, '应撒下 1 粒饲料');
     runSeconds(a.state, 4);
-    assert(a.state.acc.fish + wallet.balance(a.state, 'fish') >= cfg.economy.feeding.overflowCoin,
-        '吃饱后应折出鱼币');
+    assert(a.fish.hunger >= cfg.economy.feeding.fullAt, '饱鱼不该掉到 fullAt 以下');
+    /* 满饱的鱼不吃：饥饿的同伴也没有，所以饲料一粒都不该少 */
+    var alive = 0;
+    for (var i = 0; i < a.state.foods.length; i++) if (!a.state.foods[i].dead) alive += 1;
+    assert(alive >= 1, '吃饱的鱼不该吃掉饲料，实际剩 ' + alive);
+    assert(a.state.acc.fish < cfg.economy.feeding.overflowCoin, '不该有折币收入');
     assert(a.fish.growth === 100, '成鱼不应再涨成长');
-    return '折币 ' + a.state.acc.fish.toFixed(2);
+    return '饲料剩 ' + alive + ' 粒 · 折币 ' + a.state.acc.fish.toFixed(2);
+});
+
+test('饥饿进食：饿鱼会追食，吃到后饱食与成长一起涨', function () {
+    var a = adultFish('gold_fish');
+    a.fish.growth = 60;
+    a.fish.hunger = 20;
+    sim.feedAt(a.state, a.fish.x, a.fish.y, 1, VP);
+    runSeconds(a.state, 6);
+    assert(a.fish.hunger > 20, '吃到饲料后饱食应上涨，实际 ' + a.fish.hunger.toFixed(1));
+    assert(a.fish.growth > 60, '吃到饲料后成长应上涨，实际 ' + a.fish.growth.toFixed(2));
+    return '饱食 20 → ' + a.fish.hunger.toFixed(1) + ' · 成长 60 → ' + a.fish.growth.toFixed(1);
 });
 
 test('自然成长：不喂食也会随时间长大', function () {

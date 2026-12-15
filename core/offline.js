@@ -19,7 +19,6 @@ var cfg = require('../config/index.js');
 var fishLib = require('./fish.js');
 var storage = require('./storage.js');
 var predation = require('./predation.js');
-var breed = require('./breed.js');
 
 /**
  * 结算离线成长并写回 state。
@@ -93,12 +92,8 @@ function settle(state, nowMs) {
         after += fishLib.sellPriceOf(f, state.shellLv);
     }
 
-    /* 繁育：离线期间到点的蛋必须孵出来，不能等玩家回来才继续倒数。
-     * 孵出的鱼苗直接进鱼篓（旧版的培育缸已在 M16 去掉）。 */
-    var hatched = breed.tick(state, nowMs).length;
-
-    /* 没有鱼长大、没有鱼被吃掉、也没有蛋孵出来，就不打扰玩家 */
-    if (grown <= 0 && eaten <= 0 && hatched <= 0) return null;
+    /* 没有鱼长大、也没有鱼被吃掉，就不打扰玩家 */
+    if (grown <= 0 && eaten <= 0) return null;
 
     var result = {
         seconds: seconds,
@@ -108,7 +103,6 @@ function settle(state, nowMs) {
         grown: grown,
         adult: adult,
         eaten: eaten,
-        hatched: hatched,
         total: state.fish.length,
         before: before,
         after: after,

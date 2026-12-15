@@ -194,7 +194,7 @@ var POND_CAST_Y = POND_TOP + POND_SCENE_H + 58;
 var POND_CAST_H = 56;
 
 /* ---- M15 仓库页（第 5 个页签）----
- * 三个子页（鱼卵 / 道具 / 鱼）共用一套版式，照参考游戏改的：
+ * 两个子页（道具 / 鱼）共用一套版式，照参考游戏改的：
  *
  *   子页签行（右端钉着「繁育」）
  *   容量行  鱼篓 12/60        [批量] [全选]
@@ -211,7 +211,9 @@ var BAG_TOP = 92;                  /* 子页签行（相对面板顶部） */
 var BAG_SUB_H = 28;
 var BAG_SUB_GAP = 7;
 var BAG_BREED_W = 60;              /* 右侧「繁育」胶囊 */
-var BAG_SUB_W = (W - 36 - BAG_BREED_W - 10 - BAG_SUB_GAP * 2) / 3;
+/* 0.25.0 去掉了鱼卵子页，只剩「道具 / 鱼」两页 */
+var BAG_SUB_COUNT = 2;
+var BAG_SUB_W = (W - 36 - BAG_BREED_W - 10 - BAG_SUB_GAP * (BAG_SUB_COUNT - 1)) / BAG_SUB_COUNT;
 
 var BAG_CONTENT_TOP = BAG_TOP + BAG_SUB_H + 12;
 
@@ -380,7 +382,7 @@ function bagCellRect(i, ease) {
     };
 }
 
-/* ---- 仓库页：子页签（0=鱼卵 1=道具 2=鱼）---- */
+/* ---- 仓库页：子页签（0=道具 1=鱼）---- */
 function bagTabRect(i, ease) {
     var top = sheetTop(ease);
     return {
@@ -474,14 +476,16 @@ function cloudBtnRect(k) {
     return { x: c.x + pad, y: c.y + c.h - 60, w: w, h: 44 };
 }
 
-/* ---- M12 繁育浮层 ----
+/* ---- 繁育浮层（0.25.0 简化）----
  * 不进页签（页签已经 5 个、宽度见底），做成盖在仓库页上的全屏卡片。
  * 入口是仓库页标题行右侧的「繁育」小按钮。
  *
- * 卡内从上到下：培育栏位 ×6 → 亲本槽 ×2 → 消耗预览 → 繁育按钮 → 一行提示。
+ * 0.25.0 去掉鱼卵 / 孵化栏 / 培育缸：配种直接产鱼苗进鱼篓。
+ * 卡内从上到下：
+ *   亲本槽 ×2（已选雌 / 雄）→ 消耗预览 → 开始繁育 → 一行规则
+ *   → 「可繁殖的鱼」直接列出的 2 列鱼卡（点鱼即可选为母/父）
  * 所有纵坐标都相对卡片顶部，卡片整体居中，小屏也不会顶到刘海。 */
 var BREED_CARD_W = Math.min(W - 24, 366);
-var BREED_CARD_H = Math.min(H * 0.9, 432);
 
 function breedCardRect() {
     var h = BREED_CARD_H;
@@ -495,33 +499,40 @@ function breedCloseRect() {
     return { x: c.x + c.w - 40, y: c.y + 10, w: 30, h: 30 };
 }
 
-/* 卡内纵坐标（相对卡片顶部）
- * M16：删掉「培育缸」，原来那条 3 格的孵化槽扩成 6 个「培育栏位」（3×2），
- * 卡片也从 566 缩到 432 —— 少了 6 格培育缸，不需要那么高了。 */
-var BR_SLOT_LABEL_Y = 46;
-var BR_SLOT_Y = 58;
-var BR_SLOT_H = 68;
-var BR_SLOT_GAP = 8;
-var BR_PARENT_Y = 212;
-var BR_PARENT_H = 92;
-var BR_PREVIEW_Y = 316;
-var BR_PREVIEW_H = 36;
-var BR_GO_Y = 358;
-var BR_GO_H = 46;
-var BR_HINT_Y = 418;
+/* 卡内纵坐标（相对卡片顶部） */
+var BR_PARENT_Y = 44;
+var BR_PARENT_H = 88;
+var BR_PREVIEW_Y = 140;
+var BR_PREVIEW_H = 34;
+var BR_GO_Y = 180;
+var BR_GO_H = 44;
+var BR_HINT_Y = 238;
+var BR_LIST_LABEL_Y = 256;
+var BR_LIST_Y = 270;
+var BR_CELL_H = 46;
+var BR_CELL_GAP = 6;
+var BR_COLS = 2;
+var BR_CELL_GAP_X = 8;
 
-function hatchSlotRect(i) {
+/* 列表能放几行：按卡高算，2 列，大屏 6 行 12 条、小屏 4 行 8 条 */
+var BREED_CARD_H = Math.min(H * 0.9, 600);
+var BR_ROWS = Math.max(2, Math.floor(
+    (BREED_CARD_H - BR_LIST_Y - BR_CELL_GAP - 12) / (BR_CELL_H + BR_CELL_GAP)));
+
+function breedListCap() {
+    return BR_ROWS * BR_COLS;
+}
+
+function breedListCellRect(i) {
     var c = breedCardRect();
-    var cols = 3;
-    var gap = BR_SLOT_GAP;
-    var cw = (c.w - 24 - gap * 2) / 3;
-    var col = i % cols;
-    var row = Math.floor(i / cols);
+    var col = i % BR_COLS;
+    var row = Math.floor(i / BR_COLS);
+    var cw = (c.w - 24 - BR_CELL_GAP_X) / BR_COLS;
     return {
-        x: c.x + 12 + col * (cw + gap),
-        y: c.y + BR_SLOT_Y + row * (BR_SLOT_H + gap),
+        x: c.x + 12 + col * (cw + BR_CELL_GAP_X),
+        y: c.y + BR_LIST_Y + row * (BR_CELL_H + BR_CELL_GAP),
         w: cw,
-        h: BR_SLOT_H
+        h: BR_CELL_H
     };
 }
 
@@ -542,28 +553,7 @@ function breedGoRect() {
     return { x: c.x + 12, y: c.y + BR_GO_Y, w: c.w - 24, h: BR_GO_H };
 }
 
-/* 动作按钮：默认贴在「选鱼卡」底部，也可以传入别的卡片矩形复用 */
-function pickBtnRect(k, card) {
-    var c = card || pickCardRect();
-    var gap = 10;
-    var bw = (c.w - 32 - gap) / 2;
-    return { x: c.x + 16 + k * (bw + gap), y: c.y + c.h - 56, w: bw, h: 42 };
-}
-
-/* 选亲本的浮层：盖在繁育卡之上的一列鱼，点一条就选中。
- * 高度按候选条数自适应 —— 只有 2 条可选时不该摆一张 420 高的大空卡。 */
-function pickCardRect(n) {
-    var c = breedCardRect();
-    var rows = Math.max(1, Math.min(6, n || 6));
-    var h = Math.min(c.h - 40, 138 + rows * 52);
-    return { x: c.x + 10, y: c.y + (c.h - h) / 2, w: c.w - 20, h: h };
-}
-
-function pickRowRect(i) {    var c = pickCardRect();
-    return { x: c.x + 10, y: c.y + 46 + i * 52, w: c.w - 20, h: 46 };
-}
-
-/* 仓库页：繁育入口固定在子页签行最右，三个子页都能点 */
+/* 仓库页：繁育入口固定在子页签行最右，两个子页都能点 */
 function bagBreedRect(ease) {
     var top = sheetTop(ease);
     return {
@@ -682,22 +672,20 @@ module.exports = {
     closeRect: closeRect,
     coinPillRect: coinPillRect,
 
-    /* M12 繁育 */
+    /* 繁育（0.25.0 简化：直接列出可繁殖的鱼） */
     BREED_CARD_W: BREED_CARD_W,
     BREED_CARD_H: BREED_CARD_H,
-    BR_SLOT_LABEL_Y: BR_SLOT_LABEL_Y,
-    BR_SLOT_Y: BR_SLOT_Y,
-    BR_SLOT_H: BR_SLOT_H,
     BR_HINT_Y: BR_HINT_Y,
+    BR_LIST_LABEL_Y: BR_LIST_LABEL_Y,
+    BR_LIST_Y: BR_LIST_Y,
+    BR_CELL_H: BR_CELL_H,
     breedCardRect: breedCardRect,
     breedCloseRect: breedCloseRect,
-    hatchSlotRect: hatchSlotRect,
     breedParentRect: breedParentRect,
     breedPreviewRect: breedPreviewRect,
     breedGoRect: breedGoRect,
-    pickCardRect: pickCardRect,
-    pickRowRect: pickRowRect,
-    pickBtnRect: pickBtnRect,
+    breedListCap: breedListCap,
+    breedListCellRect: breedListCellRect,
     bagBreedRect: bagBreedRect,
     BAG_BREED_W: BAG_BREED_W,
 

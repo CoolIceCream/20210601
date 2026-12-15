@@ -93,9 +93,8 @@ function setup() {
     session.breedOpen = false;
     session.breedMother = '';
     session.breedFather = '';
-    session.breedPick = '';
     session.chest = null;
-    session.bagTab = 2;
+    session.bagTab = 1;
     session.bagSels = [];
     session.bagMode = false;
     session.codexDetail = null;

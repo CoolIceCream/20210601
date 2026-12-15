@@ -279,9 +279,9 @@ function handleSheet(x, y, env) {
         return;
     }
 
-    /* 仓库页：子页签 → 内容。繁育入口钉在子页签行右边，三页都能点 */
+    /* 仓库页：子页签 → 内容。繁育入口钉在子页签行右边，两页都能点 */
     if (session.sheetTab === 4) {
-        for (var bt = 0; bt < 3; bt++) {
+        for (var bt = 0; bt < 2; bt++) {
             if (!U.inRect(x, y, L.bagTabRect(bt, ease))) continue;
             session.bagTab = bt;
             session.bagSels = [];
@@ -372,26 +372,7 @@ function runBagAction(env, key) {
         return;
     }
 
-    /* 仓库鱼卵 → 培育栏位：这才是"开始孵化"的那一下。
-     * 格子 key 是 'egg:<id>'，孵化用的是纯 id，前缀在这里剥掉。 */
-    if (key === 'hatch' || key === 'hatchMany') {
-        var ids = [];
-        for (var si = 0; si < session.bagSels.length; si++) {
-            var k = session.bagSels[si];
-            if (k.indexOf('egg:') === 0) ids.push(k.slice(4));
-        }
-        var hr = breedCore.hatchEggs(state, ids);
-        if (!hr.ok) {
-            session.showToast(hr.reason === 'slots' ? '培育位满了 · 等一颗孵出来' : '这颗蛋已经不在了');
-            return;
-        }
-        session.bagSels = [];
-        var hmsg = '开始孵化 ' + hr.count + ' 颗 · ' + hr.seconds + ' 秒';
-        if (hr.blocked > 0) hmsg += ' · ' + hr.blocked + ' 颗装不下';
-        session.showToast(hmsg);
-        if (env.saveNow) env.saveNow();
-        return;
-    }
+    /* 仓库鱼卵与孵化栏已在 0.25.0 去掉：育鱼只走「配种 → 鱼苗直接进鱼篓」 */
 
     if (key === 'break') {
         var br = pondCore.breakOyster(state);
@@ -495,9 +476,7 @@ function handleBag(x, y, env) {
     for (var a = 0; a < actions.length; a++) {
         if (!U.inRect(x, y, L.bagDetailBtnRect(a, actions.length, ease))) continue;
         if (actions[a].on) runBagAction(env, actions[a].key);
-        else if (actions[a].key === 'hatch' || actions[a].key === 'hatchMany') {
-            session.showToast('培育位满了 · 等一颗孵出来再孵');
-        } else if (actions[a].key === 'tank' || actions[a].key === 'tankMany') {
+        else if (actions[a].key === 'tank' || actions[a].key === 'tankMany') {
             session.showToast('鱼缸满了，先升仓库等级');
         }
         return;
@@ -513,8 +492,8 @@ function handleBag(x, y, env) {
     for (var i = 0; i < maxShow; i++) {
         if (!U.inRect(x, y, L.bagCellRect(i, ease))) continue;
         var c = cells[i];
-        /* 空格子没得点；在孵的蛋已经在孵了，选中它也没有按钮可给 */
-        if (c.kind === 'empty' || c.kind === 'incubating') return;
+        /* 空格子没得点 */
+        if (c.kind === 'empty') return;
 
         var at = session.bagSels.indexOf(c.key);
         if (session.bagMode) {
@@ -607,27 +586,33 @@ function handleCloud(x, y, env) {
     }
 }
 
-/* ---------------- 繁育浮层（M12） ---------------- */
+/* ---------------- 繁育浮层 ----------------
+ * 0.25.0：没有孵化栏 / 培育缸 / 弹窗选鱼。
+ * 繁育卡上直接列出可繁殖的鱼，点一条鱼就按性别填进母 / 公槽。 */
 
-/** 打开繁育：顺手把「上次选的那条」校验一遍，没选就自动挑第一条合性别的成鱼 */
+/** 打开繁育：校验上次选的两条，没选就在「现在能繁育」的鱼里自动挑第一条 */
 function openBreed(env) {
     var session = env.session;
     var state = env.state;
 
     session.breedOpen = true;
-    session.breedPick = '';
 
     var cands = breedCore.candidatesOf(state);
     var i;
 
-    var m = session.breedMother ? breedCore.findFish(state, session.breedMother) : null;
-    if (!m || m.sex !== 'f') session.breedMother = '';
-    var f = session.breedFather ? breedCore.findFish(state, session.breedFather) : null;
-    if (!f || f.sex !== 'm') session.breedFather = '';
+    function valid(id, sex) {
+        if (!id) return false;
+        var f = breedCore.findFish(state, id);
+        return !!(f && f.sex === sex && breedCore.breedableOf(f));
+    }
+    if (!valid(session.breedMother, 'f')) session.breedMother = '';
+    if (!valid(session.breedFather, 'm')) session.breedFather = '';
 
     for (i = 0; i < cands.length; i++) {
-        if (!session.breedMother && cands[i].fish.sex === 'f') session.breedMother = cands[i].fish.id;
-        if (!session.breedFather && cands[i].fish.sex === 'm') session.breedFather = cands[i].fish.id;
+        var it = cands[i];
+        if (!it.eligible) continue;
+        if (!session.breedMother && it.fish.sex === 'f') session.breedMother = it.fish.id;
+        if (!session.breedFather && it.fish.sex === 'm') session.breedFather = it.fish.id;
     }
 }
 
@@ -635,72 +620,42 @@ function handleBreed(x, y, env) {
     var session = env.session;
     var state = env.state;
 
-    /* 最上层：选亲本列表 */
-    if (session.breedPick) {
-        var want = session.breedPick === 'mother' ? 'f' : 'm';
-        var otherId = session.breedPick === 'mother' ? session.breedFather : session.breedMother;
-        var all = breedCore.candidatesOf(state);
-        var pool = [];
-        for (var i = 0; i < all.length; i++) {
-            if (all[i].fish.sex !== want || all[i].fish.id === otherId) continue;
-            pool.push(all[i]);
-        }
-        var pc = L.pickCardRect(Math.max(1, Math.min(6, pool.length)));
-        var n = Math.min(6, pool.length);
-        for (var k = 0; k < n; k++) {
-            if (!U.inRect(x, y, L.pickRowRect(k))) continue;
-            if (session.breedPick === 'mother') session.breedMother = pool[k].fish.id;
-            else session.breedFather = pool[k].fish.id;
-            session.breedPick = '';
-            return;
-        }
-        /* 取消按钮是「两个按钮宽」那一整条 */
-        var cb = L.pickBtnRect(0, pc);
-        if (U.inRect(x, y, { x: cb.x, y: cb.y, w: cb.w * 2 + 10, h: cb.h })) {
-            session.breedPick = '';
-            return;
-        }
-        if (!U.inRect(x, y, pc)) session.breedPick = '';
-        return;
-    }
-
     /* 关闭 */
     if (U.inRect(x, y, L.breedCloseRect())) {
         session.breedOpen = false;
         return;
     }
 
-    /* 亲本槽 */
-    if (U.inRect(x, y, L.breedParentRect(0))) {
-        session.breedPick = 'mother';
-        return;
-    }
-    if (U.inRect(x, y, L.breedParentRect(1))) {
-        session.breedPick = 'father';
-        return;
-    }
+    /* 亲本槽只是展示位：点它不再弹选鱼窗，下方列表直接选 */
+    if (U.inRect(x, y, L.breedParentRect(0)) || U.inRect(x, y, L.breedParentRect(1))) return;
 
-    /* 开始繁育 */
+    /* 开始繁育：直接产鱼苗进鱼篓 */
     if (U.inRect(x, y, L.breedGoRect())) {
         var r = breedCore.breed(state, session.breedMother, session.breedFather);
         if (!r.ok) {
             session.showToast(r.text || '还不能繁育');
         } else {
-            session.showToast('产卵成功 · 已放进仓库鱼卵' + (r.twin ? ' · 双生！' : ''));
+            session.showToast('繁育成功 · ' + (r.twin ? '双生 ' : '') + r.species.name + ' 鱼苗已放进仓库');
             if (env.saveNow) env.saveNow();
         }
         return;
     }
 
-    /* 培育栏位：只做提示，真正的落篓在 sim 每帧的 tick 里 */
-    var total = breedCore.hatchSlotsOf(state);
-    for (var h = 0; h < total; h++) {
-        if (!U.inRect(x, y, L.hatchSlotRect(h))) continue;
-        var eggs = breedCore.hatchList(state);
-        var e = eggs[h];
-        if (!e) session.showToast('空位 · 去仓库鱼卵页点「孵化」占位');
-        else if (e.ready) session.showToast(breedCore.bagRoom(state) >= (e.twin ? 2 : 1) ? '正在进鱼篓' : '鱼篓满了，先卖几条');
-        else session.showToast('还要 ' + e.left + ' 秒');
+    /* 可繁殖的鱼列表：点一条合性别的鱼就填进对应亲本槽 */
+    var list = breedCore.candidatesOf(state);
+    var cap = L.breedListCap();
+    var n = Math.min(cap, list.length);
+    for (var k = 0; k < n; k++) {
+        if (!U.inRect(x, y, L.breedListCellRect(k))) continue;
+        var it = list[k];
+        var f = it.fish;
+        if (!it.eligible) {
+            if (it.hungry) session.showToast('这条鱼饿了 · 先喂饱再繁育');
+            else session.showToast('这条鱼还在疲劳 · ' + it.fatigue + ' 秒后可再繁育');
+            return;
+        }
+        if (f.sex === 'f') session.breedMother = f.id;
+        else session.breedFather = f.id;
         return;
     }
 

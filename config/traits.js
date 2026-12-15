@@ -81,9 +81,9 @@ module.exports = {
         {
             id: 'breed_fast',
             name: '速繁',
-            type: 'hatch',           /* 孵化时间缩短 */
+            type: 'hatch',           /* 繁育后疲劳冷却缩短（0.25.0 起不再孵化） */
             values: [20, 30, 40, 50, 60],
-            desc: '孵化 −{v}%'
+            desc: '繁育冷却 −{v}%'
         },
         {
             id: 'breed_twin',

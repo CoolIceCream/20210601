@@ -13,7 +13,6 @@ var fishLib = require('./fish.js');
 var shop = require('./shop.js');
 var storage = require('./storage.js');
 var predation = require('./predation.js');
-var breed = require('./breed.js');
 
 var E = cfg.economy;
 var P = E.predator || {};
@@ -178,9 +177,12 @@ function sellFish(state, fishId) {
 /* ---------------- 单条鱼的更新 ---------------- */
 
 function updateFish(state, f, dt, vp) {
+    var F = E.feeding;
+    var FULL_AT = F.fullAt == null ? 92 : F.fullAt;
     var size = fishLib.sizeOf(f);
     var speedBase = 24 + f.growth * 0.13;
     var pred = predation.isPredator(f);
+    var full = !pred && f.hunger >= FULL_AT;
     var prey = null;
 
     /* 捕食者不吃鱼饵：连找都不找。饿到阈值以下才去追同缸的鱼。 */
@@ -190,10 +192,11 @@ function updateFish(state, f, dt, vp) {
         if (canHunt) prey = predation.findPrey(state, f);
     }
 
-    /* 找最近的食物（只有普通鱼走这条） */
+    /* 找最近的食物（只有普通鱼、并且还没吃饱才找）。
+     * 吃饱（饱食度 ≥ fullAt）的鱼完全不再进食：不追饲料，连嘴边沉底的也不吃。 */
     var target = null;
     var bestD = Infinity;
-    if (!pred) {
+    if (!pred && !full) {
         for (var i = 0; i < state.foods.length; i++) {
             var fd = state.foods[i];
             if (fd.dead) continue;
@@ -224,8 +227,7 @@ function updateFish(state, f, dt, vp) {
         var dd = Math.sqrt(dx * dx + dy * dy) || 1;
         wantX = dx / dd;
         wantY = dy / dd;
-        /* 已经吃饱的鱼抢食不积极，把饲料让给饿的鱼（不然一条鱼能吃光全缸） */
-        speed = (speedBase * 1.9 + 26) * (f.hunger >= 88 ? 0.42 : 1);
+        speed = speedBase * 1.9 + 26;
     } else {
         f.headingT -= dt;
         if (f.headingT <= 0) {
@@ -308,16 +310,13 @@ function updateFish(state, f, dt, vp) {
         }
     }
 
-    /* 吃鱼饵：只有普通鱼走这条。
-     * 捕食者连找都不找，饲料从它嘴边沉下去也不会被吃掉。 */
-    var F = E.feeding;
-    if (!pred) {
+    /* 吃鱼饵：只有「普通鱼 + 还没吃饱」才会吃。
+     * 捕食者连找都不找；吃饱的鱼也不吃，饲料留给饿着的同伴。 */
+    if (!pred && !full) {
         var eatR = size * 0.52 + 7;
         for (var j = 0; j < state.foods.length; j++) {
             var food = state.foods[j];
             if (food.dead) continue;
-            /* 已经吃饱的鱼不去抢还在下落的饲料，只吃沉底的剩料（折成鱼币） */
-            if (f.hunger >= 92 && !food.settled) continue;
             var ex = food.x - f.x;
             var ey = food.y - f.y;
             if (ex * ex + ey * ey < eatR * eatR) {
@@ -518,13 +517,6 @@ function step(state, dt, vp) {
         else updateFishManaged(state, one, dt);
     }
     predation.removeEaten(state);
-
-    /* M12 繁育 / M16：到点的蛋直接进鱼篓，不再是"落培育缸"。
-     * 鱼篓满了就留在培育栏位里等位置，不会凭空消失。 */
-    var bornNow = breed.tick(state);
-    for (var bi = 0; bi < bornNow.length; bi++) {
-        addFloat(state, vp.w / 2, vp.h * 0.34, '孵化完成', '#a8e0c4');
-    }
 
     var maxX = vp.w + 60;
     state.foods = state.foods.filter(function (x) {

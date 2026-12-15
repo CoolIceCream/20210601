@@ -40,27 +40,6 @@ function packFish(f) {
     };
 }
 
-/* 鱼卵：仓库里的（无计时）和培育栏位里的（有计时）共用一套字段 */
-function packEgg(e) {
-    var o = {
-        id: e.id,
-        sp: e.speciesId,
-        sx: e.sex,
-        tr: e.traits || [],
-        mid: e.motherId || '',
-        fid: e.fatherId || '',
-        tw: e.twin ? 1 : 0,
-        sec: e.seconds || 0,
-        bt: e.bornAt || 0
-    };
-    /* 有 hatchAt 才写计时字段：仓库里的蛋不该凭空带一个倒计时 */
-    if (e.hatchAt) {
-        o.st = e.startAt || 0;
-        o.ht = e.hatchAt;
-    }
-    return o;
-}
-
 function serialize(state) {
     return {
         v: cfg.saveVersion,
@@ -91,11 +70,6 @@ function serialize(state) {
         },
         /* 仓库里的鱼还没进缸，不存坐标，放进去时由 ensurePlacement 兜底 */
         caught: (state.caught || []).map(packFish),
-
-        /* M12 繁育 / M16：eggs = 仓库鱼卵（等玩家孵），hatchery = 培育栏位（在倒数） */
-        eggs: (state.eggs || []).map(packEgg),
-        hatchery: (state.hatchery || []).map(packEgg),
-        breedSeq: state.breedSeq || 0,
 
         fish: state.fish.map(function (f) {
             return {
@@ -199,56 +173,49 @@ function deserializeV2(raw) {
         }));
     }
 
-    /* M12 繁育 / M16 改造：老档没有这些字段，读成空数组就等于迁移。
-     * 老档里的鱼没有 sx，create 会按 50/50 随机补 —— 不会让老玩家全变公鱼。 */
-    function readEgg(e, timed) {
-        if (!e || !e.id) return null;
-        var egg = {
-            id: e.id,
-            speciesId: e.sp,
-            sex: e.sx === 'm' || e.sx === 'f' ? e.sx : 'f',
-            traits: fishFactory.normalizeTraits(e.tr),
-            motherId: e.mid || '',
-            fatherId: e.fid || '',
-            twin: !!e.tw,
-            seconds: Number(e.sec) || 0,
-            bornAt: Number(e.bt) || 0
-        };
-        if (timed) {
-            egg.startAt = Number(e.st) || 0;
-            egg.hatchAt = Number(e.ht) || 0;
+    /* M12 繁育的旧容器：0.25.0 起鱼卵 / 培育栏位 / 培育缸都不再存在，
+     * 老档里的蛋（含双生）和旧培育缸里的鱼苗一律转成鱼苗并入鱼篓，老玩家不丢子代。 */
+    var babyG = (cfg.breed && cfg.breed.babyGrowth) || 5;
+
+    function addLegacyBaby(sp, opts) {
+        if (!sp) return;
+        var baby = fishFactory.create(sp, opts || {});
+        baby.tank = 0;
+        baby.x = 0;
+        baby.y = 0;
+        s.caught.push(baby);
+        codex.mark(s, baby.speciesId);
+    }
+
+    function fromEgg(e) {
+        if (!e || !e.sp) return;
+        var sex = e.sx === 'm' || e.sx === 'f' ? e.sx : undefined;
+        var tr = fishFactory.normalizeTraits(e.tr, fishFactory.speciesById(e.sp));
+        var n = e.tw ? 2 : 1;
+        for (var k = 0; k < n; k++) {
+            addLegacyBaby(e.sp, {
+                growth: babyG,
+                traits: tr,
+                sex: k === 0 ? sex : undefined,
+                hunger: 86,
+                mood: 90,
+                bornAt: Number(e.bt) || 0
+            });
         }
-        return egg;
     }
 
     var eggList = raw.eggs || [];
-    for (var ei = 0; ei < eggList.length; ei++) {
-        var se = readEgg(eggList[ei], true);
-        if (!se) continue;
-        /* 带 hatchAt 的按「正在孵」处理，其余是仓库里等孵的蛋 */
-        if (se.hatchAt) s.hatchery.push(se);
-        else s.eggs.push(se);
-    }
+    for (var ei = 0; ei < eggList.length; ei++) fromEgg(eggList[ei]);
 
     var hatchList = raw.hatchery || [];
-    for (var hi = 0; hi < hatchList.length; hi++) {
-        var he = readEgg(hatchList[hi], true);
-        if (!he) continue;
-        /* 老档没有时间字段时给一个完整时长，别读成"立刻孵好" */
-        if (!he.hatchAt) {
-            he.startAt = platform.now();
-            he.hatchAt = he.startAt + (he.seconds || (cfg.breed && cfg.breed.hatchSeconds) || 180) * 1000;
-        }
-        s.hatchery.push(he);
-    }
+    for (var hi = 0; hi < hatchList.length; hi++) fromEgg(hatchList[hi]);
 
-    /* v8 之前繁育出的鱼苗住在「培育缸」里，那个容器已经删了：
-     * 全部并进鱼篓，老玩家不会白丢子代。 */
+    /* v8 之前繁育出的鱼苗住在「培育缸」里：保留当时已经确定的成长 / 词条 */
     var nurseryList = raw.nursery || [];
     for (var ni = 0; ni < nurseryList.length; ni++) {
         var nf = nurseryList[ni];
         if (!nf || !nf.sp) continue;
-        s.caught.push(fishFactory.create(nf.sp, {
+        addLegacyBaby(nf.sp, {
             id: nf.id,
             growth: nf.g,
             hunger: nf.h,
@@ -257,10 +224,8 @@ function deserializeV2(raw) {
             sex: nf.sx,
             evo: nf.ev || 0,
             bornAt: nf.b
-        }));
+        });
     }
-
-    s.breedSeq = Math.max(0, Math.floor(raw.breedSeq || 0));
 
     return s;
 }

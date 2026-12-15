@@ -267,13 +267,23 @@ function conditionMul(f) {
     return hMul * mMul;
 }
 
+/* 饥饿线：饱食度 ≤ starveBelow 算「饥饿」。
+ * 饥饿的鱼：不产出、不长大、也不能参与繁育（喂饱就恢复）。 */
+function isHungry(f) {
+    var p = cfg.economy.production;
+    var line = p.starveBelow == null ? 22 : p.starveBelow;
+    return !f || (f.hunger || 0) <= line;
+}
+
 /**
  * 每秒产出（鱼币）
  *   baseRate × 鱼种倍率 × 成长曲线 × 体型加成 × 状态 × 词条倍率
+ *   饥饿（饱食度 ≤ 饥饿线）直接停产。
  */
 function incomePerSecond(f) {
     var p = cfg.economy.production;
     if (p.adultOnly && stageOf(f.growth) !== 'adult') return 0;
+    if (isHungry(f)) return 0;
 
     var sp = speciesById(f.speciesId);
     return p.baseRate * (sp.incomeMul || 1) * stageMul(f.growth) * sizeMul(f) *
@@ -285,7 +295,7 @@ function passiveGrowthPerSecond(f) {
     var G = cfg.economy.growth;
     if (!G.passive) return 0;
     if (f.growth >= 100) return 0;
-    if (f.hunger <= G.starveBelow) return 0;
+    if (isHungry(f)) return 0;
     var sp = speciesById(f.speciesId);
     var growMul = 1 + traitEffect(f, 'grow') / 100;
     return (100 / Math.max(1, sp.matureSeconds || 120)) * growMul;
@@ -304,7 +314,7 @@ function feedGrowthPerPellet(f, foodLv) {
 
 /* 饱食度低于阈值 → 停止成长（渲染层用来提示） */
 function isStarving(f) {
-    return f.hunger <= cfg.economy.growth.starveBelow;
+    return isHungry(f);
 }
 
 /* ---------------- 抽取 ---------------- */
@@ -591,6 +601,7 @@ module.exports = {
     passiveGrowthPerSecond: passiveGrowthPerSecond,
     feedGrowthPerPellet: feedGrowthPerPellet,
     isStarving: isStarving,
+    isHungry: isHungry,
     traitDef: traitDef,
     traitLvOf: traitLvOf,
     traitSlotsOf: traitSlotsOf,

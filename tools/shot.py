@@ -67,6 +67,12 @@ def main():
                     return msg.get('result', {})
 
         send('Page.enable')
+        send('Runtime.enable')
+        # 新标签页默认不在最前，不激活的话截到的是 about:blank 白屏
+        try:
+            send('Page.bringToFront')
+        except Exception:
+            pass
         time.sleep(wait)
         shot = send('Page.captureScreenshot', {'format': 'png'})
         open(out, 'wb').write(base64.b64decode(shot['data']))

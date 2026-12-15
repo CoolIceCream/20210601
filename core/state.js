@@ -51,15 +51,9 @@ function create() {
         },
         caught: [],
 
-        /* ---- M12 繁育 / M16 改造 ----
-         * eggs      仓库里的鱼卵：{ id, speciesId, sex, traits, motherId, fatherId,
-         *                          twin, bornAt }，没有倒计时，等玩家点「孵化」
-         * hatchery  培育栏位（正在孵化的蛋）：上面那些字段 + startAt / hatchAt / seconds
-         * breedSeq  子代编号用的自增数
-         * 老档的 nursery / nurseryLv 已在读档时并入鱼篓，不再保留 */
-        eggs: [],
-        hatchery: [],
-        breedSeq: 0,
+        /* ---- M12 繁育 ----
+         * 0.25.0 起不再有鱼卵 / 孵化栏 / 培育缸：繁育直接产鱼苗进 caught（鱼篓）。
+         * 老档里的 eggs / hatchery / nursery 在读档时统一转成鱼苗并入鱼篓，不再保留。 */
 
         /* ---- 图鉴收录：曾经拥有过的鱼种（卖掉/被吃也算） ----
          * { speciesId: { n: 累计条数, t: 首次获得时间 } } */

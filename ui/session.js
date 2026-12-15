@@ -12,16 +12,15 @@ module.exports = {
     sheetEase: 0,
     sheetTab: 0,        /* 0=商店 1=鱼卵 2=图鉴 3=鱼塘 4=仓库 */
     codexDetail: null,  /* 图鉴详情条目的序号（0 基），null = 不显示 */
-    bagTab: 2,          /* 仓库子页：0=鱼卵 1=道具 2=鱼（默认落在鱼） */
-    bagSels: [],        /* 仓库页选中的 key 列表（鱼 id / item:xxx / egg:n） */
+    bagTab: 1,          /* 仓库子页：0=道具 1=鱼（默认落在鱼） */
+    bagSels: [],        /* 仓库页选中的 key 列表（鱼 id / item:xxx） */
     bagMode: false,     /* 仓库批量模式：点格子是「加选」而不是「换选」 */
     pondTapAt: 0,       /* 上次抛竿时间戳，用来做连点冷却 */
 
-    /* M12 繁育浮层 */
+    /* 繁育浮层 */
     breedOpen: false,
     breedMother: '',    /* 选中的雌鱼 id */
     breedFather: '',    /* 选中的雄鱼 id */
-    breedPick: '',      /* 正在选亲本的槽：'mother' / 'father' / '' */
 
     /* 模态弹窗：{ type:'offline', seconds, gain, capped } */
     modal: null,

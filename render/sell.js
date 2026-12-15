@@ -203,7 +203,8 @@ function drawCard(ctx, state) {
     ctx.fillStyle = TT.textSoft;
     var line2 = sp.rarity + ' · ' + stage +
         ' · 成长 ' + Math.round(f.growth) + '%' +
-        ' · 饱食 ' + Math.round(f.hunger);
+        ' · 饱食 ' + Math.round(f.hunger) +
+        (fishLib.isHungry(f) ? '（饥饿）' : '');
     if (evo > 0) {
         line2 = '进化 ' + evo + '/' + fishLib.maxEvoOf(sp) + ' · ' + line2;
     }
