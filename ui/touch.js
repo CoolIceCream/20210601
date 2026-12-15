@@ -15,6 +15,7 @@ var sheetRender = require('../render/sheet.js');
 var debugPanel = require('./debug-panel.js');
 var shop = require('../core/shop.js');
 var pondCore = require('../core/pond.js');
+var pondGameCore = require('../core/pondgame.js');
 var sportsCore = require('../core/sports.js');
 var breedCore = require('../core/breed.js');
 var dragonCore = require('../core/dragon.js');
@@ -63,6 +64,12 @@ function buyBaitOnce(env) {
  * 小鱼运动会跳高阶段：按住屏幕任意位置（关闭键除外）= 开始蓄力。
  */
 function press(x, y, env) {
+    var pg = env && env.session && env.session.pondGame;
+    if (pg && pg.open) {
+        hold = null;
+        return;
+    }
+
     var sp = env && env.session && env.session.sports;
     if (sp && sp.open) {
         hold = null;
@@ -83,6 +90,12 @@ function press(x, y, env) {
  * 调用方应吞掉本次点击，避免又多买一个 / 又被当成普通点击。
  */
 function release(env) {
+    var pg = env && env.session && env.session.pondGame;
+    if (pg && pg.open) {
+        hold = null;
+        return false;
+    }
+
     var sp = env && env.session && env.session.sports;
     if (sp && sp.open) {
         hold = null;
@@ -106,6 +119,11 @@ function step(env, dt) {
     /* 小鱼运动会：动作阶段的实时步进（竞速/跳高/搏斗） */
     if (env.session && env.session.sports && env.session.sports.open) {
         sportsTick(env, dt);
+        return;
+    }
+    /* 抛竿钓鱼：鱼游动、竿子落水、倒计时（0.32.0） */
+    if (env.session && env.session.pondGame && env.session.pondGame.open) {
+        pondGameTick(env, dt);
         return;
     }
     if (!hold) return;
@@ -288,26 +306,8 @@ function handleSheet(x, y, env) {
             return;
         }
         if (U.inRect(x, y, L.pondCastRect(ease))) {
-            /* 连点冷却：cd 内直接吞掉，避免一划手指连钓十次 */
-            var cd = ((cfg.pond.castCooldown || 0.5) * 1000);
-            var now = platform.now();
-            if (session.pondTapAt && now - session.pondTapAt < cd) return;
-            session.pondTapAt = now;
-
-            var cr = pondCore.cast(state);
-            if (!cr.ok) {
-                if (cr.reason === 'no_bait') session.showToast('鱼饵不足，去商店买');
-                else if (cr.reason === 'bag_full') {
-                    session.showToast('鱼篓满了（' + pondCore.bagCapOf(state) +
-                        ' 条）· 去仓库放缸或卖几条');
-                } else session.showToast('这个鱼塘暂时没鱼可钓');
-                return;
-            }
-            if (cr.type === 'oyster') {
-                session.showToast('钓到珍珠贝！去仓库打破');
-            } else {
-                session.showToast('钓到 ' + cr.species.name + ' · ' + Math.round(cr.fish.growth) + '%');
-            }
+            /* 0.32.0 抛竿钓鱼：鱼饵 ≥20 且鱼篓没满才能下场（点按钮本身不扣饵） */
+            openPondGame(env);
             return;
         }
         return;
@@ -977,6 +977,12 @@ function tap(x, y, env) {
         return;
     }
 
+    /* 1.6.5 抛竿钓鱼浮层：鱼饵攒够 20 个后进入的抛竿小游戏（0.32.0） */
+    if (session.pondGame && session.pondGame.open) {
+        handlePondGame(x, y, env);
+        return;
+    }
+
     /* 1.7 小鱼运动会浮层：同样盖在面板之上 */
     if (session.sports && session.sports.open) {
         handleSports(x, y, env);
@@ -1208,6 +1214,82 @@ function attach(env) {
     });
 }
 
+/* ---------------- 抛竿钓鱼（0.32.0，参考百鬼夜行）----------------
+ * 进入要满足：鱼饵 ≥ minBait(20)、该塘有鱼、鱼篓没满。
+ * 进场不扣饵；每抛一竿扣 1 个。用剩的鱼饵、钓到的鱼苗都直接进存档。
+ * 关浮层 / 自动收竿时落盘一次，避免钓到一半切后台丢鱼。 */
+
+function pondGameReasonText(r) {
+    if (r.reason === 'low_bait') {
+        return '鱼饵不足 ' + r.need + ' 个（当前 ×' + r.bait + '）· 去商店买';
+    }
+    if (r.reason === 'bag_full') {
+        return '鱼篓满了 · 去仓库放缸或卖几条';
+    }
+    return '这个鱼塘暂时没鱼可钓';
+}
+
+function openPondGame(env) {
+    var state = env.state;
+    var r = pondGameCore.start(state, L.pondGamePondRect());
+    if (!r.ok) {
+        env.session.showToast(pondGameReasonText(r));
+        return false;
+    }
+    env.session.pondGame = r.game;
+    return true;
+}
+
+function closePondGame(env) {
+    var had = !!(env.session && env.session.pondGame);
+    if (env.session) env.session.pondGame = null;
+    if (had && env.saveNow) env.saveNow();
+}
+
+function pondGameTick(env, dt) {
+    var game = env.session && env.session.pondGame;
+    if (!game || !game.open) return;
+    var wasPlay = game.phase === 'play';
+    pondGameCore.step(env.state, game, dt);
+    if (wasPlay && game.phase === 'done' && env.saveNow) env.saveNow();
+}
+
+function handlePondGame(x, y, env) {
+    var game = env.session.pondGame;
+    var state = env.state;
+    if (!game || !game.open) return;
+
+    /* 右上角关闭：随时可收竿离开（已钓到的鱼苗已进仓库，剩余鱼饵保留） */
+    if (U.inRect(x, y, L.pondGameCloseRect())) {
+        closePondGame(env);
+        return;
+    }
+
+    /* 结算卡：再钓一次 / 回鱼塘 */
+    if (game.phase === 'done') {
+        if (U.inRect(x, y, L.pondGameEndBtnRect(0))) {
+            closePondGame(env);
+            openPondGame(env);
+            return;
+        }
+        if (U.inRect(x, y, L.pondGameEndBtnRect(1))) {
+            closePondGame(env);
+            return;
+        }
+        return;
+    }
+
+    /* 只在池塘矩形内抛竿：落点就是手指位置，要预判鱼游到哪 */
+    var pond = L.pondGamePondRect();
+    if (!U.inRect(x, y, pond)) return;
+    var r = pondGameCore.cast(state, game, x, y);
+    if (!r.ok) {
+        if (r.reason === 'no_bait') env.session.showToast('鱼饵用完了 · 去商店买');
+        else if (r.reason === 'no_casts') env.session.showToast('这一场的抛竿次数用完了');
+        else if (r.reason === 'over') env.session.showToast('这一场已经收竿了');
+    }
+}
+
 module.exports = {
     attach: attach,
     tap: tap,
@@ -1215,10 +1297,12 @@ module.exports = {
     press: press,
     release: release,
     openSports: openSports,
-    handleSports: handleSports
+    handleSports: handleSports,
+    openPondGame: openPondGame,
+    handlePondGame: handlePondGame
 };
 
-/* 浏览器预览/截图壳用：把运动会入口挂到 window（小游戏里没有 window，不影响线上） */
+/* 浏览器预览/截图壳用：把运动会/钓鱼入口挂到 window（小游戏里没有 window，不影响线上） */
 if (typeof window !== 'undefined') {
     window.__sports = {
         open: openSports,
@@ -1227,5 +1311,11 @@ if (typeof window !== 'undefined') {
         release: release,
         step: step,
         core: sportsCore
+    };
+    window.__fishgame = {
+        open: openPondGame,
+        close: closePondGame,
+        tick: pondGameTick,
+        core: pondGameCore
     };
 }

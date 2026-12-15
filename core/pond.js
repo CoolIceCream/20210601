@@ -2,17 +2,17 @@
  * core/pond.js · 鱼塘 / 钓鱼 / 仓库（纯逻辑，不碰 canvas）
  *
  * 一条完整的钓鱼线：
- *   商店买鱼饵（10/个） → 鱼塘抛竿（扣 1 鱼饵）
- *     ├─ 85% 出鱼（按鱼塘等级抽鱼种，成长随机，偏小）
- *     └─ 15% 出珍珠贝（进仓库）
+ *   商店买鱼饵（10/个） → 攒够 20 个进入抛竿钓鱼（core/pondgame.js）
+ *     ├─ 抛竿命中鱼 → 按稀有度掷上钩概率（R 28% / SR 12% / SSR 4%）
+ *     │     ├─ 上钩：只给鱼苗（进仓库鱼篓）
+ *     │     └─ 脱钩：鱼受惊游走，鱼饵照扣
+ *     └─ 空竿：没碰到鱼，鱼饵照扣
  *   仓库里：鱼可以「放进鱼缸」或「直接卖掉」；
  *           珍珠贝「打破」50% 得珍珠；珍珠卖 1 万。
+ *   珍珠贝不再从鱼塘产出，只能通过小鱼运动会拿。
  *
- * 为什么钓上来的鱼不直接进缸：
- *   鱼缸有鱼位上限，钓到大鱼时如果缸满了会很扫兴，
- *   所以先落在仓库，玩家自己决定是放缸养大还是当场变现。
- *
- * 数值全部来自 config/pond.js，这里不写死。
+ * 钓鱼的细则（次数 / 计时 / 上钩概率 / 鱼苗成长）都在
+ * core/pondgame.js，数值全部来自 config/pond.js，这里不写死。
  * ============================================================ */
 
 var cfg = require('../config/index.js');
@@ -73,13 +73,6 @@ function rollFish(state) {
     return pool[pool.length - 1];
 }
 
-/* 随机成长：exp > 1 时偏小，大鱼稀有 */
-function rollGrowth() {
-    var G = P().growth || { min: 8, max: 100, exp: 1 };
-    var t = Math.pow(Math.random(), G.exp);
-    return G.min + (G.max - G.min) * t;
-}
-
 /* ---------------- 鱼饵 ---------------- */
 
 function baitPrice() { return (P().bait && P().bait.price) || 10; }
@@ -96,17 +89,9 @@ function buyBait(state, n) {
     return { ok: true, n: n, cost: cost, total: baitOf(state) };
 }
 
-/* ---------------- 抛竿 ---------------- */
-
-/**
- * 钓一次。返回：
- *   { ok:false, reason:'no_bait' }              没鱼饵
- *   { ok:false, reason:'no_pool' }              该塘没有可钓的鱼
- *   { ok:true, type:'oyster', total }           钓到珍珠贝
- *   { ok:true, type:'fish', species, fish, total } 钓到鱼
- */
-/* 鱼篓上限：配置值，但永远不小于当前条数 ——
- * 老存档里可能已经装了 40 条，不能一读档就再也钓不了鱼 */
+/* ---------------- 鱼篓上限 ----------------
+ * 抛竿钓鱼（core/pondgame.js）会用到这几个函数；
+ * 只有真正上钩进篓时才占用格子。 */
 function bagCapOf(state) {
     var cap = (cfg.economy && cfg.economy.bagCap) || 20;
     var n = caughtCount(state);
@@ -115,30 +100,6 @@ function bagCapOf(state) {
 
 function isBagFull(state) {
     return caughtCount(state) >= bagCapOf(state);
-}
-
-function cast(state) {
-    if (baitOf(state) < ((P().bait && P().bait.perCatch) || 1)) {
-        return { ok: false, reason: 'no_bait' };
-    }
-    if (isBagFull(state)) {
-        return { ok: false, reason: 'bag_full' };
-    }
-    var sp = rollFish(state);
-    if (!sp) return { ok: false, reason: 'no_pool' };
-
-    state.bag.bait = baitOf(state) - ((P().bait && P().bait.perCatch) || 1);
-
-    /* 先判珍珠贝，剩下的都是鱼 */
-    if (Math.random() < (P().oysterRate || 0)) {
-        state.bag.oyster = oysterOf(state) + 1;
-        return { ok: true, type: 'oyster', total: oysterOf(state) };
-    }
-
-    var f = fishLib.create(sp.id, { growth: rollGrowth(), rollTraits: true });
-    state.caught.push(f);
-    codex.mark(state, sp.id);   /* 钓到就算图鉴收录过 */
-    return { ok: true, type: 'fish', species: sp, fish: f, total: caughtCount(state) };
 }
 
 /* ---------------- 珍珠贝 / 珍珠 ---------------- */
@@ -350,14 +311,23 @@ function statusOf(state) {
     var L = curLevel(state);
     var bait = baitOf(state);
     var pool = poolOf(state);
+    var gm = P().game || {};
+    var minBait = gm.minBait || 20;
+    var rates = gm.captureRate || {};
     return {
         lv: state.pondLv || 1,
         name: L.name,
         rarity: L.rarity,
         poolCount: pool.length,
         bait: bait,
-        canCast: bait > 0 && pool.length > 0,
-        oysterRate: P().oysterRate || 0,
+        /* 0.32.0：鱼饵 ≥ 20 且鱼篓没满才能下场抛竿 */
+        canCast: bait >= minBait && pool.length > 0 && !isBagFull(state),
+        bagFull: isBagFull(state),
+        minBait: minBait,
+        castsPerRun: gm.castsPerRun || 20,
+        duration: gm.duration || 30,
+        captureRate: rates[L.rarity] || rates.R || 0.28,
+        captureRates: rates,
         pearlPrice: P().pearlPrice || 10000,
         caught: caughtCount(state),
         oyster: oysterOf(state),
@@ -375,9 +345,9 @@ module.exports = {
     levelCfg: levelCfg,
     curLevel: curLevel,
     poolOf: poolOf,
+    rollFish: rollFish,
     baitPrice: baitPrice,
     buyBait: buyBait,
-    cast: cast,
     breakOyster: breakOyster,
     sellPearl: sellPearl,
     dumpToBag: dumpToBag,

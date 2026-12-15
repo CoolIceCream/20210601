@@ -2,15 +2,17 @@
  * tools/pond-test.js · 鱼塘 / 钓鱼 / 仓库专项测试
  *
  * 覆盖：
- *   配置：鱼塘三档且只开普通、鱼饵 10、珍珠 1 万、珍珠贝概率
- *   鱼饵：买（10/个、数量累加、钱不够拦截）、抛竿消耗 1、无饵拦截
- *   钓鱼：产出鱼或珍珠贝（概率区间）、鱼种属于 R 档、成长随机且偏小
+ *   配置：鱼塘三档且只开普通、鱼饵 10、珍珠 1 万、抛竿规则（20 饵 / 20 竿 / 30s）
+ *   鱼饵：买（10/个、数量累加、钱不够拦截）、鱼饵不足 20 个不能进入玩法
+ *   抛竿（0.32.0 百鬼夜行式）：池外不扣、池内扣 1、冷却、空竿、命中上钩率、脱钩
+ *   产出：只给鱼苗（成长在鱼苗阶段）、按稀有度概率（R 28% / SR 12% / SSR 4%）
+ *   结束：20 竿 / 时间到 / 鱼篓满自动收竿
  *   仓库：鱼进仓库、放缸（空位/满位）、直接卖（含贝壳加成）
  *   批量：全选 / 清空、多选卖鱼一次入账、鱼位不足只放一部分
  *   鱼饵：短按买 1、长按连买、没钱自动停手
  *   珍珠：打破珍珠贝 50%、珍珠卖 1 万
  *   存档：往返保留 pondLv/bag/caught、老档补默认
- *   渲染：鱼塘页 / 仓库页整帧不报错
+ *   渲染：鱼塘页 / 仓库页 / 抛竿浮层整帧不报错
  *
  * 运行：node tools/pond-test.js
  * ============================================================ */
@@ -50,6 +52,7 @@ var cfg = require('../config/index.js');
 var stateModule = require('../core/state.js');
 var fishLib = require('../core/fish.js');
 var pond = require('../core/pond.js');
+var pondGame = require('../core/pondgame.js');
 var shop = require('../core/shop.js');
 var storage = require('../core/storage.js');
 var save = require('../core/save.js');
@@ -75,6 +78,8 @@ function setup() {
     session.bagSels = [];
     session.bagMode = false;
     session.pondTapAt = 0;
+    session.pondGame = null;
+    session.sports = null;
     session.debug.open = false;
     session.debug.tapTimes.length = 0;
     var state = stateModule.bootstrapFresh();
@@ -104,6 +109,54 @@ function fresh() {
     var s = stateModule.bootstrapFresh();
     s.coins.fish = 5000000;
     return s;
+}
+
+/* 抛竿钓鱼测试用的固定池塘矩形（和真机布局同尺寸，但坐标写死便于断言） */
+var AREA = { x: 14, y: 78, w: 362, h: 656 };
+
+/* 开一场干净的游戏：不自动刷鱼、不自动换鱼，由测试自己摆鱼 */
+function quietGame(s) {
+    pond.buyBait(s, 20);
+    var r = pondGame.start(s, AREA);
+    assert(r.ok, '应能开场，实际 ' + (r.reason || 'ok'));
+    var g = r.game;
+    g.spawnIn = 99999;
+    g.fish.length = 0;
+    return g;
+}
+
+function addFish(g, x, y, rarity, speciesId, name) {
+    var f = {
+        uid: g.nextUid++, speciesId: speciesId || 'gold_fish', name: name || '小金鱼',
+        rarity: rarity || 'R', growth: 80, x: x, baseY: y, y: y,
+        dir: -1, speed: 0, bob: 0, state: 'swim', stateT: 0
+    };
+    g.fish.push(f);
+    return f;
+}
+
+/* 抛一竿并推进到落水结算之后（0.6s） */
+function castAndSettle(s, g, x, y) {
+    var r = pondGame.cast(s, g, x, y);
+    assert(r.ok, '抛竿应成功，实际 ' + (r.reason || 'ok'));
+    for (var i = 0; i < 12; i++) pondGame.step(s, g, 0.05);
+    return r;
+}
+
+/* 把 Math.random 固定成一串序列，用来断言概率分支 */
+function withRand(seq, fn) {
+    var real = Math.random;
+    var i = 0;
+    Math.random = function () {
+        var v = seq[Math.min(i, seq.length - 1)];
+        i += 1;
+        return v;
+    };
+    try {
+        return fn();
+    } finally {
+        Math.random = real;
+    }
 }
 
 /* ---------------- 配置 ---------------- */
@@ -164,90 +217,218 @@ test('商店里鱼饵固定价 10、购买 +1', function () {
     return '价 10 · 买后 ×1';
 });
 
-/* ---------------- 抛竿 ---------------- */
+/* ---------------- 抛竿钓鱼（0.32.0 · 百鬼夜行式） ---------------- */
 
-test('抛竿消耗 1 个鱼饵', function () {
-    var s = fresh();
-    pond.buyBait(s, 2);
-    var r = pond.cast(s);
-    assert(r.ok, '有鱼饵应能抛竿');
-    assert(pond.baitOf(s) === 1, '应剩 1 个鱼饵，实际 ' + pond.baitOf(s));
-    return r.type === 'fish' ? '得鱼' : '得珍珠贝';
+test('钓鱼配置：20 饵下场、20 竿 / 30 秒、上钩率参考百鬼夜行', function () {
+    var g = cfg.pond.game;
+    assert(g.minBait === 20, 'minBait 应为 20，实际 ' + g.minBait);
+    assert(g.castsPerRun === 20 && g.duration === 30, '一场应为 20 竿 / 30 秒');
+    assert(g.captureRate.R === 0.28 && g.captureRate.SR === 0.12 && g.captureRate.SSR === 0.04,
+        '上钩率应为 R 28% / SR 12% / SSR 4%');
+    assert(g.fryGrowth.max < cfg.economy.stage.juvenileAt, '鱼苗成长上限应低于幼鱼阈值');
+    assert(!('oysterRate' in g), '鱼塘钓鱼不应再有珍珠贝产出（只能靠运动会）');
+    assert(pond.statusOf(fresh()).minBait === 20, 'statusOf 应带 minBait');
+    return '20 饵 · 20 竿/30s · ' + JSON.stringify(g.captureRate);
 });
 
-test('没鱼饵抛竿被拦截', function () {
+test('鱼饵不足 20 个不能进入玩法，满 20 个才开放', function () {
     var s = fresh();
-    var r = pond.cast(s);
-    assert(!r.ok && r.reason === 'no_bait', '无鱼饵应返回 no_bait');
-    return 'no_bait';
+    pond.buyBait(s, 19);
+    var st = pond.statusOf(s);
+    assert(st.canCast === false && st.minBait === 20, '19 个时鱼塘按钮应为不可用');
+    var r = pondGame.canEnter(s);
+    assert(!r.ok && r.reason === 'low_bait', '19 个应被拦，实际 ' + JSON.stringify(r));
+    var g0 = pondGame.start(s, AREA);
+    assert(!g0.ok && g0.reason === 'low_bait', 'start 也应被拦');
+
+    pond.buyBait(s, 1);
+    assert(pond.statusOf(s).canCast === true, '20 个时鱼塘按钮应可用');
+    var r2 = pondGame.canEnter(s);
+    assert(r2.ok, '20 个应能进入');
+    var g1 = pondGame.start(s, AREA);
+    assert(g1.ok && g1.game.castsLeft === 20 && g1.game.phase === 'play', '进场应有 20 竿');
+    assert(pond.baitOf(s) === 20, '进场本身不扣鱼饵');
+    return '19 拦 / 20 进（不扣饵）';
 });
 
-test('抛竿产出 鱼/珍珠贝，珍珠贝约 15%', function () {
+test('抛竿：池塘内扣 1 饵、池外不扣、冷却期不能连抛', function () {
     var s = fresh();
-    s.coins.fish = 10000000;
-    pond.buyBait(s, 400);
+    var g = quietGame(s);
+    var r0 = pondGame.cast(s, g, 5, 5);
+    assert(!r0.ok && r0.reason === 'outside', '池外应返回 outside，实际 ' + (r0.reason || 'ok'));
+    assert(pond.baitOf(s) === 20 && g.casts === 0, '池外不扣饵不计次');
 
-    var fishN = 0, oysterN = 0;
-    for (var i = 0; i < 400; i++) {
-        var r = pond.cast(s);
-        assert(r.ok, '第 ' + i + ' 次抛竿应成功（' + (r.reason || '') + '）');
-        if (r.type === 'fish') {
-            fishN += 1;
-            /* 鱼篓有 20 格上限，采样完立刻清空，不然第 21 次会被拦 */
-            s.caught.length = 0;
-        } else oysterN += 1;
+    var r1 = pondGame.cast(s, g, 100, 200);
+    assert(r1.ok, '池内应能抛竿');
+    assert(pond.baitOf(s) === 19, '应扣 1 个鱼饵，实际 ' + pond.baitOf(s));
+    assert(g.casts === 1 && g.castsLeft === 19 && g.shots.length === 1, '应记 1 竿、剩 19 竿');
+
+    var r2 = pondGame.cast(s, g, 150, 220);
+    assert(!r2.ok && r2.reason === 'cooldown', '冷却期内应返回 cooldown');
+    assert(pond.baitOf(s) === 19, '冷却拦截不扣饵');
+    return '池外 0 扣 · 池内扣 1 · 冷却拦截';
+});
+
+test('空竿：落点没碰到鱼，鱼饵照扣、不产出', function () {
+    var s = fresh();
+    var g = quietGame(s);
+    castAndSettle(s, g, 100, 200);
+    var res = g.shots[0].result;
+    assert(res && res.kind === 'miss', '应判空竿，实际 ' + JSON.stringify(res));
+    assert(g.misses === 1 && g.hits === 0, '空竿计数应 +1');
+    assert(pond.caughtCount(s) === 0, '空竿不应有产出');
+    assert(pond.baitOf(s) === 19, '空竿也扣 1 个鱼饵');
+    return '空竿 · 饵 20 → 19 · 无产出';
+});
+
+test('命中鱼 → 上钩成功只给鱼苗（成长在鱼苗阶段 / 进仓库 / 图鉴收录）', function () {
+    var s = fresh();
+    var g = quietGame(s);
+    addFish(g, 150, 300, 'R');
+    withRand([0.05, 0.5, 0.5], function () { castAndSettle(s, g, 150, 300); });
+    var res = g.shots[0].result;
+    assert(res && res.kind === 'fish', '应上钩，实际 ' + JSON.stringify(res));
+    assert(g.hits === 1 && g.misses === 0 && g.escapes === 0, '命中 / 上钩计数不对');
+    assert(pond.caughtCount(s) === 1, '鱼苗应进仓库');
+    var f = s.caught[0];
+    var fg = cfg.pond.game.fryGrowth;
+    assert(f.growth >= fg.min - 0.01 && f.growth <= fg.max + 0.01, '成长应在鱼苗区间，实际 ' + f.growth);
+    assert(fishLib.stageOf(f.growth) === 'fry', '必须是鱼苗阶段，实际 ' + fishLib.stageOf(f.growth));
+    assert(f.speciesId === 'gold_fish', '应是命中的那条鱼');
+    assert(s.discovered.gold_fish && s.discovered.gold_fish.n >= 1, '图鉴应记录收录');
+    assert(g.caught.length === 1 && g.caught[0].kind === 'fish', '战利品应记录鱼苗');
+    assert(pond.oysterOf(s) === 0, '鱼塘钓鱼不应产出珍珠贝');
+    return '鱼苗 ' + f.growth.toFixed(1) + '%';
+});
+
+test('命中但没上钩 → 脱钩、鱼受惊游走，不产出', function () {
+    var s = fresh();
+    var g = quietGame(s);
+    var f = addFish(g, 150, 300, 'R');
+    withRand([0.9], function () { castAndSettle(s, g, 150, 300); });
+    var res = g.shots[0].result;
+    assert(res && res.kind === 'escape', '应脱钩，实际 ' + JSON.stringify(res));
+    assert(g.hits === 1 && g.escapes === 1, '命中 +1、脱钩 +1');
+    assert(f.state === 'flee', '脱钩的鱼应受惊游走');
+    assert(pond.caughtCount(s) === 0, '脱钩不应有产出');
+    assert(pond.baitOf(s) === 19, '脱钩也扣 1 个鱼饵');
+    return '脱钩 · 鱼受惊 · 无产出';
+});
+
+test('上钩率按稀有度区分：SR 12% / SSR 4%', function () {
+    function trial(rarity, roll) {
+        var s = fresh();
+        var g = quietGame(s);
+        addFish(g, 150, 300, rarity);
+        var kind = null;
+        withRand([roll, 0.5, 0.5], function () {
+            castAndSettle(s, g, 150, 300);
+            kind = g.shots[0].result.kind;
+        });
+        return kind;
     }
-    assert(fishN > 0 && oysterN > 0, '两种产出都应出现');
-    /* 期望 15%，400 次约 60；放宽到 10%~22% 以容忍随机波动 */
-    var rate = oysterN / 400;
-    assert(rate > 0.08 && rate < 0.24, '珍珠贝率应≈15%，实际 ' + (rate * 100).toFixed(1) + '%');
-    return '鱼 ' + fishN + ' / 贝 ' + oysterN + '（' + (rate * 100).toFixed(1) + '%）';
+    assert(trial('SR', 0.15) === 'escape', 'SR 掷 0.15 应脱钩');
+    assert(trial('SR', 0.05) === 'fish', 'SR 掷 0.05 应上钩');
+    assert(trial('SSR', 0.05) === 'escape', 'SSR 掷 0.05 应脱钩');
+    assert(trial('SSR', 0.02) === 'fish', 'SSR 掷 0.02 应上钩');
+    return 'SR 12% / SSR 4% 边界正确';
 });
 
-test('钓到的鱼属于 R 档、进仓库、成长偏小', function () {
+test('上钩概率约等于配置的 R 档 28%（500 次采样）', function () {
     var s = fresh();
-    s.coins.fish = 10000000;
-    pond.buyBait(s, 200);
-
-    var growths = [];
-    for (var i = 0; i < 200; i++) {
-        var before = pond.caughtCount(s);
-        var r = pond.cast(s);
-        if (r.type !== 'fish') continue;
-        assert(r.species.rarity === 'R', '普通塘只能钓 R 档，得到 ' + r.species.rarity);
-        assert(r.fish.growth >= cfg.pond.growth.min - 0.01 &&
-            r.fish.growth <= cfg.pond.growth.max + 0.01, '成长应在区间内');
-        assert(pond.caughtCount(s) === before + 1, '钓到的鱼应立刻进仓库');
-        growths.push(r.fish.growth);
-        s.caught.length = 0;   /* 采样完清掉，别撞 20 格上限 */
+    var g = quietGame(s);
+    s.bag.bait = 5000;
+    g.castsLeft = 5000;
+    g.duration = 99999;
+    var N = 500;
+    var okN = 0, escN = 0, missN = 0;
+    var allFry = true;
+    for (var i = 0; i < N; i++) {
+        g.t = 0;
+        g.castCd = 0;
+        g.fish.length = 0;
+        g.shots.length = 0;
+        g.caught.length = 0;
+        s.caught.length = 0;
+        addFish(g, 150, 300, 'R');
+        var c = pondGame.cast(s, g, 150, 300);
+        assert(c.ok, '第 ' + i + ' 竿应能抛：' + (c.reason || ''));
+        for (var k = 0; k < 8; k++) pondGame.step(s, g, 0.05);
+        var res = g.shots[g.shots.length - 1].result;
+        assert(res, '竿子应落水结算');
+        if (res.kind === 'fish') {
+            okN += 1;
+            allFry = allFry && fishLib.stageOf(res.growth) === 'fry';
+        } else if (res.kind === 'escape') escN += 1;
+        else missN += 1;
     }
-    assert(growths.length > 20, '应钓到足够多的鱼采样');
+    var rate = okN / N;
+    assert(missN === 0, '正对鱼抛竿不应有 ' + missN + ' 次空竿');
+    assert(rate > 0.21 && rate < 0.35, '上钩率应≈28%，实际 ' + (rate * 100).toFixed(1) + '%');
+    assert(escN > 260, '没上钩的应脱钩游走，实际 ' + escN);
+    assert(okN > 100 && allFry, '钓到的应全部是鱼苗');
+    assert(pond.oysterOf(s) === 0, '500 竿也不应产出珍珠贝');
+    return '上钩 ' + okN + '/' + N + ' (' + (rate * 100).toFixed(1) + '%) · 鱼苗 ' + okN +
+        ' · 脱钩 ' + escN;
+});
 
-    growths.sort(function (a, b) { return a - b; });
-    var median = growths[Math.floor(growths.length / 2)];
-    assert(median < 55, '成长中位数应偏小（<55），实际 ' + median.toFixed(1));
-    return '样本 ' + growths.length + ' · 中位 ' + median.toFixed(1);
+test('抛完 20 竿或时间到自动收竿，收竿后不能再抛', function () {
+    var s = fresh();
+    var g = quietGame(s);
+    g.castsLeft = 0;
+    pondGame.step(s, g, 0.016);
+    assert(g.phase === 'done' && g.ended === 'casts', '没竿了应自动收竿');
+    var r = pondGame.cast(s, g, 100, 100);
+    assert(!r.ok && r.reason === 'over', '收竿后不能再抛');
+
+    var s2 = fresh();
+    var g2 = quietGame(s2);
+    g2.t = g2.duration - 0.01;
+    pondGame.step(s2, g2, 0.05);
+    assert(g2.phase === 'done' && g2.ended === 'time', '时间到应自动收竿');
+    return '次数 / 时间 都自动收竿';
 });
 
 /* ---------------- 鱼篓上限 ---------------- */
 
-test('鱼篓满 20 条后抛竿被拦，卖一条又能钓', function () {
+test('鱼篓满时不能进场，卖一条后又能进', function () {
     var s = fresh();
     pond.buyBait(s, 40);
     while (pond.caughtCount(s) < pond.bagCapOf(s)) {
         s.caught.push(fishLib.create(cfg.species[0].id, { growth: 30 }));
     }
     assert(pond.bagCapOf(s) === 20, '默认上限应是 20，实际 ' + pond.bagCapOf(s));
-
-    var r = pond.cast(s);
+    assert(pond.statusOf(s).bagFull === true, 'statusOf 应标出 bagFull');
+    var r = pondGame.start(s, AREA);
     assert(!r.ok && r.reason === 'bag_full', '满了应返回 bag_full，实际 ' + (r.reason || 'ok'));
 
     var one = s.caught[0].id;
     pond.sellCaught(s, one);
     assert(pond.caughtCount(s) === 19, '卖一条后应剩 19');
-    var r2 = pond.cast(s);
-    assert(r2.ok || r2.reason !== 'bag_full', '腾出位置后应能继续钓');
+    var r2 = pondGame.start(s, AREA);
+    assert(r2.ok, '腾出位置后应能进场');
     return '满 20 拦截 · 卖 1 条恢复';
+});
+
+test('钓鱼途中鱼篓满了：这一竿判 bag_full 并立刻收竿', function () {
+    var s = fresh();
+    var g = quietGame(s);
+    while (pond.caughtCount(s) < 19) {
+        s.caught.push(fishLib.create(cfg.species[0].id, { growth: 20 }));
+    }
+    addFish(g, 150, 300, 'R');
+    withRand([0.05, 0.5, 0.5], function () { castAndSettle(s, g, 150, 300); });
+    assert(pond.caughtCount(s) === 20 && g.phase === 'play', '第 20 条应能钓到，游戏继续');
+
+    g.castCd = 0;
+    g.fish.length = 0;
+    addFish(g, 150, 300, 'R');
+    withRand([0.05, 0.5, 0.5], function () { castAndSettle(s, g, 150, 300); });
+    var res = g.shots[g.shots.length - 1].result;
+    assert(res && res.kind === 'bag_full', '满篓时应判 bag_full，实际 ' + JSON.stringify(res));
+    assert(g.phase === 'done' && g.ended === 'bag', '满篓应立即收竿');
+    assert(pond.caughtCount(s) === 20, '不应超过鱼篓上限');
+    return '第 21 条 bag_full → 收竿';
 });
 
 test('老存档里鱼比上限多时，上限自动放宽到实际条数', function () {
@@ -263,14 +444,11 @@ test('老存档里鱼比上限多时，上限自动放宽到实际条数', funct
 
 test('仓库鱼放进鱼缸（有空位）', function () {
     var s = fresh();
-    pond.buyBait(s, 1);
-    var r = pond.cast(s);
-    /* 若这次出的是珍珠贝，再钓一次拿鱼 */
-    if (r.type !== 'fish') r = pond.cast(s);
-    while (r.type !== 'fish') { pond.buyBait(s, 1); r = pond.cast(s); }
+    var got = fishLib.create(cfg.species[0].id, { growth: 20 });
+    s.caught.push(got);
 
     var fishCountBefore = s.fish.length;
-    var mv = pond.moveToTank(s, r.fish.id);
+    var mv = pond.moveToTank(s, got.id);
     assert(mv.ok, '有空位时应能放进鱼缸');
     assert(s.fish.length === fishCountBefore + 1, '鱼缸应多一条');
     assert(pond.caughtCount(s) === 0, '仓库应少一条');
@@ -279,13 +457,8 @@ test('仓库鱼放进鱼缸（有空位）', function () {
 
 test('鱼缸满时放缸被拦截', function () {
     var s = fresh();
-    pond.buyBait(s, 10);
-    var got = null;
-    for (var i = 0; i < 40 && !got; i++) {
-        var r = pond.cast(s);
-        if (r.type === 'fish') got = r.fish;
-    }
-    assert(got, '应钓到一条鱼');
+    var got = fishLib.create(cfg.species[0].id, { growth: 20 });
+    s.caught.push(got);
 
     /* 把鱼缸塞满 */
     while (storage.roomOf(s) > 0) {
@@ -407,6 +580,36 @@ test('鱼塘页整帧渲染不报错', function () {
     return '整帧渲染通过';
 });
 
+test('抛竿钓鱼浮层整帧渲染不报错（进行中 / 结算卡）', function () {
+    var s = fresh();
+    s.view.vp = C.viewport;
+    s.bag.bait = 20;
+    s.caught.push(fishLib.create(cfg.species[0].id, { growth: 18 }));
+    var g = pondGame.start(s, L.pondGamePondRect()).game;
+    g.fish.length = 0;
+    addFish(g, 120, 300, 'R', 'gold_fish', '小金鱼');
+    addFish(g, 240, 420, 'SR', 'peach_koi', '桃花鲤');
+    g.caught.push({ kind: 'fish', speciesId: 'gold_fish', name: '小金鱼', rarity: 'R', growth: 18 });
+    g.caught.push({ kind: 'fish', speciesId: 'peach_koi', name: '桃花鲤', rarity: 'R', growth: 26 });
+    pondGame.cast(s, g, 120, 300);
+    for (var i = 0; i < 3; i++) pondGame.step(s, g, 0.05);
+
+    session.sheetOpen = true;
+    session.sheetEase = 1;
+    session.sheetTab = 3;
+    session.codexDetail = null;
+    session.modal = null;
+    session.bagSels = [];
+    session.sports = null;
+    session.pondGame = g;
+    var renderer = require('../render/index.js');
+    renderer.draw(sharedCtx, s, session);
+    pondGame.finish(g, 'casts');
+    renderer.draw(sharedCtx, s, session);
+    session.pondGame = null;
+    return '进行中 / 结算卡 各一帧通过';
+});
+
 test('仓库页整帧渲染不报错（两个子页各画一帧）', function () {
     var session = require('../ui/session.js');
     var C = require('../render/canvas.js');
@@ -439,28 +642,70 @@ test('仓库页整帧渲染不报错（两个子页各画一帧）', function ()
 
 /* ---------------- 触摸 ---------------- */
 
-test('触摸：切到鱼塘页并点抛竿，扣 1 鱼饵', function () {
+test('触摸：鱼塘页点「抛竿钓鱼」进场，点水面才扣饵，关闭可退出', function () {
     var env = setup();
-    env.state.bag.bait = 2;
+    env.state.bag.bait = 20;
     openTab(env, 3);
     assert(env.session.sheetTab === 3, '应切到鱼塘页，实际 ' + env.session.sheetTab);
 
     var b = L.pondCastRect(1);
     touch.tap(center(b), cY(b), env);
-    assert(env.state.bag.bait === 1, '抛竿后应剩 1 个鱼饵，实际 ' + env.state.bag.bait);
-    return 'bait 2 → 1';
+    assert(env.session.pondGame && env.session.pondGame.open, '应打开抛竿钓鱼浮层');
+    assert(env.session.pondGame.castsLeft === 20, '进场应有 20 竿');
+    assert(env.state.bag.bait === 20, '点入口不扣鱼饵');
+
+    var pondR = L.pondGamePondRect();
+    touch.tap(center(pondR), cY(pondR), env);
+    assert(env.state.bag.bait === 19, '点水面抛竿应扣 1 个鱼饵，实际 ' + env.state.bag.bait);
+    assert(env.session.pondGame.casts === 1 && env.session.pondGame.shots.length === 1, '应记 1 竿');
+    assert(env.session.pondGame.castsLeft === 19, '应剩 19 竿');
+
+    for (var i = 0; i < 8; i++) touch.step(env, 0.05);
+    assert(env.session.pondGame.shots[0].done === true, '竿子应落水结算');
+
+    var cr = L.pondGameCloseRect();
+    touch.tap(center(cr), cY(cr), env);
+    assert(env.session.pondGame === null, '点关闭键应收竿退出');
+    return '进场 20 竿 · 抛 1 竿 → 19 饵 · 关闭退出';
 });
 
-test('触摸：无鱼饵点抛竿只提示、不扣', function () {
+test('触摸：鱼饵不到 20 个点抛竿只提示、不进场', function () {
     var env = setup();
-    env.state.bag.bait = 0;
+    env.state.bag.bait = 19;
     openTab(env, 3);
     var b = L.pondCastRect(1);
     touch.tap(center(b), cY(b), env);
-    assert(env.state.bag.bait === 0, '不应变成负数');
-    assert(env.session.toast && env.session.toast.text.indexOf('鱼饵') >= 0,
-        '应提示鱼饵不足');
+    assert(env.session.pondGame === null, '不应打开浮层');
+    assert(env.state.bag.bait === 19, '不应扣鱼饵');
+    assert(env.session.toast && env.session.toast.text.indexOf('20') >= 0,
+        '应提示需要 20 个鱼饵，实际 ' + (env.session.toast ? env.session.toast.text : '无'));
     return '提示 ' + (env.session.toast ? env.session.toast.text : '');
+});
+
+test('触摸：结算卡「回鱼塘」关闭浮层，「再钓一次」重开一场', function () {
+    var env = setup();
+    env.state.bag.bait = 40;
+    openTab(env, 3);
+    var b = L.pondCastRect(1);
+    touch.tap(center(b), cY(b), env);
+    var g = env.session.pondGame;
+    assert(g, '应打开');
+    pondGame.finish(g, 'casts');
+    var back = L.pondGameEndBtnRect(1);
+    touch.tap(center(back), cY(back), env);
+    assert(env.session.pondGame === null, '回鱼塘应关掉浮层');
+
+    touch.tap(center(b), cY(b), env);
+    var g2 = env.session.pondGame;
+    assert(g2 && g2.phase === 'play', '应再次进场');
+    pondGame.finish(g2, 'time');
+    var again = L.pondGameEndBtnRect(0);
+    touch.tap(center(again), cY(again), env);
+    var g3 = env.session.pondGame;
+    assert(g3 && g3.open && g3.phase === 'play' && g3.castsLeft === 20, '再钓一次应重开一场');
+    assert(env.state.bag.bait === 40, '重开不额外扣饵');
+    env.session.pondGame = null;
+    return '回鱼塘 / 再钓一次 OK';
 });
 
 test('触摸：仓库点格子选中，详情卡出现操作按钮', function () {

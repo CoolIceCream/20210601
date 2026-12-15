@@ -358,7 +358,7 @@ function drawPond(ctx, state, ease) {
     ctx.fillStyle = st.bait > 0 ? TT.text : TT.coral;
     ctx.fillText('×' + st.bait, W - 18, iy + 3);
 
-    /* 抛竿按钮 */
+    /* 抛竿按钮：0.32.0 起要攒够 20 个鱼饵才能下场抛竿（百鬼夜行式） */
     var b = L.pondCastRect(ease);
     var on = st.canCast;
     Th.jelly(ctx, b.x, b.y, b.w, b.h, on ? {
@@ -373,18 +373,23 @@ function drawPond(ctx, state, ease) {
     ctx.textBaseline = 'middle';
     ctx.font = '800 18px ' + TT.font;
     ctx.fillStyle = on ? TT.textOnDark : TT.textSoft;
-    ctx.fillText('抛竿钓鱼', b.x + b.w / 2, b.y + b.h / 2 - 7);
+    ctx.fillText(on ? '抛竿钓鱼' : '还没法抛竿', b.x + b.w / 2, b.y + b.h / 2 - 7);
     ctx.font = '600 11px ' + TT.font;
     /* 朱橙底上用奶白，别用原来的米黄（在橙底上几乎看不见） */
     ctx.fillStyle = on ? 'rgba(255,255,255,0.92)' : TT.textSoft;
-    ctx.fillText(on ? '消耗鱼饵 ×1' : '鱼饵不足 · 去商店买', b.x + b.w / 2, b.y + b.h / 2 + 13);
+    var castSub;
+    if (on) castSub = '鱼饵 ×' + st.bait + ' · 每次抛竿扣 1 个';
+    else if (st.bait < st.minBait) castSub = '需要 ' + st.minBait + ' 个鱼饵（当前 ×' + st.bait + '）· 去商店买';
+    else if (st.bagFull) castSub = '鱼篓满了 · 去仓库放缸或卖几条';
+    else castSub = '这个鱼塘暂时没鱼可钓';
+    ctx.fillText(castSub, b.x + b.w / 2, b.y + b.h / 2 + 13);
 
     /* 概率小字：挪到信息行右侧，给下面的运动会按钮腾位置 */
     ctx.textAlign = 'right';
     ctx.font = '600 10px ' + TT.font;
     ctx.fillStyle = TT.textSoft;
-    ctx.fillText('约 ' + Math.round((1 - st.oysterRate) * 100) + '% 出鱼 · ' +
-        Math.round(st.oysterRate * 100) + '% 出珍珠贝', W - 18, iy + 21);
+    ctx.fillText('命中后 ' + Math.round((st.captureRate || 0) * 100) + '% 上钩 · 只出鱼苗',
+        W - 18, iy + 21);
 
     /* 小鱼运动会入口（0.30.0）：糖果蓝按钮，和橙色抛竿按钮并排成上下两颗 */
     var sr = L.pondSportRect(ease);
@@ -1088,8 +1093,8 @@ function drawBagProps(ctx, state, ease, session) {
             name: '鱼饵',
             sub: '×' + st.bait,
             price: wallet.format(cfg.pond.bait.price) + '/个',
-            desc: ['抛竿一次用 1 个', '鱼饵见底时去商店补，买多有折扣'],
-            tags: [{ txt: '够抛 ' + st.bait + ' 次', color: '#9cc47a' }],
+            desc: ['攒够 ' + st.minBait + ' 个鱼饵才能下水抛竿', '每次抛竿用 1 个，空竿 / 脱钩也照扣'],
+            tags: [{ txt: '够抛 ' + st.bait + ' 竿', color: '#9cc47a' }],
             buttons: bagActionsOf(state, session)
         }, ease);
     }

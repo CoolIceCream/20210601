@@ -17,7 +17,7 @@ module.exports = [
         icon: 'bait',
         iconBg: '#3d5a2f',
         name: '鱼饵',
-        desc: '钓鱼必备 · 每次消耗 1 个',
+        desc: '攒够 20 个才能下水抛竿 · 每竿 1 个',
         consumable: true,
         price: { base: 10, mul: 1, step: 1 }
     },

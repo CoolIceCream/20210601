@@ -13,6 +13,7 @@ var frame = require('./frame.js');
 var hud = require('./hud.js');
 var sheet = require('./sheet.js');
 var sportsRender = require('./sports.js');
+var pondGameRender = require('./pondgame.js');
 var sell = require('./sell.js');
 var modal = require('./modal.js');
 var chest = require('./chest.js');
@@ -112,6 +113,8 @@ function draw(state, session, dt) {
     diag.guard('sheet', function () { sheet.draw(ctx, state, session); });
     /* 小鱼运动会浮层：盖在商店面板之上（0.30.0） */
     diag.guard('sports', function () { sportsRender.draw(ctx, state, session); });
+    /* 抛竿钓鱼浮层：同样盖在面板之上（0.32.0） */
+    diag.guard('pondgame', function () { pondGameRender.draw(ctx, state, session); });
     diag.guard('debug', function () { debugPanel.draw(ctx, session, state); });
     /* 弹窗画在调试面板之上：它需要阻塞操作，不能被工具面板挡住 */
     diag.guard('modal', function () { modal.draw(ctx, session.modal); });

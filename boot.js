@@ -122,6 +122,7 @@ function start() {
             session.bagSels = [];
             session.bagMode = false;
             session.sports = null;
+            session.pondGame = null;
             view.reset();
             renderer.init(env.state);
             env.saveNow();
@@ -137,6 +138,7 @@ function start() {
             session.sheetOpen = false;
             session.modal = null;
             session.sports = null;
+            session.pondGame = null;
             session.debug.open = false;
             view.reset();
             renderer.init(env.state);

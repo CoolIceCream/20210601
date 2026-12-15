@@ -511,6 +511,39 @@ function sportsMeetEndBtnRect(k) {
     return { x: c.x + 16 + k * (bw + gap), y: c.y + c.h - 60, w: bw, h: 44 };
 }
 
+/* ---- 0.32.0 抛竿钓鱼（全屏浮层，参考百鬼夜行）----
+ * 头部标题 + 大池塘 + 底部信息条；结算时盖一张战利品卡。
+ * 池塘区域是唯一的「抛竿」命中区，坐标也会交给 core/pondgame 当鱼的活动范围。 */
+var FG_TOP = C.SB + 12;
+var FG_SAFE = Math.min(C.SAFE_BOTTOM || 0, 16);
+var FG_BOTTOM = H - 18 - FG_SAFE;
+var FG_POND_Y = FG_TOP + 46;
+var FG_INFO_H = 64;
+var FG_POND_H = Math.max(260, Math.min(H - 180, FG_BOTTOM - FG_POND_Y - FG_INFO_H - 12));
+
+function pondGameCloseRect() {
+    return { x: W - 52, y: FG_TOP, w: 36, h: 36 };
+}
+function pondGamePondRect() {
+    return { x: 14, y: FG_POND_Y, w: W - 28, h: FG_POND_H };
+}
+function pondGameInfoRect() {
+    var p = pondGamePondRect();
+    var y = p.y + p.h + 12;
+    return { x: 14, y: y, w: W - 28, h: Math.min(FG_INFO_H, Math.max(44, FG_BOTTOM - y)) };
+}
+function pondGameEndCardRect() {
+    var w = W - 48;
+    var h = Math.min(500, H - 190);
+    return { x: (W - w) / 2, y: Math.max(FG_TOP + 40, Math.round((H - h) / 2 - 8)), w: w, h: h };
+}
+function pondGameEndBtnRect(k) {
+    var c = pondGameEndCardRect();
+    var gap = 10;
+    var bw = (c.w - 36 - gap) / 2;
+    return { x: c.x + 18 + k * (bw + gap), y: c.y + c.h - 16 - 46, w: bw, h: 46 };
+}
+
 /* ---- 仓库页：5 列网格（三个子页共用）---- */
 function bagCellRect(i, ease) {
     var top = sheetTop(ease);
@@ -820,6 +853,18 @@ module.exports = {
     sportsEventEndBtnRect: sportsEventEndBtnRect,
     sportsMeetEndCardRect: sportsMeetEndCardRect,
     sportsMeetEndBtnRect: sportsMeetEndBtnRect,
+
+    /* 0.32.0 抛竿钓鱼 */
+    FG_TOP: FG_TOP,
+    FG_BOTTOM: FG_BOTTOM,
+    FG_POND_Y: FG_POND_Y,
+    FG_POND_H: FG_POND_H,
+    FG_INFO_H: FG_INFO_H,
+    pondGameCloseRect: pondGameCloseRect,
+    pondGamePondRect: pondGamePondRect,
+    pondGameInfoRect: pondGameInfoRect,
+    pondGameEndCardRect: pondGameEndCardRect,
+    pondGameEndBtnRect: pondGameEndBtnRect,
     BAG_TOP: BAG_TOP,
     BAG_SUB_H: BAG_SUB_H,
     BAG_SUB_W: BAG_SUB_W,
