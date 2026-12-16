@@ -20,18 +20,37 @@ var U = require('../render/util.js');
 /* 转身：速度换向时不做生硬镜像（像贴纸翻面）。
  * 用 0.26 秒做一次「先压扁、再在压扁状态翻面、最后弹回」的过渡：
  * 前半段保持旧朝向并压到 38% 宽，中点换向，后半段展开到新朝向。
- * 比直接穿过 0 宽度（鱼会瞬间消失一帧）自然得多。 */
+ * 比直接穿过 0 宽度（鱼会瞬间消失一帧）自然得多。
+ *
+ * 1.2.3 防抽动：抢食时鱼挤在饲料正上/下方，vx 会在 0 附近来回抖动，
+ * 以前一次抖动就掉头、还立刻重启压扁过渡，视觉上就是高频抽搐。
+ * 现在新方向要「持续一小段时间」才真的掉头，掉头后还有一段冷却。 */
 var TURN_SEC = 0.26;
+var FACE_DZ = 12;            /* vx 死区：小于它说明只是轻微晃动，不算掉头 */
+var FACE_HOLD = 0.16;        /* 新方向至少持续这么久才触发掉头 */
+var FACE_COOLDOWN = 0.36;    /* 两次掉头的最小间隔（> 转身过渡时长） */
 
 function facingOf(f, t) {
-    var want = f.vx > 10 ? 1 : (f.vx < -10 ? -1 : (f._face || 1));
+    var want = f.vx > FACE_DZ ? 1 : (f.vx < -FACE_DZ ? -1 : (f._face || 1));
     if (f._face == null) {
         f._face = want;
         f._turnAt = t - TURN_SEC;
+        f._faceAt = t - 1;
+        f._faceWant = want;
+        f._faceWantAt = t;
+    }
+    if (want !== f._faceWant) {
+        f._faceWant = want;
+        f._faceWantAt = t;
     }
     if (want !== f._face) {
-        f._face = want;
-        f._turnAt = t;
+        var held = t - f._faceWantAt;
+        var cooled = t - f._faceAt;
+        if (held >= FACE_HOLD && cooled >= FACE_COOLDOWN) {
+            f._face = want;
+            f._turnAt = t;
+            f._faceAt = t;
+        }
     }
     var k = f._turnAt == null ? 1 : (t - f._turnAt) / TURN_SEC;
     if (k >= 1) return f._face;
@@ -623,6 +642,7 @@ function drawAll(ctx, state) {
 module.exports = {
     drawAll: drawAll,
     drawOne: drawOne,
+    facingOf: facingOf,
     TRAIL: TRAIL,
     paletteOf: function (f) {
         return art.paletteOf(f.speciesId);

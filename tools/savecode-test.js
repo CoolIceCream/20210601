@@ -130,7 +130,7 @@ function makeEnv(state) {
 /* ---------------- 用例 ---------------- */
 
 test('配置：版本号 1.2.2，存档码前缀 AQ1', function () {
-    assert(cfg.version === '1.2.2', '版本号应为 1.2.2，实际 ' + cfg.version);
+    assert(cfg.version === '1.2.3', '版本号应为 1.2.3，实际 ' + cfg.version);
     assert(savecode.PREFIX === 'AQ1', '前缀应为 AQ1');
     return 'version=' + cfg.version + ' · PREFIX=' + savecode.PREFIX;
 });

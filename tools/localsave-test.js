@@ -73,8 +73,8 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 /* ---------------- 用例 ---------------- */
 
-test('配置：版本号 1.2.2，本地存档键名固定', function () {
-    assert(cfg.version === '1.2.2', '版本号应为 1.2.2，实际 ' + cfg.version);
+test('配置：版本号 1.2.3，本地存档键名固定', function () {
+    assert(cfg.version === '1.2.3', '版本号应为 1.2.3，实际 ' + cfg.version);
     assert(save.KEY === 'aquarium_save', '主键名');
     assert(save.BAK_KEY === 'aquarium_save_bak', '备份键名');
     assert(save.meta && typeof save.meta === 'object', '应导出 meta');
