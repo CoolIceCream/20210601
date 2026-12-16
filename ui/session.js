@@ -28,6 +28,9 @@ module.exports = {
     /* 小鱼运动会浮层（0.30.0）：打开时是 { open, phase, eventIdx, page, pick, meet } */
     sports: null,
 
+    /* 词牌阵浮层（1.1.0）：打开时是 core/word.js 的 run 对象 */
+    word: null,
+
     /* 模态弹窗：{ type:'offline', seconds, gain, capped } */
     modal: null,
 

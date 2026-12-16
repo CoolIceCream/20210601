@@ -123,6 +123,7 @@ function start() {
             session.bagMode = false;
             session.sports = null;
             session.pondGame = null;
+            session.word = null;
             view.reset();
             renderer.init(env.state);
             env.saveNow();
@@ -139,6 +140,7 @@ function start() {
             session.modal = null;
             session.sports = null;
             session.pondGame = null;
+            session.word = null;
             session.debug.open = false;
             view.reset();
             renderer.init(env.state);

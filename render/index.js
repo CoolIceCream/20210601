@@ -14,6 +14,7 @@ var hud = require('./hud.js');
 var sheet = require('./sheet.js');
 var sportsRender = require('./sports.js');
 var pondGameRender = require('./pondgame.js');
+var wordRender = require('./word.js');
 var sell = require('./sell.js');
 var modal = require('./modal.js');
 var chest = require('./chest.js');
@@ -115,6 +116,8 @@ function draw(state, session, dt) {
     diag.guard('sports', function () { sportsRender.draw(ctx, state, session); });
     /* 抛竿钓鱼浮层：同样盖在面板之上（0.32.0） */
     diag.guard('pondgame', function () { pondGameRender.draw(ctx, state, session); });
+    /* 词牌阵浮层：简单版小丑牌（1.1.0） */
+    diag.guard('word', function () { wordRender.draw(ctx, state, session); });
     diag.guard('debug', function () { debugPanel.draw(ctx, session, state); });
     /* 弹窗画在调试面板之上：它需要阻塞操作，不能被工具面板挡住 */
     diag.guard('modal', function () { modal.draw(ctx, session.modal); });

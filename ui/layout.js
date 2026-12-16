@@ -195,6 +195,8 @@ var POND_CAST_Y = POND_TOP + POND_SCENE_H + 58;
 var POND_CAST_H = 56;
 var POND_SPORT_Y = POND_CAST_Y + POND_CAST_H + 14;
 var POND_SPORT_H = 56;
+var POND_WORD_Y = POND_SPORT_Y + POND_SPORT_H + 14;
+var POND_WORD_H = 56;
 
 /* ---- M15 仓库页（第 5 个页签）----
  * 两个子页（道具 / 鱼）共用一套版式，照参考游戏改的：
@@ -271,7 +273,7 @@ var BOTTOM_PAD = 72;
 var itemsBottom = ITEM_TOP + cfg.items.length * (ITEM_H + ITEM_GAP) - ITEM_GAP;
 var eggsBottom = EGG_TOP + EGG_ROWS * (EGG_H + EGG_GAP) - EGG_GAP;
 var codexBottom = CODEX_TOP + CODEX_ROWS * (CODEX_CARD_H + CODEX_GAP) - CODEX_GAP;
-var pondBottom = POND_SPORT_Y + POND_SPORT_H;
+var pondBottom = POND_WORD_Y + POND_WORD_H;
 var bagBottom = BAG_DETAIL_Y + BAG_DETAIL_H;
 
 var SHEET_H = Math.min(H * 0.9,
@@ -375,6 +377,11 @@ function pondCastRect(ease) {
 function pondSportRect(ease) {
     var top = sheetTop(ease);
     return { x: 16, y: top + POND_SPORT_Y, w: W - 32, h: POND_SPORT_H };
+}
+
+function pondWordRect(ease) {
+    var top = sheetTop(ease);
+    return { x: 16, y: top + POND_WORD_Y, w: W - 32, h: POND_WORD_H };
 }
 
 /* ---- 0.30.0 小鱼运动会（全屏浮层）----
@@ -539,6 +546,73 @@ function pondGameEndCardRect() {
 }
 function pondGameEndBtnRect(k) {
     var c = pondGameEndCardRect();
+    var gap = 10;
+    var bw = (c.w - 36 - gap) / 2;
+    return { x: c.x + 18 + k * (bw + gap), y: c.y + c.h - 16 - 46, w: bw, h: 46 };
+}
+
+/* ---- 1.1.0 词牌阵（全屏浮层，简单版小丑牌）----
+ *   头部（徽章 + 标题 + 今日剩余 + 关闭）
+ *   5 个牌阵槽（已选词条牌）
+ *   当前牌型/预估值条
+ *   3 张待选词条牌（每轮 3 选 1）
+ *   牌型倍率小抄
+ *   底部：换一批 + 提示
+ *   选满 5 张 → 结算卡（同屏盖在牌桌上） */
+var WD_TOP = C.SB + 12;
+var WD_SAFE = Math.min(C.SAFE_BOTTOM || 0, 16);
+var WD_BOTTOM = H - 18 - WD_SAFE;
+
+var WD_SLOT_GAP = 6;
+var WD_SLOT_W = Math.floor((W - 28 - WD_SLOT_GAP * 4) / 5);
+var WD_SLOT_H = Math.round(WD_SLOT_W * 1.34);
+var WD_SLOT_Y = WD_TOP + 46;
+
+var WD_COMBO_H = 44;
+var WD_COMBO_Y = WD_SLOT_Y + WD_SLOT_H + 10;
+
+var WD_CARD_GAP = 12;
+var WD_CARD_W = Math.floor((W - 28 - WD_CARD_GAP * 2) / 3);
+var WD_CARD_H = Math.min(232, Math.max(196, Math.round(WD_CARD_W * 2.0)));
+var WD_CARD_Y = WD_COMBO_Y + WD_COMBO_H + 34;
+
+var WD_HELP_H = 62;
+var WD_HELP_Y = WD_CARD_Y + WD_CARD_H + 10;
+var WD_FOOT_H = 46;
+var WD_FOOT_Y = WD_BOTTOM - WD_FOOT_H;
+
+function wordCloseRect() {
+    return { x: W - 52, y: WD_TOP, w: 36, h: 36 };
+}
+function wordSlotRect(i) {
+    var span = WD_SLOT_W * 5 + WD_SLOT_GAP * 4;
+    var x0 = 14 + (W - 28 - span) / 2;
+    return { x: x0 + i * (WD_SLOT_W + WD_SLOT_GAP), y: WD_SLOT_Y, w: WD_SLOT_W, h: WD_SLOT_H };
+}
+function wordComboRect() {
+    return { x: 14, y: WD_COMBO_Y, w: W - 28, h: WD_COMBO_H };
+}
+function wordOfferRect(i) {
+    var span = WD_CARD_W * 3 + WD_CARD_GAP * 2;
+    var x0 = 14 + (W - 28 - span) / 2;
+    return { x: x0 + i * (WD_CARD_W + WD_CARD_GAP), y: WD_CARD_Y, w: WD_CARD_W, h: WD_CARD_H };
+}
+function wordHelpRect() {
+    return { x: 14, y: WD_HELP_Y, w: W - 28, h: WD_HELP_H };
+}
+function wordRerollRect() {
+    return { x: 16, y: WD_FOOT_Y, w: 136, h: WD_FOOT_H };
+}
+function wordFootTipRect() {
+    return { x: 162, y: WD_FOOT_Y, w: W - 178, h: WD_FOOT_H };
+}
+function wordResultCardRect() {
+    var w = W - 36;
+    var h = Math.min(460, H - 150);
+    return { x: (W - w) / 2, y: Math.max(WD_TOP + 16, Math.round((H - h) / 2)), w: w, h: h };
+}
+function wordResultBtnRect(k) {
+    var c = wordResultCardRect();
     var gap = 10;
     var bw = (c.w - 36 - gap) / 2;
     return { x: c.x + 18 + k * (bw + gap), y: c.y + c.h - 16 - 46, w: bw, h: 46 };
@@ -823,6 +897,9 @@ module.exports = {
     pondSportRect: pondSportRect,
     POND_SPORT_Y: POND_SPORT_Y,
     POND_SPORT_H: POND_SPORT_H,
+    POND_WORD_Y: POND_WORD_Y,
+    POND_WORD_H: POND_WORD_H,
+    pondWordRect: pondWordRect,
 
     /* 0.30.0 小鱼运动会 */
     SP_TOP: SP_TOP,
@@ -865,6 +942,27 @@ module.exports = {
     pondGameInfoRect: pondGameInfoRect,
     pondGameEndCardRect: pondGameEndCardRect,
     pondGameEndBtnRect: pondGameEndBtnRect,
+
+    /* 1.1.0 词牌阵 */
+    WD_TOP: WD_TOP,
+    WD_BOTTOM: WD_BOTTOM,
+    WD_SLOT_Y: WD_SLOT_Y,
+    WD_CARD_Y: WD_CARD_Y,
+    WD_CARD_W: WD_CARD_W,
+    WD_CARD_H: WD_CARD_H,
+    WD_HELP_Y: WD_HELP_Y,
+    WD_HELP_H: WD_HELP_H,
+    WD_FOOT_Y: WD_FOOT_Y,
+    WD_FOOT_H: WD_FOOT_H,
+    wordCloseRect: wordCloseRect,
+    wordSlotRect: wordSlotRect,
+    wordComboRect: wordComboRect,
+    wordOfferRect: wordOfferRect,
+    wordHelpRect: wordHelpRect,
+    wordRerollRect: wordRerollRect,
+    wordFootTipRect: wordFootTipRect,
+    wordResultCardRect: wordResultCardRect,
+    wordResultBtnRect: wordResultBtnRect,
     BAG_TOP: BAG_TOP,
     BAG_SUB_H: BAG_SUB_H,
     BAG_SUB_W: BAG_SUB_W,

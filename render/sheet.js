@@ -351,6 +351,14 @@ function drawPond(ctx, state, ease) {
     Th.button(ctx, sr, '小鱼运动会', '选 3 条鱼出战 · 每项 4 队同场 · 每日 ' + limitN + ' 次', {
         pal: 'green', depth: 4, size: 18, subSize: 11
     });
+
+    /* 词牌阵入口（1.1.0）：简单版小丑牌，五轮三选一凑牌型 */
+    var wr = L.pondWordRect(ease);
+    var wLimit = (cfg.word && cfg.word.dailyLimit) || 3;
+    var wBest = state.word && state.word.best ? ' · 最高 ' + state.word.best + ' 分' : '';
+    Th.button(ctx, wr, '词牌阵', '五轮三选一凑牌型 · 每日 ' + wLimit + ' 次' + wBest, {
+        pal: 'red', depth: 4, size: 18, subSize: 11
+    });
 }
 
 /* ---------------- 仓库页（两子页：道具 / 鱼） ----------------

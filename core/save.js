@@ -56,6 +56,24 @@ function packSports(sp) {
     };
 }
 
+function packWord(w) {
+    w = w || {};
+    var t = w.tiers || {};
+    return {
+        day: Math.max(0, Math.floor(w.day || 0)),
+        count: Math.max(0, Math.floor(w.count || 0)),
+        best: Math.max(0, Math.floor(w.best || 0)),
+        bestHand: typeof w.bestHand === 'string' ? w.bestHand : '',
+        total: Math.max(0, Math.floor(w.total || 0)),
+        tiers: {
+            bronze: Math.max(0, Math.floor(t.bronze || 0)),
+            silver: Math.max(0, Math.floor(t.silver || 0)),
+            gold: Math.max(0, Math.floor(t.gold || 0)),
+            rainbow: Math.max(0, Math.floor(t.rainbow || 0))
+        }
+    };
+}
+
 function serialize(state) {
     return {
         v: cfg.saveVersion,
@@ -89,6 +107,9 @@ function serialize(state) {
 
         /* 0.30.0 小鱼运动会：今日次数 / 最佳成绩 / 奖牌 */
         sports: packSports(state.sports),
+
+        /* 1.1.0 词牌阵：今日次数 / 最高分 / 最佳牌型 / 档位次数 */
+        word: packWord(state.word),
 
         fish: state.fish.map(function (f) {
             return {
@@ -194,6 +215,9 @@ function deserializeV2(raw) {
 
     /* 0.30.0 小鱼运动会：老档没有这个字段，补默认值就等于迁移 */
     s.sports = packSports(raw.sports);
+
+    /* 1.1.0 词牌阵：老档没有这个字段，补默认值就等于迁移 */
+    s.word = packWord(raw.word);
 
     /* M12 繁育的旧容器：0.25.0 起鱼苗 / 培育栏位 / 培育缸都不再存在，
      * 老档里的蛋（含双生）和旧培育缸里的鱼苗一律转成鱼苗并入鱼篓，老玩家不丢子代。 */

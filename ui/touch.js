@@ -17,6 +17,7 @@ var shop = require('../core/shop.js');
 var pondCore = require('../core/pond.js');
 var pondGameCore = require('../core/pondgame.js');
 var sportsCore = require('../core/sports.js');
+var wordCore = require('../core/word.js');
 var breedCore = require('../core/breed.js');
 var dragonCore = require('../core/dragon.js');
 var cloudsave = require('../core/cloudsave.js');
@@ -70,6 +71,12 @@ function press(x, y, env) {
         return;
     }
 
+    var wd = env && env.session && env.session.word;
+    if (wd && wd.open) {
+        hold = null;
+        return;
+    }
+
     var sp = env && env.session && env.session.sports;
     if (sp && sp.open) {
         hold = null;
@@ -92,6 +99,12 @@ function press(x, y, env) {
 function release(env) {
     var pg = env && env.session && env.session.pondGame;
     if (pg && pg.open) {
+        hold = null;
+        return false;
+    }
+
+    var wd = env && env.session && env.session.word;
+    if (wd && wd.open) {
         hold = null;
         return false;
     }
@@ -124,6 +137,11 @@ function step(env, dt) {
     /* 抛竿钓鱼：鱼游动、竿子落水、倒计时（0.32.0） */
     if (env.session && env.session.pondGame && env.session.pondGame.open) {
         pondGameTick(env, dt);
+        return;
+    }
+    /* 词牌阵：发牌滑入与结算弹入动画（1.1.0） */
+    if (env.session && env.session.word && env.session.word.open) {
+        wordTick(env, dt);
         return;
     }
     if (!hold) return;
@@ -299,10 +317,14 @@ function handleSheet(x, y, env) {
         }
     }
 
-    /* 鱼塘页：抛竿 / 运动会入口 */
+    /* 鱼塘页：抛竿 / 运动会 / 词牌阵入口 */
     if (session.sheetTab === 3) {
         if (U.inRect(x, y, L.pondSportRect(ease))) {
             openSports(env);
+            return;
+        }
+        if (U.inRect(x, y, L.pondWordRect(ease))) {
+            openWord(env);
             return;
         }
         if (U.inRect(x, y, L.pondCastRect(ease))) {
@@ -983,6 +1005,12 @@ function tap(x, y, env) {
         return;
     }
 
+    /* 1.6.6 词牌阵浮层：从鱼塘页进入的肉鸽小玩法（1.1.0） */
+    if (session.word && session.word.open) {
+        handleWord(x, y, env);
+        return;
+    }
+
     /* 1.7 小鱼运动会浮层：同样盖在面板之上 */
     if (session.sports && session.sports.open) {
         handleSports(x, y, env);
@@ -1290,6 +1318,88 @@ function handlePondGame(x, y, env) {
     }
 }
 
+/* ---------------- 词牌阵（1.1.0，简单版小丑牌）----------------
+ * 每日 3 次免费；开局即扣次数并落盘。5 轮三选一，选满自动结算发奖。
+ * 中途关闭算放弃（次数已扣，没奖励）；结算后奖励已入账，关闭/重开不影响。 */
+
+function wordLimitText() {
+    return '今日词牌阵次数用完了（每日 ' + ((cfg.word && cfg.word.dailyLimit) || 3) + ' 次，0 点重置）';
+}
+
+function openWord(env) {
+    var r = wordCore.start(env.state, Date.now());
+    if (!r.ok) {
+        env.session.showToast(wordLimitText());
+        return false;
+    }
+    env.session.word = r.run;
+    if (env.saveNow) env.saveNow();
+    return true;
+}
+
+function closeWord(env) {
+    if (env.session) env.session.word = null;
+    if (env.saveNow) env.saveNow();
+}
+
+function wordTick(env, dt) {
+    var run = env.session && env.session.word;
+    if (!run || !run.open) return;
+    run.t = (run.t || 0) + dt;
+    if (run.phase === 'pick') {
+        run.offerAnim = Math.min(1, (run.offerAnim || 0) + dt * 3.2);
+    } else if (run.phase === 'done') {
+        run.doneAnim = Math.min(1, (run.doneAnim || 0) + dt * 4.5);
+    }
+}
+
+function handleWord(x, y, env) {
+    var run = env.session.word;
+    var state = env.state;
+    if (!run || !run.open) return;
+
+    /* 右上角关闭：随时可退；进行中的局视为放弃（次数不返还） */
+    if (U.inRect(x, y, L.wordCloseRect())) {
+        closeWord(env);
+        return;
+    }
+
+    /* 结算卡：再来一局 / 回鱼塘 */
+    if (run.phase === 'done') {
+        if (U.inRect(x, y, L.wordResultBtnRect(0))) {
+            if (wordCore.attemptsLeft(state, Date.now()) <= 0) {
+                env.session.showToast(wordLimitText());
+                return;
+            }
+            closeWord(env);
+            openWord(env);
+            return;
+        }
+        if (U.inRect(x, y, L.wordResultBtnRect(1))) {
+            closeWord(env);
+            return;
+        }
+        return;
+    }
+
+    /* 换一批（用一次全局限额） */
+    if (U.inRect(x, y, L.wordRerollRect())) {
+        var rr = wordCore.reroll(run);
+        if (!rr.ok && rr.reason === 'no_reroll') env.session.showToast('本局换牌已用完');
+        return;
+    }
+
+    /* 点任意一张待选牌收入牌阵；选满 5 张自动结算 */
+    for (var i = 0; i < run.offer.length; i++) {
+        if (!U.inRect(x, y, L.wordOfferRect(i))) continue;
+        var res = wordCore.pick(state, run, i, Date.now());
+        if (res && res.ok) {
+            if (res.finished && env.saveNow) env.saveNow();
+            return;
+        }
+    }
+}
+
 module.exports = {
     attach: attach,
     tap: tap,
@@ -1299,7 +1409,9 @@ module.exports = {
     openSports: openSports,
     handleSports: handleSports,
     openPondGame: openPondGame,
-    handlePondGame: handlePondGame
+    handlePondGame: handlePondGame,
+    openWord: openWord,
+    handleWord: handleWord
 };
 
 /* 浏览器预览/截图壳用：把运动会/钓鱼入口挂到 window（小游戏里没有 window，不影响线上） */
@@ -1317,5 +1429,12 @@ if (typeof window !== 'undefined') {
         close: closePondGame,
         tick: pondGameTick,
         core: pondGameCore
+    };
+    window.__word = {
+        open: openWord,
+        close: closeWord,
+        tick: wordTick,
+        handle: handleWord,
+        core: wordCore
     };
 }
