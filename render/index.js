@@ -20,6 +20,7 @@ var modal = require('./modal.js');
 var chest = require('./chest.js');
 var sysmenu = require('./sysmenu.js');
 var cloudRender = require('./cloud.js');
+var codeRender = require('./code.js');
 var breedRender = require('./breed.js');
 var debugPanel = require('../ui/debug-panel.js');
 var diag = require('../ui/diag.js');
@@ -127,6 +128,8 @@ function draw(state, session, dt) {
     diag.guard('sysmenu', function () { sysmenu.draw(ctx, state, session); });
     /* 云存档盖在系统弹层之上：从系统层进来，属于「更里面一层」 */
     diag.guard('cloud', function () { cloudRender.draw(ctx, state, session); });
+    /* 存档码浮层：从系统弹层进来，盖在云存档之上 */
+    diag.guard('savecode', function () { codeRender.draw(ctx, state, session); });
     /* 开宝箱演出：全屏盖在最上层（弹窗之后、轻提示之前） */
     diag.guard('chest', function () { chest.draw(ctx, state, session); });
     diag.guard('toast', function () { hud.drawToast(ctx, session); });

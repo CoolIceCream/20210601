@@ -712,7 +712,7 @@ function bagDetailIconRect(ease) {
  * 两个按钮并排放在卡片底部，左边危险操作、右边关闭。
  * 中间夹一行「云存档」入口：存档相关的事都归这一层。 */
 var SYS_CARD_W = Math.min(W - 56, 320);
-var SYS_CARD_H = 348;
+var SYS_CARD_H = 400;
 
 function sysCardRect() {
     return { x: (W - SYS_CARD_W) / 2, y: H * 0.24, w: SYS_CARD_W, h: SYS_CARD_H };
@@ -728,7 +728,39 @@ function sysBtnRect(k) {
 /* 系统卡里的「云存档」整行入口（可选功能，排在本机存档信息下面） */
 function sysCloudRect() {
     var c = sysCardRect();
-    return { x: c.x + 22, y: c.y + 202, w: c.w - 44, h: 44 };
+    return { x: c.x + 22, y: c.y + 200, w: c.w - 44, h: 42 };
+}
+
+/* 系统卡里的「存档码」整行入口（导出 / 导入，换设备迁移本地存档） */
+function sysCodeRect() {
+    var c = sysCardRect();
+    return { x: c.x + 22, y: c.y + 250, w: c.w - 44, h: 42 };
+}
+
+/* ---- 存档码浮层 ----
+ * 从系统弹层进来，盖在所有界面之上：标题 → 存档码文本框 → 状态行
+ * → 复制 / 粘贴导入 / 关闭。 */
+var CODE_CARD_W = Math.min(W - 40, 340);
+var CODE_CARD_H = Math.min(H * 0.86, 430);
+
+function codeCardRect() {
+    var h = CODE_CARD_H;
+    return { x: (W - CODE_CARD_W) / 2, y: (H - h) / 2, w: CODE_CARD_W, h: h };
+}
+
+function codeBoxRect() {
+    var c = codeCardRect();
+    return { x: c.x + 20, y: c.y + 76, w: c.w - 40, h: 104 };
+}
+
+/* 0 = 复制存档码，1 = 粘贴存档码导入，2 = 关闭 */
+function codeBtnRect(k) {
+    var c = codeCardRect();
+    var pad = 20;
+    var w = c.w - pad * 2;
+    if (k === 0) return { x: c.x + pad, y: c.y + 224, w: w, h: 48 };
+    if (k === 1) return { x: c.x + pad, y: c.y + 280, w: w, h: 44 };
+    return { x: c.x + pad, y: c.y + c.h - 56, w: w, h: 44 };
 }
 
 /* ---- 云存档浮层 ----
@@ -873,6 +905,10 @@ module.exports = {
     sysCardRect: sysCardRect,
     sysBtnRect: sysBtnRect,
     sysCloudRect: sysCloudRect,
+    sysCodeRect: sysCodeRect,
+    codeCardRect: codeCardRect,
+    codeBoxRect: codeBoxRect,
+    codeBtnRect: codeBtnRect,
     cloudCardRect: cloudCardRect,
     cloudBtnRect: cloudBtnRect,
     ZOOM_BADGE: ZOOM_BADGE,

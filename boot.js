@@ -98,6 +98,8 @@ function applyState(next) {
     session.sysOpen = false;
     session.sysArmed = 0;
     session.cloudOpen = false;
+    session.codeOpen = false;
+    session.codeMsg = '';
     session.bagSels = [];
     session.bagMode = false;
     session.sports = null;
@@ -144,6 +146,10 @@ function start() {
         applyCloud: function (next) {
             applyState(next);
         },
+        /* 存档码导入：和云端接管走同一套善后 */
+        applyLocal: function (next) {
+            applyState(next);
+        },
         clearSave: function () {
             save.clear();
             /* 清档只清本机：顺手退出云存档登录，免得下一帧自动上传把云端也盖掉。
@@ -157,6 +163,8 @@ function start() {
             session.sports = null;
             session.pondGame = null;
             session.word = null;
+            session.codeOpen = false;
+            session.codeMsg = '';
             session.debug.open = false;
             view.reset();
             renderer.init(env.state);

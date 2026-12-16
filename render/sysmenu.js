@@ -149,13 +149,32 @@ function draw(ctx, state, session) {
     ctx.fillStyle = csColor;
     ctx.fillText(csText, cr.x + cr.w - 16, cr.y + cr.h / 2);
 
+    /* 存档码入口：导出 / 导入，换手机、换浏览器时迁移本地存档 */
+    var cd = L.sysCodeRect();
+    Th.jelly(ctx, cd.x, cd.y, cd.w, cd.h, {
+        top: TT.greyTop, bottom: TT.greyBottom, deep: TT.greyDeep,
+        r: 16, depth: 3, ink: TT.ink, lw: TT.lineLw
+    });
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 13px ' + TT.font;
+    ctx.fillStyle = TT.text;
+    ctx.fillText('存档码', cd.x + 16, cd.y + cd.h / 2);
+    ctx.font = '600 10px ' + TT.font;
+    ctx.fillStyle = 'rgba(120,100,88,0.72)';
+    ctx.fillText('换设备迁移', cd.x + 60, cd.y + cd.h / 2 + 1);
+    ctx.textAlign = 'right';
+    ctx.font = '700 11.5px ' + TT.font;
+    ctx.fillStyle = TT.goldDeep;
+    ctx.fillText('导出 / 导入', cd.x + cd.w - 16, cd.y + cd.h / 2);
+
     /* 危险操作说明 */
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 11px ' + TT.font;
     ctx.fillStyle = session.sysArmed > 0 ? TT.coral : 'rgba(120,100,88,0.72)';
     ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档会清空本机存档和备份（云端不受影响）',
-        c.x + c.w / 2, c.y + 262);
+        c.x + c.w / 2, c.y + 308);
 
     /* 按钮：左危险，右关闭 */
     var b0 = L.sysBtnRect(0);

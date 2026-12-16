@@ -21,6 +21,8 @@ var wordCore = require('../core/word.js');
 var breedCore = require('../core/breed.js');
 var dragonCore = require('../core/dragon.js');
 var cloudsave = require('../core/cloudsave.js');
+var saveMod = require('../core/save.js');
+var savecode = require('../core/savecode.js');
 var storage = require('../core/storage.js');
 var fishLib = require('../core/fish.js');
 var wallet = require('../core/wallet.js');
@@ -583,6 +585,11 @@ function handleSys(x, y, env) {
         return;
     }
 
+    if (U.inRect(x, y, L.sysCodeRect())) {
+        openCode(env);
+        return;
+    }
+
     if (U.inRect(x, y, L.sysBtnRect(0))) {
         if (session.sysArmed > 0) {
             session.sysOpen = false;
@@ -644,6 +651,61 @@ function handleCloud(x, y, env) {
 
         cloudsave.pull().then(function (got) {
             session.showToast(got ? '云端存档已刷新' : '云端还没有存档');
+        });
+    }
+}
+
+/* ---------------- 存档码浮层（1.2.2） ----------------
+ * 导出：把当前存档编码成一串文本放进剪贴板；
+ * 导入：从剪贴板读码 → 校验 → save.adopt() 解析迁移 → 整份替换本机存档。 */
+
+function openCode(env) {
+    var session = env.session;
+    session.codeOpen = true;
+    session.codeMsg = '';
+    session.codeMsgOk = true;
+    session.codeText = savecode.encode(env.state);
+}
+
+function handleCode(x, y, env) {
+    var session = env.session;
+
+    if (U.inRect(x, y, L.codeBtnRect(2)) || !U.inRect(x, y, L.codeCardRect())) {
+        session.codeOpen = false;
+        return;
+    }
+
+    if (U.inRect(x, y, L.codeBtnRect(0))) {
+        var code = session.codeText || savecode.encode(env.state);
+        session.codeText = code;
+        platform.copyText(code).then(function (ok) {
+            session.codeMsg = ok ? '已复制 · 去另一台设备点「粘贴存档码导入」' : '复制失败，请检查剪贴板权限';
+            session.codeMsgOk = ok;
+        });
+        return;
+    }
+
+    if (U.inRect(x, y, L.codeBtnRect(1))) {
+        platform.readText().then(function (text) {
+            /* 异步回来时面板可能已经被关掉了，别把提示写到别处 */
+            if (!session.codeOpen) return;
+            var res = savecode.decode(text);
+            if (!res.ok) {
+                session.codeMsg = res.reason === 'empty' ? '剪贴板是空的，先复制存档码' : '存档码无效或复制不完整';
+                session.codeMsgOk = false;
+                return;
+            }
+            var next = saveMod.adopt(res.raw);
+            if (!next) {
+                session.codeMsg = '这个存档码版本不兼容，请更新游戏再导入';
+                session.codeMsgOk = false;
+                return;
+            }
+            if (env.applyLocal) env.applyLocal(next);
+            else if (env.applyCloud) env.applyCloud(next);
+            session.codeOpen = false;
+            session.codeMsg = '';
+            session.showToast('存档码导入成功');
         });
     }
 }
@@ -984,6 +1046,12 @@ function tap(x, y, env) {
     /* 1.2 开宝箱演出：盖在商店面板之上，点一下跳过 / 关掉 */
     if (session.chest) {
         chestRender.tap(session);
+        return;
+    }
+
+    /* 1.45 存档码浮层：从系统弹层进来，比它高一层 */
+    if (session.codeOpen) {
+        handleCode(x, y, env);
         return;
     }
 

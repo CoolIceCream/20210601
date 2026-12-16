@@ -73,8 +73,8 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 /* ---------------- 用例 ---------------- */
 
-test('配置：版本号 1.2.1，本地存档键名固定', function () {
-    assert(cfg.version === '1.2.1', '版本号应为 1.2.1，实际 ' + cfg.version);
+test('配置：版本号 1.2.2，本地存档键名固定', function () {
+    assert(cfg.version === '1.2.2', '版本号应为 1.2.2，实际 ' + cfg.version);
     assert(save.KEY === 'aquarium_save', '主键名');
     assert(save.BAK_KEY === 'aquarium_save_bak', '备份键名');
     assert(save.meta && typeof save.meta === 'object', '应导出 meta');
@@ -253,20 +253,25 @@ test('系统面板：本地存档状态 / 已保存时间 / 写入失败提示',
     return '正常 / 失败 / 新机 三种状态渲染正常';
 });
 
-test('布局：系统面板四行状态、云存档入口、提示与按钮互不重叠', function () {
+test('布局：系统面板四行状态、云存档 / 存档码入口、提示与按钮互不重叠', function () {
     var c = L.sysCardRect();
     var cr = L.sysCloudRect();
+    var cd = L.sysCodeRect();
     var b0 = L.sysBtnRect(0);
     var b1 = L.sysBtnRect(1);
     /* 第四行文字中心在 c.y+182，字高约 13 */
     assert(cr.y >= c.y + 182 + 9, '云存档行不能压到「本地存档」行：cr.y=' + (cr.y - c.y));
-    /* 提示文字在 c.y+262，按钮从 c.y+286 开始 */
-    assert(cr.y + cr.h <= c.y + 262 - 8, '云存档行不能压到提示文字');
-    assert(c.y + 262 + 8 <= b0.y, '提示文字不能压到按钮');
+    assert(cr.y + cr.h <= cd.y - 4, '云存档行不能压到存档码行');
+    /* 提示文字在 c.y+308，按钮从 c.y+338 开始 */
+    assert(cd.y + cd.h <= c.y + 308 - 8, '存档码行不能压到提示文字');
+    assert(c.y + 308 + 8 <= b0.y, '提示文字不能压到按钮');
     assert(b0.x + b0.w <= b1.x, '两个按钮不能重叠');
     assert(cr.x >= c.x && cr.x + cr.w <= c.x + c.w, '云存档行不能出卡片');
+    assert(cd.x >= c.x && cd.x + cd.w <= c.x + c.w, '存档码行不能出卡片');
+    assert(cd.y + cd.h <= c.y + c.h, '入口不能出卡片');
     assert(b1.y + b1.h <= c.y + c.h, '按钮不能出卡片');
-    return '云存档行 y+' + (cr.y - c.y) + ' h' + cr.h + ' · 按钮 y+' + (b0.y - c.y);
+    assert(c.y >= 0 && c.y + c.h <= L.H, '系统卡不能出屏');
+    return '云存档行 y+' + (cr.y - c.y) + ' · 存档码行 y+' + (cd.y - c.y) + ' · 按钮 y+' + (b0.y - c.y);
 });
 
 /* ---------------- 汇总 ---------------- */

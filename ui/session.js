@@ -44,6 +44,12 @@ module.exports = {
     /* 云存档浮层：从系统弹层里进去，盖在它上面 */
     cloudOpen: false,
 
+    /* 存档码浮层：导出 / 导入本地存档。codeMsg 是面板里的状态提示 */
+    codeOpen: false,
+    codeText: '',
+    codeMsg: '',
+    codeMsgOk: true,
+
     /* 轻提示：{ text, t } */
     toast: null,
 

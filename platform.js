@@ -313,6 +313,92 @@ function idbRemove(key) {
     }).catch(function () { return false; });
 }
 
+/* ---------------- 剪贴板（存档码导出 / 导入用） ----------------
+ * 小游戏用 wx 剪贴板接口，网页先试 navigator.clipboard，
+ * 不可用（老浏览器 / 无权限）时退回 execCommand / prompt。
+ * Node 测试环境用内存变量，方便用例直接读写。 */
+
+var memoryClip = '';
+
+function domCopy(text) {
+    try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', 'readonly');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        (document.body || document.documentElement).appendChild(ta);
+        ta.focus();
+        ta.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        if (ta.parentNode) ta.parentNode.removeChild(ta);
+        return !!ok;
+    } catch (e2) {
+        return false;
+    }
+}
+
+function copyText(text) {
+    text = String(text == null ? '' : text);
+    if (wxApi && wxApi.setClipboardData) {
+        return new Promise(function (resolve) {
+            try {
+                wxApi.setClipboardData({
+                    data: text,
+                    success: function () { resolve(true); },
+                    fail: function () { resolve(false); }
+                });
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }
+    if (hasDom && typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(function () {
+            return true;
+        }, function () {
+            return domCopy(text);
+        });
+    }
+    if (hasDom) return Promise.resolve(domCopy(text));
+    memoryClip = text;
+    return Promise.resolve(true);
+}
+
+function domPrompt() {
+    try {
+        return window.prompt('粘贴存档码（AQ1. 开头的一整串）') || '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function readText() {
+    if (wxApi && wxApi.getClipboardData) {
+        return new Promise(function (resolve) {
+            try {
+                wxApi.getClipboardData({
+                    success: function (res) { resolve((res && res.data) || ''); },
+                    fail: function () { resolve(''); }
+                });
+            } catch (e) {
+                resolve('');
+            }
+        });
+    }
+    if (hasDom) {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) {
+            return navigator.clipboard.readText().then(function (t) {
+                return t || '';
+            }, function () {
+                return domPrompt();
+            });
+        }
+        return Promise.resolve(domPrompt());
+    }
+    return Promise.resolve(memoryClip || '');
+}
+
 /* ---------------- 时间 ---------------- */
 
 /* 游戏内时间统一用毫秒时间戳，便于离线和跨设备校验 */
@@ -510,6 +596,8 @@ module.exports = {
     idbSet: idbSet,
     idbGet: idbGet,
     idbRemove: idbRemove,
+    copyText: copyText,
+    readText: readText,
     now: now,
     raf: raf,
     onShow: onShow,
