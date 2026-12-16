@@ -1492,43 +1492,34 @@ module.exports = {
 
   defs["config/word.js"] = function (module, exports, require) {
 /* ============================================================
- * config/word.js · 词牌阵（1.1.0，简单版小丑牌）
+ * config/word.js · 词牌阵 · 词条对战（1.2.0）
  *
- * 从鱼塘页进入的肉鸽小玩法：
- *   每局 5 轮，每轮 3 张「词条牌」选 1 张收入牌阵；
- *   全局限 1 次「换一批」；5 张选满后按牌型 + 词条倍率结算。
+ * 玩法改成和 NPC 对战（对手数据独立成 run.npc，后续可替换为真人玩家数据）：
+ *   - 一共 5 轮，双方每轮各出 1 张词条牌，凑成 5 张牌阵；
+ *   - 每轮结束比较双方「当前牌阵总分」，我方更高记 1 个胜场；
+ *   - 第 5 轮结束比最终总分，高者获胜；
+ *   - 获胜后可从对手出的 5 张牌里抽 1 张加入自己的词条库；
+ *   - 自己的词条库只能从自己已有的小鱼词条里获得（外加对战赢来的牌）。
+ *   - 每局结束奖励 1 条鱼苗：胜场越多稀有度越高（0-2 R / 3-4 SR / 5 SSR），
+ *     鱼种在该稀有度里随机，词条从对手出的词库里随机抽，最多 3 条。
  *
- * 词条牌 = 词条 + 等级（L1~L5，沿用 M12 的等级与配色）：
- *   等级越高，等级筹码越多（每级 +20）。
- *   10 条词条分 5 条「路」：财 / 养 / 繁 / 战 / 龙。
- *   同路 5 张 = 同花；同名多张 = 对子 / 三条 / 葫芦 / 四条 / 五连。
- *
- * 第一版只给 3 条词条带牌阵专属效果（简单好懂又够耐玩）：
- *   金鳞 gold_scale   每级 +12% 得分倍率（直接变现）
- *   双生 breed_twin   结算时把本局最后一张非双生牌多复制 1 份
- *   龙鳞 dragon_scale 百搭牌（凑牌型 / 凑三才都能当任意词条）+ 得分 ×1.5
- *   神行 / 扶摇 / 拔山 除了常规计数，三张齐还触发「三才」×1.5
- *   其余词条按「路 + 等级筹码」参与。
- *
- * 每局随机 2 条主路，主路牌出现权重翻倍，所以每局能凑的牌型不一样。
+ * 算分沿用：得分 =（基础筹码 + Σ等级 × 20）× 牌型倍率 × 金鳞 × 龙鳞 × 三才
  * ============================================================ */
 
 module.exports = {
     enabled: true,
 
-    /* 每局 5 轮 / 每轮 3 选 1 / 全局 1 次换一批 */
+    /* 5 轮 / 每轮 3 张选 1 张 */
     picks: 5,
     offerCount: 3,
-    rerolls: 1,
 
     /* 每日免费次数（每天 0 点重置，和运动会同款 dayKey） */
     dailyLimit: 3,
 
-    /* 开局随机主路：条数 + 出现权重倍数 */
-    mainRoads: 2,
-    mainWeight: 2,
+    /* 奖励鱼苗：最多带 3 条词条（从对手词库随机抽） */
+    traitLimit: 3,
 
-    /* 各「路」的基础出现权重（龙鳞稀有，权重压低） */
+    /* 各「路」的基础出现权重（NPC 抽牌用；龙鳞稀有，权重压低） */
     roadWeight: {
         wealth: 0.90,
         grow: 1.05,
@@ -1536,15 +1527,7 @@ module.exports = {
         war: 1.15,
         dragon: 0.40
     },
-
-    /* 新抽牌等级分布（累加 1）：L5 极少见，高等级主要靠运气 */
-    lvWeights: [
-        { lv: 1, p: 0.600 },
-        { lv: 2, p: 0.270 },
-        { lv: 3, p: 0.090 },
-        { lv: 4, p: 0.032 },
-        { lv: 5, p: 0.008 }
-    ],
+    npcDragonWeight: 0.12,
 
     /* 5 条路：glyph 是牌面圆徽上的单字，color 是路的主色 */
     roads: [
@@ -1569,7 +1552,7 @@ module.exports = {
         dragon_scale: 'dragon'
     },
 
-    /* 牌阵效果文案（{g} = 金鳞该等级倍率百分点，{chip} = 等级筹码） */
+    /* 牌面效果文案（{g} = 金鳞该等级倍率百分点，{chip} = 等级筹码） */
     traitWordDesc: {
         gold_scale: '得分倍率 +{g}%',
         fast_grow: '养路 · 只计等级筹码',
@@ -1587,7 +1570,7 @@ module.exports = {
     baseChip: 100,
     levelChip: 20,
 
-    /* 牌型（按倍率从高到低排；priority 判定按数组顺序取第一个满足的） */
+    /* 牌型（按倍率从高到低排；判定按数组顺序取第一个满足的） */
     patterns: [
         { id: 'five', name: '五连', mult: 6.0 },
         { id: 'four', name: '四条', mult: 4.5 },
@@ -1608,14 +1591,22 @@ module.exports = {
         mult: 1.5          /* 神行 + 扶摇 + 拔山 齐 → 三才 ×1.5（龙鳞可补缺） */
     },
 
-    /* 分数档位与奖励（按 minScore 从高到低排，取首个达标档）
-     * 按 2000 局模拟标定：随机乱选约 56% 银 / 9% 金 / 1.5% 彩；
-     * 认真凑牌型（贪心）约 97% 银 / 60% 金 / 23% 彩。 */
-    tiers: [
-        { key: 'rainbow', name: '彩牌', minScore: 4000, coins: 8888, bait: 3, oyster: 1 },
-        { key: 'gold', name: '金牌', minScore: 2000, coins: 6666, bait: 2, oyster: 1 },
-        { key: 'silver', name: '银牌', minScore: 700, coins: 3888, bait: 1, oyster: 0 },
-        { key: 'bronze', name: '铜牌', minScore: 0, coins: 1888, bait: 1, oyster: 0 }
+    /* NPC 对手（牌桌老龟）：以后真人匹配时，把对手 5 轮出的牌直接塞进 run.npcHand 即可，
+     * 这里只是离线 NPC 的难度曲线 —— 越往后等级越高、越会挑牌 */
+    npcName: '牌桌老龟',
+    rounds: [
+        { tag: '试探', lvWeights: [{ lv: 1, p: 0.80 }, { lv: 2, p: 0.20 }] },
+        { tag: '认真', lvWeights: [{ lv: 1, p: 0.55 }, { lv: 2, p: 0.38 }, { lv: 3, p: 0.07 }] },
+        { tag: '加压', lvWeights: [{ lv: 1, p: 0.25 }, { lv: 2, p: 0.50 }, { lv: 3, p: 0.22 }, { lv: 4, p: 0.03 }] },
+        { tag: '发力', lvWeights: [{ lv: 1, p: 0.10 }, { lv: 2, p: 0.45 }, { lv: 3, p: 0.35 }, { lv: 4, p: 0.09 }, { lv: 5, p: 0.01 }] },
+        { tag: '全力', lvWeights: [{ lv: 2, p: 0.20 }, { lv: 3, p: 0.45 }, { lv: 4, p: 0.28 }, { lv: 5, p: 0.07 }] }
+    ],
+
+    /* 胜场 → 奖励鱼苗稀有度（按顺序取第一个达标档） */
+    fryRarity: [
+        { minWins: 5, rarity: 'SSR' },
+        { minWins: 3, rarity: 'SR' },
+        { minWins: 0, rarity: 'R' }
     ]
 };
 
@@ -1647,7 +1638,7 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '1.1.0',
+    version: '1.2.0',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
@@ -1658,8 +1649,9 @@ var cfg = {
      * v9 = 0.25.0 删鱼苗 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
      *      老档的 eggs / hatchery / nursery 读档时统一转成鱼苗）
      * v10 = 0.30.0 小鱼运动会（state.sports：今日次数 / 最佳成绩 / 奖牌）
-     * v11 = 1.1.0 词牌阵（state.word：今日次数 / 最佳得分 / 最佳牌型 / 档位次数） */
-    saveVersion: 11,
+     * v11 = 1.1.0 词牌阵（state.word：今日次数 / 最佳得分 / 最佳牌型）
+     * v12 = 1.2.0 词牌阵改为词条对战（state.word 加 wins / fries / extras；鱼加 tc 词条上限） */
+    saveVersion: 12,
 
     /* 调试面板：true 时启动即打开（发布前置 false） */
     debug: {
@@ -2025,10 +2017,13 @@ function traitText(t) {
 }
 
 /** 把任意来源的词条数组规范化成 [{id, lv}]，并截到该鱼种的槽位数 */
-function normalizeTraits(list, sp) {
+function normalizeTraits(list, sp, capOverride) {
     var out = [];
     if (!list || !list.length) return out;
-    var maxSlots = sp ? traitSlotsOf(sp) : 2;
+    /* 1.2.0 词牌阵奖励鱼苗最多可带 3 条词条：create 时传 traitCap，读档时随 fish.traitCap 还原 */
+    var capN = capOverride > 0 ? Math.min(3, Math.floor(capOverride)) : 0;
+    var baseSlots = sp ? traitSlotsOf(sp) : 2;
+    var maxSlots = Math.max(baseSlots, capN);
     var maxLv = sp ? traitMaxLvOf(sp) : 5;
     var used = {};
     for (var i = 0; i < list.length; i++) {
@@ -2323,7 +2318,8 @@ function create(speciesId, opts) {
 
     /* 读档走 opts.traits（含老格式 {id,value}），新鱼走 rollTraits。
      * 两条路都过一遍 normalizeTraits：截到槽位数、补 lv、丢掉未知 id。 */
-    var traits = normalizeTraits(opts.traits, sp);
+    var traitCap = opts.traitCap > 0 ? Math.min(3, Math.floor(opts.traitCap)) : 0;
+    var traits = normalizeTraits(opts.traits, sp, traitCap);
     if (!traits.length && opts.rollTraits) traits = rollTraits(sp);
 
     /* 性别：50/50，只影响「能不能当雌方」，不影响任何属性 */
@@ -2338,6 +2334,7 @@ function create(speciesId, opts) {
         hunger: opts.hunger == null ? 78 : opts.hunger,
         mood: opts.mood == null ? 82 : opts.mood,
         traits: traits,
+        traitCap: traitCap > traitSlotsOf(sp) ? traitCap : 0,
         sex: sex,
         /* 进化阶（M14）：只有金鲤鱼会 >0，别的鱼恒 0 */
         evo: Math.max(0, Math.min(maxEvoOf(sp), Math.floor(opts.evo || 0))),
@@ -2599,19 +2596,23 @@ function create() {
             medals: { gold: 0, silver: 0, bronze: 0 }
         },
 
-        /* ---- 1.1.0 词牌阵 ----
+        /* ---- 1.2.0 词牌阵 · 词条对战 ----
          * day      今天日期 YYYYMMDD（换天重置今日次数 count）
-         * best     历史最高分
+         * best     历史最高最终分
          * bestHand 最高分那局的牌型摘要（如「对子 · 三才 · 金鳞」）
          * total    累计开局次数
-         * tiers    铜 / 银 / 金 / 彩牌 累计次数 */
+         * wins     累计对局胜利次数
+         * fries    各稀有度奖励鱼苗累计条数
+         * extras   对战赢来、加入词条库的牌 [{traitId, lv}] */
         word: {
             day: 0,
             count: 0,
             best: 0,
             bestHand: '',
             total: 0,
-            tiers: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }
+            wins: 0,
+            fries: { R: 0, SR: 0, SSR: 0 },
+            extras: []
         },
 
         /* ---- 图鉴收录：曾经拥有过的鱼种（卖掉/被吃也算） ----
@@ -2836,6 +2837,7 @@ function packFish(f) {
         h: f.hunger,
         m: f.mood,
         tr: f.traits || [],
+        tc: f.traitCap || 0,
         sx: f.sex,
         /* 进化阶（M14）：只有金鲤鱼会 >0，别的鱼写 0 也不占地 */
         ev: f.evo || 0,
@@ -2861,19 +2863,32 @@ function packSports(sp) {
 
 function packWord(w) {
     w = w || {};
-    var t = w.tiers || {};
+    var fr = w.fries || {};
+    var extras = [];
+    var rawEx = Array.isArray(w.extras) ? w.extras : [];
+    for (var i = 0; i < rawEx.length && extras.length < 200; i++) {
+        var ex = rawEx[i];
+        if (!ex) continue;
+        var id = ex.traitId || ex.id;
+        if (!id) continue;
+        extras.push({
+            traitId: String(id),
+            lv: Math.max(1, Math.min(5, Math.floor(ex.lv || 1)))
+        });
+    }
     return {
         day: Math.max(0, Math.floor(w.day || 0)),
         count: Math.max(0, Math.floor(w.count || 0)),
         best: Math.max(0, Math.floor(w.best || 0)),
         bestHand: typeof w.bestHand === 'string' ? w.bestHand : '',
         total: Math.max(0, Math.floor(w.total || 0)),
-        tiers: {
-            bronze: Math.max(0, Math.floor(t.bronze || 0)),
-            silver: Math.max(0, Math.floor(t.silver || 0)),
-            gold: Math.max(0, Math.floor(t.gold || 0)),
-            rainbow: Math.max(0, Math.floor(t.rainbow || 0))
-        }
+        wins: Math.max(0, Math.floor(w.wins || 0)),
+        fries: {
+            R: Math.max(0, Math.floor(fr.R || 0)),
+            SR: Math.max(0, Math.floor(fr.SR || 0)),
+            SSR: Math.max(0, Math.floor(fr.SSR || 0))
+        },
+        extras: extras
     };
 }
 
@@ -2922,6 +2937,7 @@ function serialize(state) {
                 h: f.hunger,
                 m: f.mood,
                 tr: f.traits || [],
+                tc: f.traitCap || 0,
                 sx: f.sex,
                 ev: f.evo || 0,
                 b: f.bornAt || 0,
@@ -2978,6 +2994,7 @@ function deserializeV2(raw) {
             hunger: it.h,
             mood: it.m,
             traits: it.tr,
+            traitCap: it.tc || 0,
             sex: it.sx,
             evo: it.ev || 0,
             bornAt: it.b,
@@ -3010,6 +3027,7 @@ function deserializeV2(raw) {
             hunger: cf.h,
             mood: cf.m,
             traits: cf.tr,
+            traitCap: cf.tc || 0,
             sex: cf.sx,
             evo: cf.ev || 0,
             bornAt: cf.b
@@ -3938,23 +3956,24 @@ function eggList(state) {
 
 /* 在该品质池里抽一条：先判彩蛋，再按权重抽常规鱼。
  * 彩蛋用独立概率，不受 drawWeight 总和变化影响 —— 想调 1% 就改 eggRate。 */
-function rollInRarity(rarity) {
+function rollInRarity(rarity, rng) {
+    var rnd = rng || Math.random;
     if (isLegend(rarity)) {
         var L = legendCfg();
         /* 传奇鱼苗的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
-        if (L.bonus && L.bonus.speciesId && Math.random() < (L.bonus.rate || 0)) {
+        if (L.bonus && L.bonus.speciesId && rnd() < (L.bonus.rate || 0)) {
             return fishLib.speciesById(L.bonus.speciesId);
         }
         return fishLib.speciesById(L.speciesId);
     }
     var secrets = secretPool(rarity);
     for (var s = 0; s < secrets.length; s++) {
-        if (Math.random() < secrets[s].eggRate) return secrets[s];
+        if (rnd() < secrets[s].eggRate) return secrets[s];
     }
 
     var pool = rarityPool(rarity);
     if (!pool.list.length) return fishLib.speciesById(cfg.species[0].id);
-    var r = Math.random() * pool.total;
+    var r = rnd() * pool.total;
     var acc = 0;
     for (var i = 0; i < pool.list.length; i++) {
         acc += pool.list[i].drawWeight || 1;
@@ -5753,38 +5772,54 @@ function pondGameEndBtnRect(k) {
     return { x: c.x + 18 + k * (bw + gap), y: c.y + c.h - 16 - 46, w: bw, h: 46 };
 }
 
-/* ---- 1.1.0 词牌阵（全屏浮层，简单版小丑牌）----
- *   头部（徽章 + 标题 + 今日剩余 + 关闭）
- *   5 个牌阵槽（已选词条牌）
- *   当前牌型/预估值条
- *   3 张待选词条牌（每轮 3 选 1）
- *   牌型倍率小抄
- *   底部：换一批 + 提示
- *   选满 5 张 → 结算卡（同屏盖在牌桌上） */
+/* ---- 1.2.0 词牌阵 · 词条对战（全屏浮层）----
+ *   顶部标题 + 右上关闭
+ *   我方 / 对手 总分条（含轮次与胜场圆点）
+ *   对手词库：5 张小牌
+ *   我方牌阵：5 个词条槽
+ *   当前牌型 / 预估分条
+ *   3 张待选词条牌（来自自己的词条库）
+ *   底部：词条库说明
+ *   5 轮结束 → 赢了先抽对手一张牌（steal 浮层）→ 结算卡 */
 var WD_TOP = C.SB + 12;
 var WD_SAFE = Math.min(C.SAFE_BOTTOM || 0, 16);
 var WD_BOTTOM = H - 18 - WD_SAFE;
 
+var WD_SCORE_Y = WD_TOP + 46;
+var WD_SCORE_H = 54;
+
+var WD_NPC_LABEL_Y = WD_SCORE_Y + WD_SCORE_H + 8;
+var WD_NPC_GAP = 5;
+var WD_NPC_CARD_W = 44;
+var WD_NPC_CARD_H = 54;
+var WD_NPC_Y = WD_NPC_LABEL_Y + 14;
+
 var WD_SLOT_GAP = 6;
 var WD_SLOT_W = Math.floor((W - 28 - WD_SLOT_GAP * 4) / 5);
-var WD_SLOT_H = Math.round(WD_SLOT_W * 1.34);
-var WD_SLOT_Y = WD_TOP + 46;
+var WD_SLOT_H = Math.round(WD_SLOT_W * 1.28);
+var WD_SLOT_Y = WD_NPC_Y + WD_NPC_CARD_H + 10;
 
-var WD_COMBO_H = 44;
-var WD_COMBO_Y = WD_SLOT_Y + WD_SLOT_H + 10;
+var WD_COMBO_H = 40;
+var WD_COMBO_Y = WD_SLOT_Y + WD_SLOT_H + 8;
+
+var WD_FOOT_H = 42;
+var WD_FOOT_Y = WD_BOTTOM - WD_FOOT_H;
 
 var WD_CARD_GAP = 12;
 var WD_CARD_W = Math.floor((W - 28 - WD_CARD_GAP * 2) / 3);
-var WD_CARD_H = Math.min(232, Math.max(196, Math.round(WD_CARD_W * 2.0)));
-var WD_CARD_Y = WD_COMBO_Y + WD_COMBO_H + 34;
-
-var WD_HELP_H = 62;
-var WD_HELP_Y = WD_CARD_Y + WD_CARD_H + 10;
-var WD_FOOT_H = 46;
-var WD_FOOT_Y = WD_BOTTOM - WD_FOOT_H;
+var WD_CARD_Y = WD_COMBO_Y + WD_COMBO_H + 28;
+var WD_CARD_H = Math.min(214, Math.max(170, WD_FOOT_Y - 10 - WD_CARD_Y));
 
 function wordCloseRect() {
     return { x: W - 52, y: WD_TOP, w: 36, h: 36 };
+}
+function wordScoreRect() {
+    return { x: 14, y: WD_SCORE_Y, w: W - 28, h: WD_SCORE_H };
+}
+function wordNpcCardRect(i) {
+    var span = WD_NPC_CARD_W * 5 + WD_NPC_GAP * 4;
+    var x0 = 14 + (W - 28 - span) / 2;
+    return { x: x0 + i * (WD_NPC_CARD_W + WD_NPC_GAP), y: WD_NPC_Y, w: WD_NPC_CARD_W, h: WD_NPC_CARD_H };
 }
 function wordSlotRect(i) {
     var span = WD_SLOT_W * 5 + WD_SLOT_GAP * 4;
@@ -5799,19 +5834,30 @@ function wordOfferRect(i) {
     var x0 = 14 + (W - 28 - span) / 2;
     return { x: x0 + i * (WD_CARD_W + WD_CARD_GAP), y: WD_CARD_Y, w: WD_CARD_W, h: WD_CARD_H };
 }
-function wordHelpRect() {
-    return { x: 14, y: WD_HELP_Y, w: W - 28, h: WD_HELP_H };
-}
-function wordRerollRect() {
-    return { x: 16, y: WD_FOOT_Y, w: 136, h: WD_FOOT_H };
-}
 function wordFootTipRect() {
-    return { x: 162, y: WD_FOOT_Y, w: W - 178, h: WD_FOOT_H };
+    return { x: 14, y: WD_FOOT_Y, w: W - 28, h: WD_FOOT_H };
+}
+function wordStealCardBoxRect() {
+    var w = W - 36, h = 286;
+    return { x: 18, y: Math.max(WD_TOP + 30, Math.round((H - h) / 2)), w: w, h: h };
+}
+function wordStealCardRect(i) {
+    var c = wordStealCardBoxRect();
+    var gap = 6;
+    var cw = Math.floor((c.w - 36 - gap * 4) / 5);
+    var span = cw * 5 + gap * 4;
+    var x0 = c.x + (c.w - span) / 2;
+    return { x: x0 + i * (cw + gap), y: c.y + 68, w: cw, h: 88 };
+}
+function wordStealSkipRect() {
+    var c = wordStealCardBoxRect();
+    var w = 130, h = 40;
+    return { x: c.x + (c.w - w) / 2, y: c.y + c.h - 16 - h, w: w, h: h };
 }
 function wordResultCardRect() {
-    var w = W - 36;
-    var h = Math.min(460, H - 150);
-    return { x: (W - w) / 2, y: Math.max(WD_TOP + 16, Math.round((H - h) / 2)), w: w, h: h };
+    var w = W - 30;
+    var h = Math.min(540, H - 60);
+    return { x: (W - w) / 2, y: Math.max(WD_TOP + 8, Math.round((H - h) / 2)), w: w, h: h };
 }
 function wordResultBtnRect(k) {
     var c = wordResultCardRect();
@@ -6145,24 +6191,33 @@ module.exports = {
     pondGameEndCardRect: pondGameEndCardRect,
     pondGameEndBtnRect: pondGameEndBtnRect,
 
-    /* 1.1.0 词牌阵 */
+    /* 1.2.0 词牌阵 · 词条对战 */
     WD_TOP: WD_TOP,
     WD_BOTTOM: WD_BOTTOM,
+    WD_SCORE_Y: WD_SCORE_Y,
+    WD_SCORE_H: WD_SCORE_H,
+    WD_NPC_LABEL_Y: WD_NPC_LABEL_Y,
+    WD_NPC_Y: WD_NPC_Y,
+    WD_NPC_CARD_W: WD_NPC_CARD_W,
+    WD_NPC_CARD_H: WD_NPC_CARD_H,
     WD_SLOT_Y: WD_SLOT_Y,
+    WD_COMBO_Y: WD_COMBO_Y,
+    WD_COMBO_H: WD_COMBO_H,
     WD_CARD_Y: WD_CARD_Y,
     WD_CARD_W: WD_CARD_W,
     WD_CARD_H: WD_CARD_H,
-    WD_HELP_Y: WD_HELP_Y,
-    WD_HELP_H: WD_HELP_H,
     WD_FOOT_Y: WD_FOOT_Y,
     WD_FOOT_H: WD_FOOT_H,
     wordCloseRect: wordCloseRect,
+    wordScoreRect: wordScoreRect,
+    wordNpcCardRect: wordNpcCardRect,
     wordSlotRect: wordSlotRect,
     wordComboRect: wordComboRect,
     wordOfferRect: wordOfferRect,
-    wordHelpRect: wordHelpRect,
-    wordRerollRect: wordRerollRect,
     wordFootTipRect: wordFootTipRect,
+    wordStealCardBoxRect: wordStealCardBoxRect,
+    wordStealCardRect: wordStealCardRect,
+    wordStealSkipRect: wordStealSkipRect,
     wordResultCardRect: wordResultCardRect,
     wordResultBtnRect: wordResultBtnRect,
     BAG_TOP: BAG_TOP,
@@ -11401,12 +11456,12 @@ function drawPond(ctx, state, ease) {
         pal: 'green', depth: 4, size: 18, subSize: 11
     });
 
-    /* 词牌阵入口（1.1.0）：简单版小丑牌，五轮三选一凑牌型 */
+    /* 词牌阵入口（1.2.0）：五轮词条对战 NPC，胜场拿鱼苗 */
     var wr = L.pondWordRect(ease);
     var wLimit = (cfg.word && cfg.word.dailyLimit) || 3;
-    var wBest = state.word && state.word.best ? ' · 最高 ' + state.word.best + ' 分' : '';
-    Th.button(ctx, wr, '词牌阵', '五轮三选一凑牌型 · 每日 ' + wLimit + ' 次' + wBest, {
-        pal: 'red', depth: 4, size: 18, subSize: 11
+    var wWin = state.word && state.word.wins ? ' · 已胜 ' + state.word.wins + ' 场' : '';
+    Th.button(ctx, wr, '词牌阵 · 词条对战', '五轮对战 NPC · 胜场拿鱼苗 · 每日 ' + wLimit + ' 次' + wWin, {
+        pal: 'red', depth: 4, size: 17, subSize: 10.5
     });
 }
 
@@ -13646,21 +13701,26 @@ module.exports = {
 
   defs["core/word.js"] = function (module, exports, require) {
 /* ============================================================
- * core/word.js · 词牌阵（1.1.0，简单版小丑牌）
+ * core/word.js · 词牌阵 · 词条对战（1.2.0）
  *
  * 纯逻辑、不碰 canvas / wx：
- *   每日次数 → 开局（定主路 / 发 3 张）→ 选牌 / 换一批 → 5 张选满结算
- *   算分 =（基础筹码 + Σ等级 × 20）× 牌型倍率 × 金鳞 × 龙鳞 × 三才
+ *   词库（来自已有小鱼的词条 + 对战赢来的牌）→ 开局 → 每轮从词库里 3 选 1
+ *   → NPC 同步出 1 张 → 比当前牌阵总分 → 5 轮后比最终总分
+ *   → 赢了从对手 5 张牌里抽 1 张收入词库
+ *   → 按胜场发 1 条鱼苗（稀有度看胜场，鱼种随机，词条从对手词库随机抽，最多 3 条）
  *
- * 规则细节：
- *   - 龙鳞 dragon_scale 是百搭：可补同名张数、补同花的路、补三才缺的那个词条；
- *   - 双生 breed_twin：每有 1 张，结算时把「最后一张非双生牌」多复制 1 份；
- *   - 金鳞：每级让最终倍率 +12%；每张龙鳞额外 ×1.5；
- *   - 三才：神行 + 扶摇 + 拔山 各至少 1 张 → 额外 ×1.5（龙鳞可补缺）。
+ * 算分沿用 1.1.0：
+ *   得分 =（100 + Σ等级 × 20）× 牌型倍率 × 金鳞 × 龙鳞 × 三才
+ *   龙鳞百搭、双生复制末牌、神行+扶摇+拔山 = 三才 ×1.5。
+ *
+ * 对手扩展：run.npcHand 是每轮对手出的牌；现在由 npcChoose 按难度曲线生成，
+ * 以后接真人匹配时，把真人 5 轮出的牌按顺序写进 run.npcHand 即可复用整套结算。
  * ============================================================ */
 
 var cfg = require('../config/index.js');
-var wallet = require('./wallet.js');
+var shop = require('./shop.js');
+var fishLib = require('./fish.js');
+var codex = require('./codex.js');
 
 var W = cfg.word;
 
@@ -13731,6 +13791,14 @@ function weightedPick(items, weightOf, rng) {
     return items[items.length - 1];
 }
 
+function shuffle(arr, rng) {
+    for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(rnd(rng) * (i + 1));
+        var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+}
+
 /* ---------------- 日期 / 每日次数 ---------------- */
 
 function dayKey(now) {
@@ -13745,15 +13813,22 @@ function defaultWord() {
         best: 0,
         bestHand: '',
         total: 0,
-        tiers: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }
+        wins: 0,
+        fries: { R: 0, SR: 0, SSR: 0 },
+        extras: []
     };
 }
 
 function ensureDay(state, now) {
     if (!state.word || typeof state.word !== 'object') state.word = defaultWord();
     var w = state.word;
-    if (!w.tiers) w.tiers = { bronze: 0, silver: 0, gold: 0, rainbow: 0 };
+    if (!w.fries || typeof w.fries !== 'object') w.fries = { R: 0, SR: 0, SSR: 0 };
+    if (!w.fries.R) w.fries.R = 0;
+    if (!w.fries.SR) w.fries.SR = 0;
+    if (!w.fries.SSR) w.fries.SSR = 0;
+    if (!Array.isArray(w.extras)) w.extras = [];
     if (typeof w.bestHand !== 'string') w.bestHand = '';
+    if (typeof w.wins !== 'number') w.wins = 0;
     var k = dayKey(now);
     if (w.day !== k) {
         w.day = k;
@@ -13767,50 +13842,7 @@ function attemptsLeft(state, now) {
     return Math.max(0, (W.dailyLimit || 0) - (w.count || 0));
 }
 
-/* ---------------- 抽牌 ---------------- */
-
-/** 每局随机 2 条主路（按 roadWeight 抽，去重） */
-function rollMainRoads(rng) {
-    var pool = (W.roads || []).slice();
-    var want = Math.min(W.mainRoads || 2, pool.length);
-    var picked = [];
-    while (picked.length < want && pool.length) {
-        var pick = weightedPick(pool, function (r) {
-            return (W.roadWeight && W.roadWeight[r.id] != null) ? W.roadWeight[r.id] : 1;
-        }, rng);
-        picked.push(pick.id);
-        pool = pool.filter(function (r) { return r.id !== pick.id; });
-    }
-    return picked;
-}
-
-/** 按 lvWeights 抽一个等级 L1~L5 */
-function rollLv(rng) {
-    var list = W.lvWeights || [{ lv: 1, p: 1 }];
-    var total = 0;
-    for (var i = 0; i < list.length; i++) total += Math.max(0, list[i].p);
-    if (total <= 0) return 1;
-    var roll = rnd(rng) * total;
-    for (var k = 0; k < list.length; k++) {
-        roll -= Math.max(0, list[k].p);
-        if (roll < 0) return clamp(list[k].lv, 1, 5);
-    }
-    return 1;
-}
-
-function roadWeightAt(roadId, mainRoads) {
-    var base = (W.roadWeight && W.roadWeight[roadId] != null) ? W.roadWeight[roadId] : 1;
-    return (mainRoads && mainRoads.indexOf(roadId) >= 0) ? base * (W.mainWeight || 2) : base;
-}
-
-/** 抽一个词条 id：先按路权重抽路，再在路内等概率抽词条 */
-function rollTraitId(mainRoads, rng) {
-    var roads = (W.roads || []).filter(function (r) { return r.traits && r.traits.length; });
-    if (!roads.length) return 'gold_scale';
-    var road = weightedPick(roads, function (r) { return roadWeightAt(r.id, mainRoads); }, rng);
-    var traits = road.traits;
-    return traits[Math.min(traits.length - 1, Math.floor(rnd(rng) * traits.length))];
-}
+/* ---------------- 词条库（来自已有的小鱼 + 对战赢来的牌）---------------- */
 
 function makeCard(traitId, lv) {
     var road = roadOf(traitId);
@@ -13821,20 +13853,67 @@ function makeCard(traitId, lv) {
     };
 }
 
-/** 发一轮牌：3 张（词条 + 等级）；连出 3 张同名时重摇一次，减少无意义选项 */
-function makeOffer(mainRoads, rng) {
+/**
+ * 词条库：把玩家已有的鱼（鱼缸里的 + 鱼篓里的）身上的词条各变成一张词条牌，
+ * 再加上对战赢来、存进 state.word.extras 的牌。
+ * 返回去重后的列表（同词条同等级只列一张，copies 记录拥有几条）。
+ */
+function libraryOf(state) {
+    var map = {};
+    var out = [];
+
+    function add(id, lv, src) {
+        if (!findTrait(id)) return;
+        lv = clamp(Math.round(lv || 1), 1, 5);
+        var key = id + '|' + lv;
+        if (!map[key]) {
+            var c = makeCard(id, lv);
+            c.copies = 0;
+            c.srcs = {};
+            map[key] = c;
+            out.push(c);
+        }
+        map[key].copies += 1;
+        map[key].srcs[src] = 1;
+    }
+
+    function addFish(f) {
+        if (!f || !f.traits || !f.traits.length) return;
+        for (var i = 0; i < f.traits.length; i++) {
+            var t = f.traits[i];
+            add(t.id || t.traitId, fishLib.traitLvOf(t), 'fish');
+        }
+    }
+
+    var list = state.fish || [];
+    for (var i = 0; i < list.length; i++) addFish(list[i]);
+    var caught = state.caught || [];
+    for (var j = 0; j < caught.length; j++) addFish(caught[j]);
+
+    var w = state.word || {};
+    var extras = Array.isArray(w.extras) ? w.extras : [];
+    for (var k = 0; k < extras.length; k++) {
+        var ex = extras[k];
+        if (!ex) continue;
+        add(ex.traitId || ex.id, ex.lv, 'steal');
+    }
+    return out;
+}
+
+/** 从词条库里抽 3 张可选牌（不够 3 张就重复补满） */
+function makeLibraryOffer(lib, rng) {
     var n = W.offerCount || 3;
+    if (!lib || !lib.length) return [];
+    var pool = shuffle(lib.slice(), rng);
     var offer = [];
     for (var i = 0; i < n; i++) {
-        offer.push(makeCard(rollTraitId(mainRoads, rng), rollLv(rng)));
-    }
-    if (n >= 3 && offer[0].traitId === offer[1].traitId && offer[1].traitId === offer[2].traitId) {
-        offer[1] = makeCard(rollTraitId(mainRoads, rng), rollLv(rng));
+        var src = pool[i % pool.length];
+        offer.push(makeCard(src.traitId, src.lv));
     }
     return offer;
 }
 
-/* ---------------- 算分 ---------------- */
+/* ---------------- 牌型 / 算分 ---------------- */
 
 function countOf(cards) {
     var counts = {};
@@ -13868,7 +13947,6 @@ function detectPattern(cards, info) {
     var n = cards.length;
     var maxC = 0;
     for (var i = 0; i < ids.length; i++) maxC = Math.max(maxC, counts[ids[i]]);
-    /* 全是龙鳞时，龙鳞自己也能凑同名 */
     var maxSame = ids.length ? maxC + dragon : dragon;
 
     var hasHouse = false;
@@ -13889,7 +13967,6 @@ function detectPattern(cards, info) {
 
     var roadIds = Object.keys(info.roads);
     var hasFlush = n >= 5 && roadIds.length <= 1 && (roadIds.length === 1 || dragon > 0);
-    /* 全是龙鳞时不算同花（会先命中五连） */
 
     var allIds = Object.keys(info.all);
     var hasAllDiff = allIds.length === n && n >= 5;
@@ -13913,12 +13990,7 @@ function detectPattern(cards, info) {
     return W.patterns[W.patterns.length - 1];
 }
 
-/**
- * 评估一组已选词条牌 → 完整算分明细。
- * 返回 { cards, effective, twinCopies, counts, dragonCount, pattern, baseChip,
- *        levelChips, chips, goldLv, goldMult, dragonMult, sanCai, sanCaiMult,
- *        mult, score, tags }
- */
+/** 评估一组已选词条牌 → 完整算分明细 */
 function evaluate(picked) {
     var cards = (picked || []).map(function (c) {
         return makeCard(c.traitId, c.lv);
@@ -13997,41 +14069,153 @@ function evaluate(picked) {
     };
 }
 
-/** 分数 → 档位（取第一个达标的，tiers 按高到低排） */
-function tierOf(score) {
-    var tiers = W.tiers || [];
-    for (var i = 0; i < tiers.length; i++) {
-        if (score >= (tiers[i].minScore || 0)) return tiers[i];
+/* ---------------- NPC 出牌 ---------------- */
+
+function rollLvFrom(weights, rng) {
+    var list = weights && weights.length ? weights : [{ lv: 1, p: 1 }];
+    var total = 0;
+    for (var i = 0; i < list.length; i++) total += Math.max(0, list[i].p);
+    if (total <= 0) return 1;
+    var roll = rnd(rng) * total;
+    for (var k = 0; k < list.length; k++) {
+        roll -= Math.max(0, list[k].p);
+        if (roll < 0) return clamp(list[k].lv, 1, 5);
     }
-    return tiers[tiers.length - 1] || {
-        key: 'bronze', name: '铜牌', minScore: 0, coins: 0, bait: 0, oyster: 0
+    return 1;
+}
+
+function npcRoadWeight(roadId) {
+    if (roadId === 'dragon') return W.npcDragonWeight != null ? W.npcDragonWeight : 0.12;
+    return (W.roadWeight && W.roadWeight[roadId] != null) ? W.roadWeight[roadId] : 1;
+}
+
+function rollNpcTraitId(rng) {
+    var roads = (W.roads || []).filter(function (r) { return r.traits && r.traits.length; });
+    if (!roads.length) return 'gold_scale';
+    var road = weightedPick(roads, function (r) { return npcRoadWeight(r.id); }, rng);
+    var traits = road.traits;
+    return traits[Math.min(traits.length - 1, Math.floor(rnd(rng) * traits.length))];
+}
+
+function roundCfg(roundIdx) {
+    var list = W.rounds || [];
+    if (!list.length) return { tag: '', lvWeights: [{ lv: 1, p: 1 }] };
+    return list[Math.min(roundIdx, list.length - 1)];
+}
+
+/** NPC 每轮发 3 张候选牌，挑一张让「自己当前牌阵得分」最高的 */
+function npcChoose(run, roundIdx, rng) {
+    var rc = roundCfg(roundIdx);
+    var n = W.offerCount || 3;
+    var offers = [];
+    for (var i = 0; i < n; i++) {
+        offers.push(makeCard(rollNpcTraitId(rng), rollLvFrom(rc.lvWeights, rng)));
+    }
+    if (n >= 3 && offers[0].traitId === offers[1].traitId && offers[1].traitId === offers[2].traitId) {
+        offers[1] = makeCard(rollNpcTraitId(rng), rollLvFrom(rc.lvWeights, rng));
+    }
+    var best = offers[0];
+    var bestScore = -1;
+    for (var k = 0; k < offers.length; k++) {
+        var sc = evaluate(run.npcHand.concat([offers[k]])).score;
+        if (sc > bestScore) {
+            bestScore = sc;
+            best = offers[k];
+        }
+    }
+    return makeCard(best.traitId, best.lv);
+}
+
+/* ---------------- 奖励鱼苗 ---------------- */
+
+function rarityForWins(wins) {
+    var tiers = W.fryRarity || [];
+    for (var i = 0; i < tiers.length; i++) {
+        if ((wins || 0) >= (tiers[i].minWins || 0)) return tiers[i].rarity;
+    }
+    return 'R';
+}
+
+/**
+ * 发一条奖励鱼苗：
+ *   - 稀有度由胜场决定（0-2 R / 3-4 SR / 5 SSR）
+ *   - 鱼种在该稀有度里随机（走商店同一套 rollInRarity）
+ *   - 词条从对手出的词库（npcPool）随机抽，最多 traitLimit(3) 条
+ *     （只抽该鱼种允许的词条，等级限制在鱼种上限内）
+ */
+function makeRewardFry(state, npcPool, wins, rng) {
+    var rarity = rarityForWins(wins);
+    var sp = shop.rollInRarity(rarity, rng);
+    var T = cfg.traits || {};
+    var maxLv = (T.maxLv && T.maxLv[sp.rarity]) || 3;
+    var slots = (T.slots && T.slots[sp.rarity]) || 1;
+    var limit = W.traitLimit || 3;
+
+    var traits = [];
+    if (!sp.predator) {
+        var pool = shuffle((npcPool || []).slice(), rng);
+        var seen = {};
+        for (var i = 0; i < pool.length && traits.length < limit; i++) {
+            var c = pool[i];
+            var def = findTrait(c.traitId);
+            if (!def || seen[c.traitId]) continue;
+            if (def.only && def.only.indexOf(sp.id) < 0) continue;
+            seen[c.traitId] = 1;
+            traits.push({ id: c.traitId, lv: clamp(Math.round(c.lv || 1), 1, maxLv) });
+        }
+        if (!traits.length) traits = fishLib.rollTraits(sp) || [];
+    }
+
+    var gcfg = (cfg.pond && cfg.pond.game && cfg.pond.game.fryGrowth) || { min: 4, max: 32 };
+    var growth = Math.round(gcfg.min + rnd(rng) * (gcfg.max - gcfg.min));
+    var cap = traits.length > slots ? Math.min(limit, traits.length) : 0;
+    var f = fishLib.create(sp.id, { growth: growth, traits: traits, traitCap: cap });
+
+    if (!state.caught) state.caught = [];
+    state.caught.push(f);
+    codex.mark(state, sp.id);
+
+    return {
+        fishId: f.id,
+        speciesId: sp.id,
+        name: sp.name,
+        rarity: sp.rarity,
+        growth: f.growth,
+        traits: f.traits.map(function (t) { return { id: t.id, lv: t.lv }; })
     };
 }
 
 /* ---------------- 一局 ---------------- */
 
 /**
- * 开局：扣一次今日次数，抽主路，发第一轮 3 张牌。
- * 返回 { ok:true, run } 或 { ok:false, reason:'limit' }
+ * 开局：扣一次今日次数，抽第一轮 3 张词条牌（来自自己的词条库）。
+ * 返回 { ok:true, run } 或 { ok:false, reason:'limit'|'no_lib' }
  */
 function start(state, now, rng) {
     var w = ensureDay(state, now);
     if ((w.count || 0) >= (W.dailyLimit || 0)) return { ok: false, reason: 'limit' };
+    var lib = libraryOf(state);
+    if (!lib.length) return { ok: false, reason: 'no_lib' };
     w.count = (w.count || 0) + 1;
 
     var r = rng || Math.random;
-    var mainRoads = rollMainRoads(r);
     var run = {
         open: true,
         phase: 'pick',
         round: 0,
-        cards: [],
-        offer: makeOffer(mainRoads, r),
-        rerollsLeft: W.rerolls || 0,
-        mainRoads: mainRoads,
+        hand: [],
+        npcHand: [],
+        wins: 0,
+        history: [],
+        lastRound: null,
+        offers: makeLibraryOffer(lib, r),
+        libCount: lib.length,
+        npc: { name: W.npcName || '牌桌老龟', mode: 'npc' },
         result: null,
         offerAnim: 0,
         doneAnim: 0,
+        stealAnim: 0,
+        stealIdx: -1,
         t: 0,
         rng: r
     };
@@ -14039,85 +14223,125 @@ function start(state, now, rng) {
 }
 
 /**
- * 选一张牌收入牌阵：round+1，发下一轮；选满 5 张自动结算。
- * 返回 { ok, card, finished, result } 或 { ok:false, reason }
+ * 选一张牌：加入牌阵 → NPC 出这轮的第 5 张牌 → 比当前总分记胜场 → 下一轮 / 结算。
+ * 返回 { ok, card, round, finished, result } 或 { ok:false, reason }
  */
 function pick(state, run, idx, now) {
     if (!run || !run.open) return { ok: false, reason: 'closed' };
-    if (run.phase !== 'pick') return { ok: false, reason: 'done' };
-    if (idx == null || idx < 0 || idx >= run.offer.length) return { ok: false, reason: 'range' };
+    if (run.phase !== 'pick') return { ok: false, reason: 'phase' };
+    if (idx == null || idx < 0 || idx >= run.offers.length) return { ok: false, reason: 'range' };
 
-    var card = makeCard(run.offer[idx].traitId, run.offer[idx].lv);
-    run.cards.push(card);
-    run.round = run.cards.length;
+    var r = run.rng || Math.random;
+    var card = makeCard(run.offers[idx].traitId, run.offers[idx].lv);
+    run.hand.push(card);
     run.offerAnim = 0;
 
-    if (run.round >= (W.picks || 5)) {
-        run.phase = 'done';
-        run.offer = [];
-        run.doneAnim = 0;
-        run.result = settle(state, run, now);
-        return { ok: true, card: card, finished: true, result: run.result };
+    var roundIdx = run.hand.length - 1;
+    var npcCard = npcChoose(run, roundIdx, r);
+    run.npcHand.push(npcCard);
+
+    var evP = evaluate(run.hand);
+    var evN = evaluate(run.npcHand);
+    var winRound = evP.score > evN.score;
+    if (winRound) run.wins = (run.wins || 0) + 1;
+
+    var roundInfo = {
+        round: roundIdx + 1,
+        pCard: card,
+        nCard: npcCard,
+        pScore: evP.score,
+        nScore: evN.score,
+        pPattern: evP.pattern.name,
+        nPattern: evN.pattern.name,
+        win: winRound
+    };
+    run.history.push(roundInfo);
+    run.lastRound = roundInfo;
+    run.round = run.hand.length;
+
+    if (run.hand.length >= (W.picks || 5)) {
+        run.offers = [];
+        run.result = finish(state, run, now, r);
+        if (run.result.win) {
+            run.phase = 'steal';
+            run.stealAnim = 0;
+        } else {
+            run.phase = 'done';
+            run.doneAnim = 0;
+        }
+        return { ok: true, card: card, round: roundInfo, finished: true, result: run.result };
     }
-    run.offer = makeOffer(run.mainRoads, run.rng || Math.random);
-    return { ok: true, card: card, finished: false, result: null };
+
+    var lib = libraryOf(state);
+    run.libCount = lib.length;
+    run.offers = makeLibraryOffer(lib, r);
+    return { ok: true, card: card, round: roundInfo, finished: false, result: null };
 }
 
-/** 换一批：用一次全局限额，重发 3 张 */
-function reroll(run) {
-    if (!run || !run.open || run.phase !== 'pick') return { ok: false, reason: 'phase' };
-    if ((run.rerollsLeft || 0) <= 0) return { ok: false, reason: 'no_reroll' };
-    run.rerollsLeft -= 1;
-    run.offer = makeOffer(run.mainRoads, run.rng || Math.random);
-    run.offerAnim = 0;
-    return { ok: true, offer: run.offer };
-}
-
-/**
- * 结算：算分 → 定档 → 发奖 → 写 state.word 最佳纪录。
- * 只能结一次（run.result 已有就直接返回）。
- */
-function settle(state, run, now) {
+/** 结算：比最终分、发鱼苗、写 state.word 纪录（只能结一次） */
+function finish(state, run, now, rng) {
     if (run.result) return run.result;
-
-    var ev = evaluate(run.cards);
-    var tier = tierOf(ev.score);
-    var coins = tier.coins || 0;
-    var bait = tier.bait || 0;
-    var oyster = tier.oyster || 0;
-
-    wallet.add(state, 'fish', coins, 'word:' + tier.key);
-    if (!state.bag) state.bag = { bait: 0, oyster: 0, pearl: 0 };
-    state.bag.bait = (state.bag.bait || 0) + bait;
-    state.bag.oyster = (state.bag.oyster || 0) + oyster;
-
+    var evP = evaluate(run.hand);
+    var evN = evaluate(run.npcHand);
+    var win = evP.score > evN.score;
+    var wins = run.wins || 0;
+    var rarity = rarityForWins(wins);
     var w = ensureDay(state, now);
+
+    var reward = makeRewardFry(state, run.npcHand, wins, rng || run.rng || Math.random);
+
     w.total = (w.total || 0) + 1;
-    var isBest = ev.score > (w.best || 0);
+    if (win) w.wins = (w.wins || 0) + 1;
+    w.fries[rarity] = (w.fries[rarity] || 0) + 1;
+
+    var isBest = evP.score > (w.best || 0);
     if (isBest) {
-        w.best = ev.score;
-        var bits = [ev.pattern.name];
-        if (ev.sanCai) bits.push('三才');
-        if (ev.goldLv > 0) bits.push('金鳞');
-        if (ev.dragonCount > 0) bits.push('化龙');
-        if (ev.twinCopies > 0) bits.push('双生');
+        w.best = evP.score;
+        var bits = [evP.pattern.name];
+        if (evP.sanCai) bits.push('三才');
+        if (evP.goldLv > 0) bits.push('金鳞');
+        if (evP.dragonCount > 0) bits.push('化龙');
+        if (evP.twinCopies > 0) bits.push('双生');
         w.bestHand = bits.join(' · ');
     }
-    w.tiers = w.tiers || { bronze: 0, silver: 0, gold: 0, rainbow: 0 };
-    w.tiers[tier.key] = (w.tiers[tier.key] || 0) + 1;
 
-    var out = {
-        evaluate: ev,
-        tier: {
-            key: tier.key, name: tier.name, minScore: tier.minScore || 0,
-            coins: coins, bait: bait, oyster: oyster
-        },
-        reward: { key: tier.key, name: tier.name, coins: coins, bait: bait, oyster: oyster },
+    return {
+        evaluate: evP,
+        npcEvaluate: evN,
+        pScore: evP.score,
+        nScore: evN.score,
+        win: win,
+        wins: wins,
+        roundsTotal: run.hand.length,
+        rarity: rarity,
+        fry: reward,
         isBest: isBest,
+        stolen: null,
         settled: true
     };
-    run.result = out;
-    return out;
+}
+
+/** 胜利后从对手 5 张牌里选 1 张收入词条库；idx 传 null 表示不要 */
+function steal(state, run, idx, now) {
+    if (!run || run.phase !== 'steal') return { ok: false, reason: 'phase' };
+    if (idx == null) {
+        run.phase = 'done';
+        run.doneAnim = 0;
+        return { ok: true, card: null };
+    }
+    if (idx < 0 || idx >= run.npcHand.length) return { ok: false, reason: 'range' };
+    var card = makeCard(run.npcHand[idx].traitId, run.npcHand[idx].lv);
+    var w = ensureDay(state, now);
+    w.extras.push({ traitId: card.traitId, lv: card.lv });
+    run.stealIdx = idx;
+    if (run.result) run.result.stolen = card;
+    run.phase = 'done';
+    run.doneAnim = 0;
+    return { ok: true, card: card };
+}
+
+function skipSteal(run) {
+    return steal(null, run, null, Date.now());
 }
 
 /** 结果给分享/Toast用的一行小标题 */
@@ -14144,20 +14368,23 @@ module.exports = {
     lvLabel: lvLabel,
     cardDesc: cardDesc,
 
-    rollMainRoads: rollMainRoads,
-    rollLv: rollLv,
-    rollTraitId: rollTraitId,
-    makeOffer: makeOffer,
     makeCard: makeCard,
+    libraryOf: libraryOf,
+    makeLibraryOffer: makeLibraryOffer,
+    rollLvFrom: rollLvFrom,
+    npcChoose: npcChoose,
+    roundCfg: roundCfg,
 
     evaluate: evaluate,
-    tierOf: tierOf,
+    rarityForWins: rarityForWins,
+    makeRewardFry: makeRewardFry,
     resultTitle: resultTitle,
 
     start: start,
     pick: pick,
-    reroll: reroll,
-    settle: settle,
+    finish: finish,
+    steal: steal,
+    skipSteal: skipSteal,
 
     /* 测试 / 调试用常量出口 */
     DAILY_LIMIT: W.dailyLimit,
@@ -16304,18 +16531,23 @@ function handlePondGame(x, y, env) {
     }
 }
 
-/* ---------------- 词牌阵（1.1.0，简单版小丑牌）----------------
- * 每日 3 次免费；开局即扣次数并落盘。5 轮三选一，选满自动结算发奖。
- * 中途关闭算放弃（次数已扣，没奖励）；结算后奖励已入账，关闭/重开不影响。 */
+/* ---------------- 词牌阵 · 词条对战（1.2.0）----------------
+ * 每日 3 次免费；开局即扣次数并落盘。5 轮每轮从自己的词条库 3 选 1，
+ * NPC 同步出牌；第 5 轮结束发奖励鱼苗。赢了先抽对手一张牌收入词条库，
+ * 再进结算卡。中途关闭算放弃（次数已扣，没奖励）。 */
 
 function wordLimitText() {
     return '今日词牌阵次数用完了（每日 ' + ((cfg.word && cfg.word.dailyLimit) || 3) + ' 次，0 点重置）';
 }
 
+function wordNoLibText() {
+    return '词条库还是空的：先养几条带词条的小鱼，再来对战';
+}
+
 function openWord(env) {
     var r = wordCore.start(env.state, Date.now());
     if (!r.ok) {
-        env.session.showToast(wordLimitText());
+        env.session.showToast(r.reason === 'no_lib' ? wordNoLibText() : wordLimitText());
         return false;
     }
     env.session.word = r.run;
@@ -16334,6 +16566,8 @@ function wordTick(env, dt) {
     run.t = (run.t || 0) + dt;
     if (run.phase === 'pick') {
         run.offerAnim = Math.min(1, (run.offerAnim || 0) + dt * 3.2);
+    } else if (run.phase === 'steal') {
+        run.stealAnim = Math.min(1, (run.stealAnim || 0) + dt * 4.0);
     } else if (run.phase === 'done') {
         run.doneAnim = Math.min(1, (run.doneAnim || 0) + dt * 4.5);
     }
@@ -16347,6 +16581,21 @@ function handleWord(x, y, env) {
     /* 右上角关闭：随时可退；进行中的局视为放弃（次数不返还） */
     if (U.inRect(x, y, L.wordCloseRect())) {
         closeWord(env);
+        return;
+    }
+
+    /* 胜利抽牌阶段：点对手 5 张牌里的任意一张收入词条库，或跳过 */
+    if (run.phase === 'steal') {
+        if (U.inRect(x, y, L.wordStealSkipRect())) {
+            wordCore.skipSteal(run);
+            return;
+        }
+        for (var si = 0; si < run.npcHand.length && si < 5; si++) {
+            if (!U.inRect(x, y, L.wordStealCardRect(si))) continue;
+            var stRes = wordCore.steal(state, run, si, Date.now());
+            if (stRes && stRes.ok && env.saveNow) env.saveNow();
+            return;
+        }
         return;
     }
 
@@ -16368,20 +16617,15 @@ function handleWord(x, y, env) {
         return;
     }
 
-    /* 换一批（用一次全局限额） */
-    if (U.inRect(x, y, L.wordRerollRect())) {
-        var rr = wordCore.reroll(run);
-        if (!rr.ok && rr.reason === 'no_reroll') env.session.showToast('本局换牌已用完');
-        return;
-    }
-
-    /* 点任意一张待选牌收入牌阵；选满 5 张自动结算 */
-    for (var i = 0; i < run.offer.length; i++) {
-        if (!U.inRect(x, y, L.wordOfferRect(i))) continue;
-        var res = wordCore.pick(state, run, i, Date.now());
-        if (res && res.ok) {
-            if (res.finished && env.saveNow) env.saveNow();
-            return;
+    /* 选牌阶段：点任意一张待选词条牌（来自自己的词条库） */
+    if (run.phase === 'pick') {
+        for (var i = 0; i < run.offers.length; i++) {
+            if (!U.inRect(x, y, L.wordOfferRect(i))) continue;
+            var res = wordCore.pick(state, run, i, Date.now());
+            if (res && res.ok) {
+                if (res.finished && env.saveNow) env.saveNow();
+                return;
+            }
         }
     }
 }
@@ -20562,13 +20806,14 @@ module.exports = {
 
   defs["render/word.js"] = function (module, exports, require) {
 /* ============================================================
- * render/word.js · 词牌阵浮层（1.1.0，简单版小丑牌）
+ * render/word.js · 词牌阵 · 词条对战浮层（1.2.0）
  *
- * 暖阳手绘风：整屏手绘木桌背景（bg_wordtable，没有图则回退暖色渐变），
- * 上方 5 个牌阵槽 + 当前牌型/预估分条 + 3 张可选的词条牌 + 牌型小抄 + 底部换牌。
- * 选满 5 张后盖结算卡：5 张牌、总分、筹码/牌型/词条/奖励拆解、再来一局/回鱼塘。
+ * 暖阳手绘风：整屏手绘木桌背景（bg_wordtable，没有图则回退暖色渐变）。
+ * 上方：我方 / 对手总分条 + 胜场圆点；对手词库 5 张小牌；我方牌阵 5 个槽；
+ *       当前牌型 / 预估分条；3 张来自自己词条库的待选牌；底部词条库说明。
+ * 5 轮后：赢了先弹「抽对手一张词条」浮层 → 结算卡（比分、牌阵、奖励鱼苗）。
  *
- * 只读 session.word 画图，逻辑/结算都在 core/word.js 与 ui/touch.js。
+ * 只读 session.word 画图，逻辑 / 结算都在 core/word.js 与 ui/touch.js。
  * ============================================================ */
 
 var C = require('./canvas.js');
@@ -20578,13 +20823,15 @@ var TT = Th.T;
 var L = require('../ui/layout.js');
 var cfg = require('../config/index.js');
 var wordCore = require('../core/word.js');
+var fishLib = require('../core/fish.js');
 var sprite = require('./sprite.js');
+var art = require('./fishart.js');
 
 var W = C.W;
 var H = C.H;
 var WC = cfg.word;
 
-/* 各「路」的暖调配色（与鱼苗页/手绘背景同一套奶油 + 蜂蜜黄 + 嫩绿） */
+/* 各「路」的暖调配色（与鱼苗页 / 手绘背景同一套奶油 + 蜂蜜黄 + 嫩绿） */
 var ROAD_PAL = {
     wealth: { top: '#ffe9ac', bottom: '#f4bd5f', deep: '#b9791f', ink: '#9a6412' },
     grow: { top: '#e3f2c8', bottom: '#b2d88b', deep: '#4a7a30', ink: '#44702c' },
@@ -20595,18 +20842,6 @@ var ROAD_PAL = {
 
 /* 等级文字色（比 cfg.traits.lvColor 深一点，奶油底上更清楚） */
 var LV_TXT = ['#7a746a', '#4d8a5b', '#3d7fa8', '#7d55a8', '#a8791a'];
-
-var TIER_PAL = {
-    rainbow: { top: '#ffd1e8', bottom: '#ffb35c', deep: 'rgba(160,60,120,0.26)', ink: '#a24a7a', text: '#c0508a' },
-    gold: { top: '#ffe38a', bottom: '#ffb02e', deep: 'rgba(162,102,26,0.30)', ink: '#a2661a', text: '#c07f2a' },
-    silver: { top: '#eef2f6', bottom: '#b9c5d1', deep: 'rgba(107,120,134,0.25)', ink: '#5f6f80', text: '#5f6f80' },
-    bronze: { top: '#f6c79a', bottom: '#d38a4e', deep: 'rgba(138,79,34,0.28)', ink: '#8a4f22', text: '#9a5a1f' }
-};
-
-var HELP_ITEMS = [
-    '五连 ×6', '四条 ×4.5', '同花 ×3.8', '葫芦 ×3.2', '三条 ×2.4',
-    '五色 ×2.2', '两对 ×1.8', '对子 ×1.4', '三才 ×1.5', '龙鳞 百搭'
-];
 
 /* ---------------- 基础工具 ---------------- */
 
@@ -20681,6 +20916,12 @@ function roadGlyph(card) {
     return road ? road.glyph : '？';
 }
 
+function miniPattern(ev) {
+    if (!ev) return '';
+    var s = ev.pattern.name + ' ×' + fmtMult(ev.pattern.mult);
+    return s;
+}
+
 /* ---------------- 背景 / 头部 ---------------- */
 
 function drawFallbackBg(ctx, t) {
@@ -20690,7 +20931,6 @@ function drawFallbackBg(ctx, t) {
     U.stop(g, 1, '#ecd0a2');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    /* 几个柔和的木纹圆环与草叶点，别让回退画面太空 */
     ctx.save();
     ctx.globalAlpha = 0.22;
     ctx.strokeStyle = '#c99a5c';
@@ -20707,7 +20947,6 @@ function drawBackground(ctx, t) {
     if (!sprite.drawCover(ctx, 'bg_wordtable', 0, 0, W, H)) {
         drawFallbackBg(ctx, t);
     }
-    /* 很淡的一层暖白，保证小字压在木纹上也够清楚 */
     ctx.save();
     ctx.fillStyle = 'rgba(255,249,235,0.16)';
     ctx.fillRect(0, 0, W, H);
@@ -20726,76 +20965,154 @@ function drawCloseBtn(ctx) {
 function drawHeader(ctx, state, run) {
     var hasEmblem = sprite.drawFit(ctx, 'bg_wordemblem', 10, L.WD_TOP - 1, 42, 42);
     var tx = hasEmblem ? 58 : 20;
-    softOutlined(ctx, '词牌阵', tx, L.WD_TOP + 14, 20, TT.text, 'left', 3.2);
+    softOutlined(ctx, '词牌阵 · 词条对战', tx, L.WD_TOP + 13, 19, TT.text, 'left', 3.2);
 
     var left = wordCore.attemptsLeft(state, Date.now());
     var limit = WC.dailyLimit || 3;
-    var sub = run.phase === 'done'
-        ? '本局已结算 · 今日剩余 ' + left + '/' + limit
-        : '第 ' + Math.min(WC.picks || 5, run.round + 1) + '/' + (WC.picks || 5) + ' 轮 · 今日剩余 ' + left + '/' + limit;
+    var sub;
+    if (run.phase === 'done') sub = '本局已结算 · 今日剩余 ' + left + '/' + limit;
+    else if (run.phase === 'steal') sub = '5 轮结束 · 胜利抽牌中';
+    else sub = '第 ' + Math.min(WC.picks || 5, run.round + 1) + '/' + (WC.picks || 5) + ' 轮 · 今日剩余 ' + left + '/' + limit;
     softOutlined(ctx, sub, tx + 1, L.WD_TOP + 34, 10.5, TT.textSoft, 'left', 2.2);
 
     drawCloseBtn(ctx);
 }
 
-/* ---------------- 词条牌 ---------------- */
+/* ---------------- 总分条 ---------------- */
 
-/** 路徽：奶油圆底 + 路的单字 */
-function drawRoadBadge(ctx, cx, cy, rad, card) {
-    var pal = roadPal(card);
+function drawWinDot(ctx, cx, cy, state, t, idx) {
+    /* state: 'win' | 'lose' | 'todo' */
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    var g = ctx.createLinearGradient(0, cy - rad, 0, cy + rad);
-    U.stop(g, 0, '#fffdf6');
-    U.stop(g, 1, pal.top);
-    ctx.fillStyle = g;
-    ctx.fill();
-    ctx.strokeStyle = TT.ink;
-    ctx.lineWidth = Math.max(1.9, rad * 0.16);
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    font(ctx, Math.round(rad * 1.06), '800');
-    ctx.fillStyle = pal.ink;
-    ctx.fillText(roadGlyph(card), cx, cy + 1);
+    ctx.arc(cx, cy, 4.6, 0, Math.PI * 2);
+    if (state === 'win') {
+        ctx.fillStyle = '#f0b03a';
+        ctx.fill();
+        ctx.strokeStyle = TT.ink;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx - 1.2, cy - 1.2, 1.3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fill();
+    } else if (state === 'lose') {
+        ctx.fillStyle = TT.inkSoft;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(90,59,49,0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+    } else {
+        ctx.fillStyle = 'rgba(255,253,246,0.55)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(90,59,49,0.32)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+    }
     ctx.restore();
 }
 
-/** 牌面顶部色带（按圆角裁剪，不压到描边） */
-function drawCardBand(ctx, r, card, bandH, rad) {
+function drawScoreboard(ctx, state, run, t) {
+    var r = L.wordScoreRect();
+    var cx = r.x + r.w / 2;
+    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: 'rgba(255,252,244,0.95)', bottom: 'rgba(250,235,206,0.95)',
+        deep: 'rgba(120,70,40,0.16)', r: 16, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
+    });
+
+    var evP = run.hand.length ? wordCore.evaluate(run.hand) : null;
+    var evN = run.npcHand.length ? wordCore.evaluate(run.npcHand) : null;
+    var pScore = evP ? evP.score : 0;
+    var nScore = evN ? evN.score : 0;
+
+    /* 左：我方 */
+    text(ctx, '我方', r.x + 14, r.y + 15, 10, TT.textSoft, 'left', '700');
+    text(ctx, fmtNum(pScore), r.x + 14, r.y + 37, 20, TT.text, 'left', '800', r.w / 2 - 35);
+    /* 右：对手 */
+    var npcName = (run.npc && run.npc.name) || '对手';
+    text(ctx, '对手 · ' + npcName, r.x + r.w - 14, r.y + 15, 10, TT.textSoft, 'right', '700', r.w / 2 - 35);
+    text(ctx, fmtNum(nScore), r.x + r.w - 14, r.y + 37, 20, TT.coral, 'right', '800', r.w / 2 - 35);
+
+    /* 中：轮次 + 胜场圆点 */
+    var roundNo = Math.min(WC.picks || 5, run.hand.length);
+    var midTop = run.phase === 'pick'
+        ? '第 ' + (run.round + 1) + '/' + (WC.picks || 5) + ' 轮 · 胜场 ' + (run.wins || 0)
+        : (run.phase === 'steal' ? '5 轮结束 · 胜场 ' + (run.wins || 0) : '对局结束 · 胜场 ' + (run.wins || 0));
+    text(ctx, midTop, cx, r.y + 15, 10, TT.textSoft, 'center', '700', r.w * 0.44);
+
+    var hist = run.history || [];
+    var dotGap = 13;
+    var startX = cx - dotGap * 2;
+    for (var i = 0; i < 5; i++) {
+        var st = i < hist.length ? (hist[i].win ? 'win' : 'lose') : 'todo';
+        drawWinDot(ctx, startX + i * dotGap, r.y + 38, st, t, i);
+    }
+}
+
+/* ---------------- 小牌 / 迷你牌 ---------------- */
+
+/** 紧凑小牌（对手词库 / 结算双排用）：44x54 左右 */
+function drawTinyCard(ctx, r, card, t, idx, opt) {
+    opt = opt || {};
     var pal = roadPal(card);
+    var lv = card.lv;
+    var rad = Math.max(8, Math.round(r.h * 0.16));
+    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: '#fffdf7', bottom: '#fbeed6', deep: TT.cardDeep,
+        r: rad, depth: 2, ink: TT.ink, lw: 2, gloss: false
+    });
+
+    var bandH = Math.round(r.h * 0.42);
     ctx.save();
-    Th.rr(ctx, r.x + 1.6, r.y + 1.6, r.w - 3.2, bandH, Math.max(0, rad - 1.6));
+    Th.rr(ctx, r.x + 1.4, r.y + 1.4, r.w - 2.8, bandH, Math.max(0, rad - 1.4));
     ctx.clip();
     var g = ctx.createLinearGradient(0, r.y, 0, r.y + bandH);
     U.stop(g, 0, pal.top);
     U.stop(g, 1, pal.bottom);
     ctx.fillStyle = g;
     ctx.fillRect(r.x, r.y, r.w, bandH);
-    /* 右上角一抹柔光 + 两颗小泡泡 */
-    ctx.beginPath();
-    ctx.arc(r.x + r.w - 6, r.y + 4, 22, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.20)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(r.x + 17, r.y + bandH - 14, 3, 0, Math.PI * 2);
-    ctx.arc(r.x + 26, r.y + bandH - 22, 1.8, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.fill();
     ctx.restore();
-    /* 重新描一遍卡片外框，保证色带边缘干净 */
     ctx.save();
     Th.rr(ctx, r.x, r.y, r.w, r.h, rad);
     ctx.strokeStyle = TT.ink;
-    ctx.lineWidth = TT.lineLw;
+    ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
+
+    var cx = r.x + r.w / 2;
+    /* 路字 */
+    var gr = Math.min(8.5, r.w * 0.19);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, r.y + bandH * 0.5, gr, 0, Math.PI * 2);
+    ctx.fillStyle = '#fffdf6';
+    ctx.fill();
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, roadGlyph(card), cx, r.y + bandH * 0.5 + 0.5, Math.max(8.5, gr * 1.15), pal.ink, 'center', '800');
+
+    /* 词条名 */
+    text(ctx, wordCore.traitName(card.traitId), cx, r.y + r.h * 0.66, Math.max(9, Math.min(11, r.w * 0.23)),
+        TT.text, 'center', '800', r.w - 5);
+
+    /* 等级 */
+    var lvCol = (cfg.traits.lvColor && cfg.traits.lvColor[lv - 1]) || '#8a8f9c';
+    text(ctx, wordCore.lvLabel(lv), cx, r.y + r.h - 8.5, 8.5, LV_TXT[lv - 1] || lvCol, 'center', '800');
+
+    if (opt.highlight) {
+        var pulse = 0.55 + 0.45 * Math.sin((t || 0) * 4.2);
+        ctx.save();
+        ctx.globalAlpha = 0.35 + 0.35 * pulse;
+        Th.rr(ctx, r.x - 1.5, r.y - 1.5, r.w + 3, r.h + 3, rad + 2);
+        ctx.strokeStyle = '#f0a63a';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.restore();
+    }
 }
 
-/** 牌阵槽里的小牌 */
+/** 牌阵槽里的小牌（玩家 5 槽） */
 function drawMiniCard(ctx, r, card, t, idx) {
     var pal = roadPal(card);
     var lv = card.lv;
@@ -20806,22 +21123,49 @@ function drawMiniCard(ctx, r, card, t, idx) {
     });
 
     var bandH = Math.round(r.h * 0.40);
-    drawCardBand(ctx, r, card, bandH, rad);
+    ctx.save();
+    Th.rr(ctx, r.x + 1.4, r.y + 1.4, r.w - 2.8, bandH, Math.max(0, rad - 1.4));
+    ctx.clip();
+    var g = ctx.createLinearGradient(0, r.y, 0, r.y + bandH);
+    U.stop(g, 0, pal.top);
+    U.stop(g, 1, pal.bottom);
+    ctx.fillStyle = g;
+    ctx.fillRect(r.x, r.y, r.w, bandH);
+    ctx.restore();
+    ctx.save();
+    Th.rr(ctx, r.x, r.y, r.w, r.h, rad);
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.restore();
 
     /* 路徽 */
     var cx = r.x + r.w / 2;
     var gy = r.y + r.h * 0.20;
-    drawRoadBadge(ctx, cx, gy, Math.max(8.5, r.h * 0.115), card);
+    var gr = Math.max(8.5, r.h * 0.115);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, gy, gr, 0, Math.PI * 2);
+    var gg = ctx.createLinearGradient(0, gy - gr, 0, gy + gr);
+    U.stop(gg, 0, '#fffdf6');
+    U.stop(gg, 1, pal.top);
+    ctx.fillStyle = gg;
+    ctx.fill();
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = Math.max(1.7, gr * 0.16);
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, roadGlyph(card), cx, gy + 0.5, Math.round(gr * 1.08), pal.ink, 'center', '800');
 
     /* 词条名 */
-    var nameY = r.y + r.h * 0.56;
-    text(ctx, wordCore.traitName(card.traitId), cx, nameY, Math.max(11, Math.min(13.5, r.w * 0.19)),
-        TT.text, 'center', '800', r.w - 8);
+    var nameY = r.y + r.h * 0.57;
+    text(ctx, wordCore.traitName(card.traitId), cx, nameY, Math.max(10.5, Math.min(12.5, r.w * 0.18)),
+        TT.text, 'center', '800', r.w - 6);
 
     /* 等级小胶囊 */
-    var capW = Math.min(r.w - 8, 38);
-    var capH = 16;
-    var capY = r.y + r.h - capH - Math.max(5, Math.round(r.h * 0.07));
+    var capW = Math.min(r.w - 8, 34);
+    var capH = 15;
+    var capY = r.y + r.h - capH - Math.max(4, Math.round(r.h * 0.06));
     var lvBg = (cfg.traits.lvBg && cfg.traits.lvBg[lv - 1]) || 'rgba(120,100,88,0.14)';
     var lvCol = (cfg.traits.lvColor && cfg.traits.lvColor[lv - 1]) || '#8a8f9c';
     ctx.save();
@@ -20831,17 +21175,145 @@ function drawMiniCard(ctx, r, card, t, idx) {
     ctx.fillStyle = lvBg;
     ctx.fill();
     ctx.strokeStyle = lvCol;
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
     ctx.restore();
-    text(ctx, wordCore.lvLabel(lv) + ' 级', cx, capY + capH / 2, 9.5, LV_TXT[lv - 1] || TT.text, 'center', '800');
+    text(ctx, wordCore.lvLabel(lv) + '级', cx, capY + capH / 2, 8.5, LV_TXT[lv - 1] || TT.text, 'center', '800');
 }
 
-/** 待选的词条大牌 */
+/* ---------------- 对手词库行 ---------------- */
+
+function drawNpcRow(ctx, state, run, t) {
+    var ly = L.WD_NPC_LABEL_Y;
+    text(ctx, '对手词库', 16, ly + 7, 10.5, TT.textSoft, 'left', '800');
+    var rc = wordCore.roundCfg(run.phase === 'pick' ? run.round : 4);
+    var tag = rc && rc.tag ? '难度 · ' + rc.tag : '';
+    var cnt = (run.npcHand || []).length;
+    text(ctx, tag + ' · 已出 ' + cnt + '/5', W - 16, ly + 7, 10, TT.textSoft, 'right', '700');
+
+    for (var i = 0; i < 5; i++) {
+        var r = L.wordNpcCardRect(i);
+        var card = run.npcHand[i];
+        if (card) {
+            var isLast = run.lastRound && i === run.npcHand.length - 1 && run.phase === 'pick' && (run.t || 0) < 1.2;
+            drawTinyCard(ctx, r, card, t, i, { highlight: isLast });
+            continue;
+        }
+        ctx.save();
+        Th.rr(ctx, r.x, r.y, r.w, r.h, 9);
+        ctx.fillStyle = 'rgba(255,250,236,0.28)';
+        ctx.fill();
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = TT.inkSoft;
+        ctx.stroke();
+        ctx.restore();
+        text(ctx, '?', r.x + r.w / 2, r.y + r.h / 2, 13, TT.inkSoft, 'center', '800');
+    }
+}
+
+/* ---------------- 我方牌阵槽 ---------------- */
+
+function drawSlots(ctx, run, t) {
+    for (var i = 0; i < (WC.picks || 5); i++) {
+        var r = L.wordSlotRect(i);
+        var card = run.hand[i];
+        if (card) {
+            var isLast = run.lastRound && run.phase === 'pick' && i === run.hand.length - 1 && (run.t || 0) < 1.0;
+            if (isLast) {
+                ctx.save();
+                var pulse = 0.5 + 0.5 * Math.sin((t || 0) * 4.2);
+                ctx.globalAlpha = 0.30 + 0.35 * pulse;
+                Th.rr(ctx, r.x - 1.5, r.y - 1.5, r.w + 3, r.h + 3, Math.max(10, Math.round(r.h * 0.13)) + 2);
+                ctx.strokeStyle = '#f0a63a';
+                ctx.lineWidth = 2.4;
+                ctx.stroke();
+                ctx.restore();
+            }
+            drawMiniCard(ctx, r, card, t, i);
+            continue;
+        }
+        var isNext = run.phase === 'pick' && i === run.hand.length;
+        ctx.save();
+        Th.rr(ctx, r.x, r.y, r.w, r.h, Math.max(10, Math.round(r.h * 0.13)));
+        ctx.fillStyle = isNext ? 'rgba(255,250,236,0.42)' : 'rgba(255,250,236,0.22)';
+        ctx.fill();
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = isNext ? 2.2 : 1.5;
+        var pulse2 = 0.65 + 0.25 * Math.sin((t || 0) * 4.2);
+        ctx.strokeStyle = isNext ? 'rgba(224,162,60,' + pulse2.toFixed(2) + ')' : TT.inkSoft;
+        ctx.stroke();
+        ctx.restore();
+        var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+        if (isNext) {
+            ctx.save();
+            ctx.globalAlpha = 0.55 + 0.25 * Math.sin((t || 0) * 4.2);
+            ctx.beginPath();
+            ctx.arc(cx, cy, Math.min(13, r.w * 0.21), 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(224,162,60,0.26)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(160,110,40,0.65)';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.restore();
+            text(ctx, '+', cx, cy + 0.5, 17, TT.goldDeep, 'center', '800');
+        } else {
+            text(ctx, String(i + 1), cx, cy, 11, TT.inkSoft, 'center', '800');
+        }
+    }
+}
+
+/* ---------------- 当前牌型条 / 待选牌 ---------------- */
+
+function comboSub(run, preview) {
+    if (!preview) {
+        return '每轮 3 选 1 · 当前牌阵总分实时和对手比较';
+    }
+    var parts = [];
+    if (preview.goldLv > 0) parts.push('金鳞 +' + Math.round((preview.goldMult - 1) * 100) + '%');
+    if (preview.sanCai) parts.push('三才 ×' + preview.sanCaiMult);
+    if (preview.dragonCount > 0) parts.push('化龙 ×' + preview.dragonMult);
+    if (preview.twinCopies > 0) parts.push('双生 +' + preview.twinCopies + ' 张');
+    if (!parts.length) return '筹码 ' + preview.chips + ' · 倍率 ×' + fmtMult(preview.mult);
+    return parts.join(' · ');
+}
+
+function drawCombo(ctx, state, run, t) {
+    var r = L.wordComboRect();
+    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
+        top: 'rgba(255,251,240,0.94)', bottom: 'rgba(250,235,206,0.94)',
+        deep: 'rgba(120,70,40,0.16)', r: 16, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
+    });
+
+    var evP = run.hand.length ? wordCore.evaluate(run.hand) : null;
+    var evN = run.npcHand.length ? wordCore.evaluate(run.npcHand) : null;
+
+    if (run.phase !== 'pick') {
+        text(ctx, '五轮已结束 · 最终分 我方 ' + fmtNum(evP ? evP.score : 0) +
+            ' : 对手 ' + fmtNum(evN ? evN.score : 0),
+            r.x + 14, r.y + r.h / 2, 12, TT.text, 'left', '800', r.w - 28);
+        return;
+    }
+
+    if (evP) {
+        text(ctx, '牌型 ' + evP.pattern.name + ' ×' + fmtMult(evP.pattern.mult),
+            r.x + 14, r.y + 14, 13, TT.text, 'left', '800', r.w * 0.58);
+        text(ctx, '当前 ' + fmtNum(evP.score) + ' 分',
+            r.x + r.w - 14, r.y + 14, 12.5, TT.goldDeep, 'right', '800');
+        text(ctx, comboSub(run, evP), r.x + 14, r.y + 30, 10, TT.textSoft, 'left', '600', r.w * 0.62);
+        text(ctx, '对手 ' + fmtNum(evN ? evN.score : 0) + ' 分', r.x + r.w - 14, r.y + 30, 10, TT.coral, 'right', '700');
+    } else {
+        text(ctx, '五轮对战 · 比最终总分', r.x + 14, r.y + 14, 13, TT.text, 'left', '800', r.w - 28);
+        text(ctx, comboSub(run, null), r.x + 14, r.y + 30, 10, TT.textSoft, 'left', '600', r.w - 28);
+    }
+}
+
+/** 待选的词条大牌（来自自己的词条库） */
 function drawOfferCard(ctx, r, card, idx, t) {
     var lv = card.lv;
     var cx = r.x + r.w / 2;
     var rad = 16;
+    var pal = roadPal(card);
 
     Th.jelly(ctx, r.x, r.y, r.w, r.h, {
         top: '#fffdf8', bottom: '#fbeed5', deep: TT.cardDeep,
@@ -20849,11 +21321,42 @@ function drawOfferCard(ctx, r, card, idx, t) {
     });
 
     var bandH = Math.round(r.h * 0.335);
-    drawCardBand(ctx, r, card, bandH, rad);
+    ctx.save();
+    Th.rr(ctx, r.x + 1.6, r.y + 1.6, r.w - 3.2, bandH, Math.max(0, rad - 1.6));
+    ctx.clip();
+    var g = ctx.createLinearGradient(0, r.y, 0, r.y + bandH);
+    U.stop(g, 0, pal.top);
+    U.stop(g, 1, pal.bottom);
+    ctx.fillStyle = g;
+    ctx.fillRect(r.x, r.y, r.w, bandH);
+    ctx.beginPath();
+    ctx.arc(r.x + r.w - 6, r.y + 4, 22, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.20)';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    Th.rr(ctx, r.x, r.y, r.w, r.h, rad);
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = TT.lineLw;
+    ctx.stroke();
+    ctx.restore();
 
     /* 路徽 */
     var badgeR = Math.min(16, r.w * 0.145);
-    drawRoadBadge(ctx, cx, r.y + r.h * 0.095, badgeR, card);
+    var by = r.y + r.h * 0.095;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, by, badgeR, 0, Math.PI * 2);
+    var gg = ctx.createLinearGradient(0, by - badgeR, 0, by + badgeR);
+    U.stop(gg, 0, '#fffdf6');
+    U.stop(gg, 1, pal.top);
+    ctx.fillStyle = gg;
+    ctx.fill();
+    ctx.strokeStyle = TT.ink;
+    ctx.lineWidth = Math.max(1.9, badgeR * 0.16);
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, roadGlyph(card), cx, by + 0.5, Math.round(badgeR * 1.06), pal.ink, 'center', '800');
 
     /* 词条名 */
     var nameY = r.y + bandH - 14;
@@ -20903,7 +21406,7 @@ function drawOfferCard(ctx, r, card, idx, t) {
     /* 牌底：等级筹码 */
     text(ctx, '等级筹码 +' + (lv * (WC.levelChip || 20)), cx, r.y + r.h - 19, 10, TT.textSoft, 'center', '700');
 
-    /* 轻微的呼吸高光：轻轻提示可以点 */
+    /* 呼吸高光 */
     var glow = 0.5 + 0.5 * Math.sin((t || 0) * 2.2 + idx * 1.3);
     ctx.save();
     ctx.globalAlpha = 0.10 + 0.06 * glow;
@@ -20914,167 +21417,113 @@ function drawOfferCard(ctx, r, card, idx, t) {
     ctx.restore();
 }
 
-/* ---------------- 选牌阶段 ---------------- */
-
-function drawSlots(ctx, run, t) {
-    for (var i = 0; i < (WC.picks || 5); i++) {
-        var r = L.wordSlotRect(i);
-        var card = run.cards[i];
-        if (card) {
-            drawMiniCard(ctx, r, card, t, i);
-            continue;
-        }
-        var isNext = run.phase === 'pick' && i === run.cards.length;
-        ctx.save();
-        Th.rr(ctx, r.x, r.y, r.w, r.h, Math.max(10, Math.round(r.h * 0.13)));
-        ctx.fillStyle = isNext ? 'rgba(255,250,236,0.42)' : 'rgba(255,250,236,0.22)';
-        ctx.fill();
-        ctx.setLineDash([5, 4]);
-        ctx.lineWidth = isNext ? 2.2 : 1.5;
-        var pulse = 0.65 + 0.25 * Math.sin((t || 0) * 4.2);
-        ctx.strokeStyle = isNext ? 'rgba(224,162,60,' + pulse.toFixed(2) + ')' : TT.inkSoft;
-        ctx.stroke();
-        ctx.restore();
-        var cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-        if (isNext) {
-            ctx.save();
-            ctx.globalAlpha = 0.55 + 0.25 * Math.sin((t || 0) * 4.2);
-            ctx.beginPath();
-            ctx.arc(cx, cy, Math.min(14, r.w * 0.22), 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(224,162,60,0.26)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(160,110,40,0.65)';
-            ctx.lineWidth = 1.6;
-            ctx.stroke();
-            ctx.restore();
-            text(ctx, '+', cx, cy + 0.5, 18, TT.goldDeep, 'center', '800');
-        } else {
-            text(ctx, String(i + 1), cx, cy, 11, TT.inkSoft, 'center', '800');
-        }
-    }
-}
-
-/** 当前牌型条的副文案 */
-function comboSub(run, preview) {
-    if (!preview) {
-        var names = (run.mainRoads || []).map(function (id) {
-            var r = wordCore.findRoad(id);
-            return r ? r.name : id;
-        });
-        return '本局主路：' + names.join(' · ') + '（对应词条出现率翻倍）';
-    }
-    var parts = [];
-    if (preview.goldLv > 0) parts.push('金鳞 +' + Math.round((preview.goldMult - 1) * 100) + '%');
-    if (preview.sanCai) parts.push('三才 ×' + preview.sanCaiMult);
-    if (preview.dragonCount > 0) parts.push('化龙 ×' + preview.dragonMult);
-    if (preview.twinCopies > 0) parts.push('双生 +' + preview.twinCopies + ' 张');
-    if (!parts.length) {
-        return '筹码 ' + preview.chips + ' · 倍率 ×' + fmtMult(preview.mult);
-    }
-    return parts.join(' · ');
-}
-
-function drawCombo(ctx, state, run, t) {
-    var r = L.wordComboRect();
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: 'rgba(255,251,240,0.94)', bottom: 'rgba(250,235,206,0.94)',
-        deep: 'rgba(120,70,40,0.16)', r: 16, depth: 2, ink: TT.inkSoft, lw: 2, gloss: false
-    });
-    if (run.phase === 'done') {
-        text(ctx, '五张牌已收入牌阵', r.x + 14, r.y + r.h / 2, 12, TT.textSoft, 'left', '700', r.w - 28);
-        return;
-    }
-    var preview = run.cards.length ? wordCore.evaluate(run.cards) : null;
-    if (preview) {
-        text(ctx, '牌型 ' + preview.pattern.name + ' ×' + fmtMult(preview.pattern.mult),
-            r.x + 14, r.y + 14, 13.5, TT.text, 'left', '800', r.w * 0.60);
-        text(ctx, '预估 ' + fmtNum(preview.score) + ' 分',
-            r.x + r.w - 14, r.y + 14, 13, TT.goldDeep, 'right', '800');
-    } else {
-        text(ctx, '五轮选牌 · 凑成牌型拿高分', r.x + 14, r.y + 14, 13, TT.text, 'left', '800', r.w - 28);
-    }
-    text(ctx, comboSub(run, preview), r.x + 14, r.y + 31, 10, TT.textSoft, 'left', '600', r.w - 28);
-}
-
-function drawHelp(ctx) {
-    var r = L.wordHelpRect();
-    Th.jelly(ctx, r.x, r.y, r.w, r.h, {
-        top: 'rgba(255,252,244,0.72)', bottom: 'rgba(250,238,214,0.72)',
-        deep: 'rgba(120,70,40,0.12)', r: 14, depth: 2, ink: TT.inkSoft, lw: 1.8, gloss: false
-    });
-    font(ctx, 9.5, '700');
-    var padX = 10, gap = 5, pillH = 18, rowH = 22;
-    var maxW = r.w - padX * 2;
-    var rows = [], cur = [], curW = 0;
-    for (var i = 0; i < HELP_ITEMS.length; i++) {
-        var tw = ctx.measureText(HELP_ITEMS[i]).width + 12;
-        if (cur.length && curW + gap + tw > maxW) {
-            rows.push({ items: cur, width: curW });
-            cur = [];
-            curW = 0;
-        }
-        cur.push({ txt: HELP_ITEMS[i], w: tw });
-        curW += (cur.length > 1 ? gap : 0) + tw;
-    }
-    if (cur.length) rows.push({ items: cur, width: curW });
-
-    var totalH = rows.length * pillH + (rows.length - 1) * (rowH - pillH);
-    var y0 = r.y + (r.h - totalH) / 2;
-    for (var ri = 0; ri < rows.length; ri++) {
-        var row = rows[ri];
-        var x = r.x + (r.w - row.width) / 2;
-        var y = y0 + ri * rowH;
-        for (var k = 0; k < row.items.length; k++) {
-            var it = row.items[k];
-            ctx.save();
-            Th.rr(ctx, x, y, it.w, pillH, pillH / 2);
-            ctx.fillStyle = 'rgba(255,253,246,0.86)';
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(160,120,70,0.34)';
-            ctx.lineWidth = 1;
-            ctx.stroke();
-            ctx.restore();
-            text(ctx, it.txt, x + it.w / 2, y + pillH / 2, 9.5, TT.text, 'center', '700');
-            x += it.w + gap;
-        }
-    }
-}
-
-function drawFooter(ctx, state, run, t) {
-    var rr = L.wordRerollRect();
-    var left = run.rerollsLeft || 0;
-    var on = left > 0;
-    Th.button(ctx, rr, on ? '换一批' : '换牌已用完', on ? '本局剩余 ' + left + ' 次' : '每局只能换 1 次', {
-        pal: on ? 'green' : 'grey', enabled: on, r: 14, depth: 3, size: 15, subSize: 9.5
-    });
-
+function drawFooter(ctx, state, run) {
     var tr = L.wordFootTipRect();
     Th.jelly(ctx, tr.x, tr.y, tr.w, tr.h, {
-        top: 'rgba(255,251,240,0.86)', bottom: 'rgba(250,236,208,0.86)',
+        top: 'rgba(255,251,240,0.90)', bottom: 'rgba(250,236,208,0.90)',
         deep: 'rgba(120,70,40,0.14)', r: 14, depth: 2, ink: TT.inkSoft, lw: 1.8, gloss: false
     });
-    text(ctx, '选满 5 张自动开牌', tr.x + 12, tr.y + 15, 12, TT.text, 'left', '800', tr.w - 22);
-    text(ctx, '点牌即收入牌阵 · 不可更换', tr.x + 12, tr.y + 31, 9.5, TT.textSoft, 'left', '600', tr.w - 22);
+    var libN = run.libCount || 0;
+    text(ctx, '你的词条库 ' + libN + ' 张 · 来自已养小鱼的词条', tr.x + 12, tr.y + 14, 11.5, TT.text, 'left', '800', tr.w - 22);
+    text(ctx, '每轮 3 选 1 · 赢了抽对手 1 张 · 奖励鱼苗按胜场定稀有度', tr.x + 12, tr.y + 30, 9.5, TT.textSoft, 'left', '600', tr.w - 22);
+}
+
+function drawGapHelp(ctx, run) {
+    var bottom = L.WD_CARD_Y + L.WD_CARD_H;
+    var gap = L.WD_FOOT_Y - bottom;
+    if (gap < 96) return;
+    var midY = (bottom + L.WD_FOOT_Y) / 2;
+    ctx.save();
+    ctx.globalAlpha = 0.20;
+    sprite.drawFit(ctx, 'bg_wordemblem', W / 2 - 46, midY - 78, 92, 92);
+    ctx.restore();
+    softOutlined(ctx, '每轮比当前牌阵总分 · 5 轮后比最终总分', W / 2, midY + 28, 11, TT.textSoft, 'center', 2.4);
+    softOutlined(ctx, '胜场 0-2 得 R 鱼苗 · 3-4 得 SR · 5 胜得 SSR', W / 2, midY + 46, 11, TT.textSoft, 'center', 2.4);
+}
+
+/* ---------------- 胜利抽牌浮层 ---------------- */
+
+function drawSteal(ctx, state, run, t) {
+    var c = L.wordStealCardBoxRect();
+    var cx = c.x + c.w / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(58,36,22,0.52)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    var p = clamp01((run.stealAnim || 0) / 0.24);
+    var e = easeOutCubic(p);
+    ctx.save();
+    ctx.globalAlpha = 0.25 + 0.75 * e;
+    ctx.translate(0, (1 - e) * 16);
+
+    Th.jelly(ctx, c.x, c.y, c.w, c.h, {
+        top: '#fffdf7', bottom: '#fbe9c9', deep: TT.cardDeep,
+        r: 22, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
+    });
+
+    text(ctx, '胜利！抽一张对手的词条', cx, c.y + 28, 17, TT.goldDeep, 'center', '800', c.w - 30);
+    text(ctx, '对手牌阵的 5 张牌 · 选 1 张加入你的词条库', cx, c.y + 50, 10, TT.textSoft, 'center', '600', c.w - 30);
+
+    for (var i = 0; i < 5; i++) {
+        var r = L.wordStealCardRect(i);
+        var card = run.npcHand[i];
+        if (!card) continue;
+        drawMiniCard(ctx, r, card, t, i);
+        /* 轻微呼吸高光，提示可点 */
+        var glow = 0.5 + 0.5 * Math.sin((t || 0) * 2.4 + i * 0.9);
+        ctx.save();
+        ctx.globalAlpha = 0.16 + 0.22 * glow;
+        Th.rr(ctx, r.x + 4, r.y + 4, r.w - 8, r.h - 8, 10);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    var skip = L.wordStealSkipRect();
+    Th.button(ctx, skip, '不要了，直接结算', '', {
+        pal: 'grey', enabled: true, r: 18, depth: 2, size: 12.5
+    });
+
+    ctx.restore();
 }
 
 /* ---------------- 结算卡 ---------------- */
 
+function drawTraitChip(ctx, x, y, id, lv) {
+    var def = wordCore.findTrait(id);
+    var name = def ? def.name : id;
+    var label = name + ' ' + wordCore.lvLabel(lv);
+    font(ctx, 9.5, '800');
+    var w = ctx.measureText(label).width + 14;
+    var h = 18;
+    var lvBg = (cfg.traits.lvBg && cfg.traits.lvBg[lv - 1]) || 'rgba(120,100,88,0.14)';
+    var lvCol = (cfg.traits.lvColor && cfg.traits.lvColor[lv - 1]) || '#8a8f9c';
+    ctx.save();
+    Th.rr(ctx, x, y, w, h, 9);
+    ctx.fillStyle = lvBg;
+    ctx.fill();
+    ctx.strokeStyle = lvCol;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+    text(ctx, label, x + w / 2, y + h / 2 + 0.5, 9.5, LV_TXT[lv - 1] || TT.text, 'center', '800');
+    return w;
+}
+
 function drawResult(ctx, state, run, t) {
     var res = run.result;
     if (!res || !res.evaluate) return;
-    var ev = res.evaluate;
-    var tier = res.tier || { key: 'bronze', name: '铜牌' };
-    var tp = TIER_PAL[tier.key] || TIER_PAL.bronze;
     var c = L.wordResultCardRect();
     var cx = c.x + c.w / 2;
 
-    /* 遮罩 */
     ctx.save();
     ctx.fillStyle = 'rgba(58,36,22,0.48)';
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
 
-    /* 弹入动画 */
     var p = clamp01((run.doneAnim || 0) / 0.24);
     var e = easeOutCubic(p);
     ctx.save();
@@ -21086,13 +21535,14 @@ function drawResult(ctx, state, run, t) {
         r: 22, depth: 6, ink: TT.ink, lw: TT.lineLw, gloss: false
     });
 
-    /* 标题 + 新纪录角标 */
-    text(ctx, '收牌结算', cx, c.y + 26, 18, TT.text, 'center', '800');
+    /* 标题 */
+    var title = res.win ? '对战胜利！' : '惜败…';
+    text(ctx, title, cx, c.y + 25, 19, res.win ? TT.goldDeep : TT.coral, 'center', '800');
     if (res.isBest) {
         var nrW = 54, nrH = 20;
         ctx.save();
-        Th.rr(ctx, c.x + c.w - nrW - 14, c.y + 16, nrW, nrH, nrH / 2);
-        var ng = ctx.createLinearGradient(0, c.y + 16, 0, c.y + 16 + nrH);
+        Th.rr(ctx, c.x + c.w - nrW - 14, c.y + 15, nrW, nrH, nrH / 2);
+        var ng = ctx.createLinearGradient(0, c.y + 15, 0, c.y + 15 + nrH);
         U.stop(ng, 0, '#ffb36b');
         U.stop(ng, 1, '#ff8a5a');
         ctx.fillStyle = ng;
@@ -21101,90 +21551,112 @@ function drawResult(ctx, state, run, t) {
         ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
-        Th.label(ctx, '新纪录', c.x + c.w - nrW / 2 - 14, c.y + 16 + nrH / 2, 10.5, 'onColor');
+        Th.label(ctx, '新纪录', c.x + c.w - nrW / 2 - 14, c.y + 15 + nrH / 2, 10.5, 'onColor');
     }
 
-    /* 档位胶囊 */
-    var pillW = 96, pillH = 26, pillX = cx - pillW / 2, pillY = c.y + 42;
-    Th.jelly(ctx, pillX, pillY, pillW, pillH, {
-        top: tp.top, bottom: tp.bottom, deep: tp.deep,
-        r: 13, depth: 2, ink: TT.ink, lw: 2.2, gloss: true
-    });
-    Th.label(ctx, tier.name, cx, pillY + pillH / 2, 13, tier.key === 'silver' ? 'onColor' : 'onColor');
+    /* 比分框：我方 vs 对手 */
+    var bw = (c.w - 32 - 10) / 2;
+    var by = c.y + 40;
+    var boxes = [
+        { x: c.x + 16, label: '我方', score: res.pScore, color: TT.text },
+        { x: c.x + 16 + bw + 10, label: '对手', score: res.nScore, color: TT.coral }
+    ];
+    for (var b = 0; b < boxes.length; b++) {
+        var bx = boxes[b];
+        ctx.save();
+        Th.rr(ctx, bx.x, by, bw, 52, 14);
+        ctx.fillStyle = 'rgba(255,250,238,0.88)';
+        ctx.fill();
+        ctx.strokeStyle = TT.inkSoft;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+        text(ctx, bx.label, bx.x + bw / 2, by + 14, 10, TT.textSoft, 'center', '700');
+        text(ctx, fmtNum(bx.score), bx.x + bw / 2, by + 34, 20, bx.color, 'center', '800', bw - 12);
+    }
 
-    /* 五张牌 */
-    var cardW = 58, cardH = 76, cardGap = 5;
+    /* 牌型一行摘要 */
+    var evP = res.evaluate;
+    var sumTxt = '我方 ' + miniPattern(evP) + (evP.sanCai ? ' · 三才' : '') +
+        (evP.goldLv > 0 ? ' · 金鳞' : '') + (evP.dragonCount > 0 ? ' · 化龙' : '');
+    var evN = res.npcEvaluate;
+    var sumTxtN = evN ? '对手 ' + miniPattern(evN) : '';
+    text(ctx, sumTxt + '  |  ' + sumTxtN, cx, c.y + 108, 9.5, TT.textSoft, 'center', '700', c.w - 36);
+
+    /* 胜场圆点 + 文字 */
+    var hist = run.history || [];
+    var dotGap = 12;
+    var startX = cx - 44;
+    for (var i = 0; i < 5; i++) {
+        var st = i < hist.length ? (hist[i].win ? 'win' : 'lose') : 'todo';
+        drawWinDot(ctx, startX + i * dotGap, c.y + 128, st, t, i);
+    }
+    text(ctx, '胜场 ' + (res.wins || 0) + '/5', startX + 5 * dotGap + 4, c.y + 128, 10.5, TT.text, 'left', '800');
+
+    /* 双方牌阵两排（紧凑小牌） */
+    var cardW = 46, cardH = 52, cardGap = 5;
     var rowW = cardW * 5 + cardGap * 4;
     var x0 = cx - rowW / 2;
-    var cy0 = c.y + 78;
-    for (var i = 0; i < 5; i++) {
-        var r = { x: x0 + i * (cardW + cardGap), y: cy0, w: cardW, h: cardH };
-        if (ev.cards[i]) drawMiniCard(ctx, r, ev.cards[i], t, i);
+    text(ctx, '我方牌阵', c.x + 18, c.y + 150, 10, TT.textSoft, 'left', '800');
+    for (var pi = 0; pi < 5; pi++) {
+        var pr = { x: x0 + pi * (cardW + cardGap), y: c.y + 160, w: cardW, h: cardH };
+        if (run.hand[pi]) drawTinyCard(ctx, pr, run.hand[pi], t, pi, {});
+    }
+    text(ctx, '对手牌阵', c.x + 18, c.y + 222, 10, TT.textSoft, 'left', '800');
+    for (var ni = 0; ni < 5; ni++) {
+        var nr = { x: x0 + ni * (cardW + cardGap), y: c.y + 232, w: cardW, h: cardH };
+        if (run.npcHand[ni]) drawTinyCard(ctx, nr, run.npcHand[ni], t, ni, {});
     }
 
-    /* 牌型/词条一行摘要 */
-    var summary = ev.pattern.name + ' ×' + fmtMult(ev.pattern.mult);
-    if (ev.sanCai) summary += ' · 三才 ×' + ev.sanCaiMult;
-    if (ev.goldLv > 0) summary += ' · 金鳞 +' + Math.round((ev.goldMult - 1) * 100) + '%';
-    if (ev.dragonCount > 0) summary += ' · 化龙 ×' + ev.dragonMult;
-    if (ev.twinCopies > 0) summary += ' · 双生 +' + ev.twinCopies + ' 张';
-    text(ctx, summary, cx, c.y + 170, 11.5, TT.textSoft, 'center', '700', c.w - 36);
-
-    /* 得分 */
-    text(ctx, '总分', cx, c.y + 190, 10.5, TT.textSoft, 'center', '600');
+    /* 奖励鱼苗面板 */
+    var fry = res.fry || {};
+    var rx = c.x + 14, ry = c.y + 294, rw = c.w - 28, rh = 92;
     ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    var scoreTxt = fmtNum(ev.score);
-    font(ctx, 40, '800');
-    ctx.strokeStyle = '#fffdf6';
-    ctx.lineWidth = 6;
-    ctx.strokeText(scoreTxt, cx, c.y + 220);
-    ctx.fillStyle = tp.text;
-    ctx.fillText(scoreTxt, cx, c.y + 220);
-    ctx.restore();
-
-    /* 拆解框 */
-    var bx = c.x + 14, by = c.y + 244, bw = c.w - 28, bh = 94;
-    ctx.save();
-    Th.rr(ctx, bx, by, bw, bh, 14);
-    ctx.fillStyle = 'rgba(255,250,238,0.86)';
+    Th.rr(ctx, rx, ry, rw, rh, 14);
+    ctx.fillStyle = 'rgba(255,250,238,0.90)';
     ctx.fill();
     ctx.strokeStyle = TT.inkSoft;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.restore();
 
-    var extras = [];
-    if (ev.goldLv > 0) extras.push('金鳞 ×' + fmtMult(ev.goldMult));
-    if (ev.sanCai) extras.push('三才 ×' + ev.sanCaiMult);
-    if (ev.dragonCount > 0) extras.push('化龙 ×' + ev.dragonMult);
-    if (ev.twinCopies > 0) extras.push('双生复制 +' + ev.twinCopies + ' 张');
-    var rw = res.reward || tier;
-    var rewardTxt = '金币 +' + fmtNum(rw.coins || 0) +
-        (rw.bait ? ' · 鱼饵 +' + rw.bait : '') +
-        (rw.oyster ? ' · 珍珠贝 +' + rw.oyster : '');
-
-    var rows = [
-        ['筹码', ev.baseChip + ' + 等级 ' + ev.levelChips + ' = ' + ev.chips],
-        ['牌型', ev.pattern.name + ' ×' + fmtMult(ev.pattern.mult)],
-        ['词条', extras.length ? extras.join(' · ') : '无额外倍率'],
-        ['奖励', rewardTxt]
-    ];
-    for (var rIdx = 0; rIdx < rows.length; rIdx++) {
-        var ly = by + 16 + rIdx * 21;
-        text(ctx, rows[rIdx][0], bx + 12, ly, 10.5, TT.textSoft, 'left', '700');
-        text(ctx, rows[rIdx][1], bx + 48, ly, 10.5, rIdx === 3 ? TT.goldDeep : TT.text, 'left', '700', bw - 58);
+    if (fry.speciesId) {
+        ctx.save();
+        art.drawThumb(ctx, fry.speciesId, rx + 10, ry + 12, 66, 68, { t: t, growth: fry.growth || 12 });
+        ctx.restore();
+        text(ctx, '奖励鱼苗 · ' + fry.name + '（' + fry.rarity + '）', rx + 82, ry + 19, 13, TT.text, 'left', '800', rw - 92);
+        text(ctx, '词条从对手词库随机抽 · 最多 3 条', rx + 82, ry + 37, 9.5, TT.textSoft, 'left', '600', rw - 92);
+        var traits = fry.traits || [];
+        var tx = rx + 82, ty = ry + 55;
+        if (traits.length) {
+            for (var ti = 0; ti < traits.length && ti < 3; ti++) {
+                font(ctx, 9.5, '800');
+                var lab = (wordCore.traitName(traits[ti].id)) + ' ' + wordCore.lvLabel(traits[ti].lv);
+                var cw = ctx.measureText(lab).width + 14;
+                if (tx + cw > rx + rw - 8) break;
+                tx += drawTraitChip(ctx, tx, ty, traits[ti].id, traits[ti].lv) + 5;
+            }
+        } else {
+            text(ctx, '无词条', tx, ty + 9, 9.5, TT.textSoft, 'left', '700');
+        }
     }
 
-    /* 今日剩余 + 按钮 */
+    /* 抽牌 / 胜场说明 */
+    var stealTxt;
+    if (res.stolen) stealTxt = '已收入词条库：' + wordCore.traitName(res.stolen.traitId) + ' ' + wordCore.lvLabel(res.stolen.lv) + '级';
+    else if (res.win) stealTxt = '未抽取对手词条';
+    else stealTxt = '未获胜 · 不能抽取对手词条';
+    text(ctx, stealTxt, cx, c.y + 402, 10.5, res.stolen ? TT.goldDeep : TT.textSoft, 'center', '800', c.w - 36);
+
+    /* 今日剩余 */
     var left = wordCore.attemptsLeft(state, Date.now());
-    text(ctx, '今日剩余 ' + left + '/' + (WC.dailyLimit || 3) + ' 次', cx, c.y + c.h - 76, 10.5, TT.textSoft, 'center', '600');
+    var wTotal = (state.word && state.word.wins) || 0;
+    text(ctx, '今日剩余 ' + left + '/' + (WC.dailyLimit || 3) + ' 次 · 累计胜利 ' + wTotal + ' 场',
+        cx, c.y + 428, 10, TT.textSoft, 'center', '600', c.w - 36);
 
     var b0 = L.wordResultBtnRect(0);
     var canAgain = left > 0;
-    Th.button(ctx, b0, canAgain ? '再来一局' : '今日已用完', canAgain ? '再抽五张牌' : '明日 0 点重置', {
+    Th.button(ctx, b0, canAgain ? '再来一局' : '今日已用完', canAgain ? '再战一场词条对战' : '明日 0 点重置', {
         pal: 'yellow', enabled: canAgain, r: 16, depth: 4, size: 15, subSize: 9.5
     });
     var b1 = L.wordResultBtnRect(1);
@@ -21204,42 +21676,34 @@ function draw(ctx, state, session) {
 
     drawBackground(ctx, t);
     drawHeader(ctx, state, run);
+    drawScoreboard(ctx, state, run, t);
+    drawNpcRow(ctx, state, run, t);
     drawSlots(ctx, run, t);
+    drawCombo(ctx, state, run, t);
 
     if (run.phase === 'pick') {
-        drawCombo(ctx, state, run, t);
+        var roundNo = Math.min(WC.picks || 5, run.round + 1);
+        softOutlined(ctx, '第 ' + roundNo + ' 轮 · 从你的词条库选一张（3 选 1）',
+            W / 2, L.WD_CARD_Y - 14, 12.5, TT.text, 'center', 2.4);
 
-        /* 「第 N 轮」小标题 */
-        var tip = '第 ' + Math.min(WC.picks || 5, run.round + 1) + ' 轮 · 选一张词条牌收入牌阵';
-        softOutlined(ctx, tip, W / 2, L.WD_CARD_Y - 13, 12.5, TT.text, 'center', 2.4);
-
-        /* 3 张牌：依次滑入 */
-        for (var i = 0; i < run.offer.length; i++) {
+        for (var i = 0; i < run.offers.length; i++) {
             var r = L.wordOfferRect(i);
             var p = clamp01(((run.offerAnim || 0) - i * 0.055) / 0.20);
             var e = easeOutCubic(p);
             ctx.save();
             ctx.globalAlpha = 0.15 + 0.85 * e;
             ctx.translate(0, (1 - e) * 16);
-            drawOfferCard(ctx, r, run.offer[i], i, t);
+            drawOfferCard(ctx, r, run.offers[i], i, t);
             ctx.restore();
         }
 
-        drawHelp(ctx);
-        drawFooter(ctx, state, run, t);
+        drawGapHelp(ctx, run);
+        drawFooter(ctx, state, run);
+    }
 
-        /* 高屏留白处放一枚淡淡的徽章水印 + 一行小提示 */
-        var helpBottom = L.WD_HELP_Y + 62;
-        if (L.WD_FOOT_Y - helpBottom > 96) {
-            var midY = (helpBottom + L.WD_FOOT_Y) / 2;
-            ctx.save();
-            ctx.globalAlpha = 0.22;
-            sprite.drawFit(ctx, 'bg_wordemblem', W / 2 - 60, midY - 84, 120, 120);
-            ctx.restore();
-            softOutlined(ctx, '同路 5 张 = 同花 ×3.8', W / 2, midY + 40, 11.5, TT.textSoft, 'center', 2.4);
-            softOutlined(ctx, '神行 + 扶摇 + 拔山 = 三才 ×1.5', W / 2, midY + 58, 11.5, TT.textSoft, 'center', 2.4);
-        }
-    } else {
+    if (run.phase === 'steal') {
+        drawSteal(ctx, state, run, t);
+    } else if (run.phase === 'done') {
         drawResult(ctx, state, run, t);
     }
 }

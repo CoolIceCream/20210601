@@ -1,19 +1,24 @@
 /* ============================================================
- * core/word.js · 词牌阵（1.1.0，简单版小丑牌）
+ * core/word.js · 词牌阵 · 词条对战（1.2.0）
  *
  * 纯逻辑、不碰 canvas / wx：
- *   每日次数 → 开局（定主路 / 发 3 张）→ 选牌 / 换一批 → 5 张选满结算
- *   算分 =（基础筹码 + Σ等级 × 20）× 牌型倍率 × 金鳞 × 龙鳞 × 三才
+ *   词库（来自已有小鱼的词条 + 对战赢来的牌）→ 开局 → 每轮从词库里 3 选 1
+ *   → NPC 同步出 1 张 → 比当前牌阵总分 → 5 轮后比最终总分
+ *   → 赢了从对手 5 张牌里抽 1 张收入词库
+ *   → 按胜场发 1 条鱼苗（稀有度看胜场，鱼种随机，词条从对手词库随机抽，最多 3 条）
  *
- * 规则细节：
- *   - 龙鳞 dragon_scale 是百搭：可补同名张数、补同花的路、补三才缺的那个词条；
- *   - 双生 breed_twin：每有 1 张，结算时把「最后一张非双生牌」多复制 1 份；
- *   - 金鳞：每级让最终倍率 +12%；每张龙鳞额外 ×1.5；
- *   - 三才：神行 + 扶摇 + 拔山 各至少 1 张 → 额外 ×1.5（龙鳞可补缺）。
+ * 算分沿用 1.1.0：
+ *   得分 =（100 + Σ等级 × 20）× 牌型倍率 × 金鳞 × 龙鳞 × 三才
+ *   龙鳞百搭、双生复制末牌、神行+扶摇+拔山 = 三才 ×1.5。
+ *
+ * 对手扩展：run.npcHand 是每轮对手出的牌；现在由 npcChoose 按难度曲线生成，
+ * 以后接真人匹配时，把真人 5 轮出的牌按顺序写进 run.npcHand 即可复用整套结算。
  * ============================================================ */
 
 var cfg = require('../config/index.js');
-var wallet = require('./wallet.js');
+var shop = require('./shop.js');
+var fishLib = require('./fish.js');
+var codex = require('./codex.js');
 
 var W = cfg.word;
 
@@ -84,6 +89,14 @@ function weightedPick(items, weightOf, rng) {
     return items[items.length - 1];
 }
 
+function shuffle(arr, rng) {
+    for (var i = arr.length - 1; i > 0; i--) {
+        var j = Math.floor(rnd(rng) * (i + 1));
+        var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+}
+
 /* ---------------- 日期 / 每日次数 ---------------- */
 
 function dayKey(now) {
@@ -98,15 +111,22 @@ function defaultWord() {
         best: 0,
         bestHand: '',
         total: 0,
-        tiers: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }
+        wins: 0,
+        fries: { R: 0, SR: 0, SSR: 0 },
+        extras: []
     };
 }
 
 function ensureDay(state, now) {
     if (!state.word || typeof state.word !== 'object') state.word = defaultWord();
     var w = state.word;
-    if (!w.tiers) w.tiers = { bronze: 0, silver: 0, gold: 0, rainbow: 0 };
+    if (!w.fries || typeof w.fries !== 'object') w.fries = { R: 0, SR: 0, SSR: 0 };
+    if (!w.fries.R) w.fries.R = 0;
+    if (!w.fries.SR) w.fries.SR = 0;
+    if (!w.fries.SSR) w.fries.SSR = 0;
+    if (!Array.isArray(w.extras)) w.extras = [];
     if (typeof w.bestHand !== 'string') w.bestHand = '';
+    if (typeof w.wins !== 'number') w.wins = 0;
     var k = dayKey(now);
     if (w.day !== k) {
         w.day = k;
@@ -120,50 +140,7 @@ function attemptsLeft(state, now) {
     return Math.max(0, (W.dailyLimit || 0) - (w.count || 0));
 }
 
-/* ---------------- 抽牌 ---------------- */
-
-/** 每局随机 2 条主路（按 roadWeight 抽，去重） */
-function rollMainRoads(rng) {
-    var pool = (W.roads || []).slice();
-    var want = Math.min(W.mainRoads || 2, pool.length);
-    var picked = [];
-    while (picked.length < want && pool.length) {
-        var pick = weightedPick(pool, function (r) {
-            return (W.roadWeight && W.roadWeight[r.id] != null) ? W.roadWeight[r.id] : 1;
-        }, rng);
-        picked.push(pick.id);
-        pool = pool.filter(function (r) { return r.id !== pick.id; });
-    }
-    return picked;
-}
-
-/** 按 lvWeights 抽一个等级 L1~L5 */
-function rollLv(rng) {
-    var list = W.lvWeights || [{ lv: 1, p: 1 }];
-    var total = 0;
-    for (var i = 0; i < list.length; i++) total += Math.max(0, list[i].p);
-    if (total <= 0) return 1;
-    var roll = rnd(rng) * total;
-    for (var k = 0; k < list.length; k++) {
-        roll -= Math.max(0, list[k].p);
-        if (roll < 0) return clamp(list[k].lv, 1, 5);
-    }
-    return 1;
-}
-
-function roadWeightAt(roadId, mainRoads) {
-    var base = (W.roadWeight && W.roadWeight[roadId] != null) ? W.roadWeight[roadId] : 1;
-    return (mainRoads && mainRoads.indexOf(roadId) >= 0) ? base * (W.mainWeight || 2) : base;
-}
-
-/** 抽一个词条 id：先按路权重抽路，再在路内等概率抽词条 */
-function rollTraitId(mainRoads, rng) {
-    var roads = (W.roads || []).filter(function (r) { return r.traits && r.traits.length; });
-    if (!roads.length) return 'gold_scale';
-    var road = weightedPick(roads, function (r) { return roadWeightAt(r.id, mainRoads); }, rng);
-    var traits = road.traits;
-    return traits[Math.min(traits.length - 1, Math.floor(rnd(rng) * traits.length))];
-}
+/* ---------------- 词条库（来自已有的小鱼 + 对战赢来的牌）---------------- */
 
 function makeCard(traitId, lv) {
     var road = roadOf(traitId);
@@ -174,20 +151,67 @@ function makeCard(traitId, lv) {
     };
 }
 
-/** 发一轮牌：3 张（词条 + 等级）；连出 3 张同名时重摇一次，减少无意义选项 */
-function makeOffer(mainRoads, rng) {
+/**
+ * 词条库：把玩家已有的鱼（鱼缸里的 + 鱼篓里的）身上的词条各变成一张词条牌，
+ * 再加上对战赢来、存进 state.word.extras 的牌。
+ * 返回去重后的列表（同词条同等级只列一张，copies 记录拥有几条）。
+ */
+function libraryOf(state) {
+    var map = {};
+    var out = [];
+
+    function add(id, lv, src) {
+        if (!findTrait(id)) return;
+        lv = clamp(Math.round(lv || 1), 1, 5);
+        var key = id + '|' + lv;
+        if (!map[key]) {
+            var c = makeCard(id, lv);
+            c.copies = 0;
+            c.srcs = {};
+            map[key] = c;
+            out.push(c);
+        }
+        map[key].copies += 1;
+        map[key].srcs[src] = 1;
+    }
+
+    function addFish(f) {
+        if (!f || !f.traits || !f.traits.length) return;
+        for (var i = 0; i < f.traits.length; i++) {
+            var t = f.traits[i];
+            add(t.id || t.traitId, fishLib.traitLvOf(t), 'fish');
+        }
+    }
+
+    var list = state.fish || [];
+    for (var i = 0; i < list.length; i++) addFish(list[i]);
+    var caught = state.caught || [];
+    for (var j = 0; j < caught.length; j++) addFish(caught[j]);
+
+    var w = state.word || {};
+    var extras = Array.isArray(w.extras) ? w.extras : [];
+    for (var k = 0; k < extras.length; k++) {
+        var ex = extras[k];
+        if (!ex) continue;
+        add(ex.traitId || ex.id, ex.lv, 'steal');
+    }
+    return out;
+}
+
+/** 从词条库里抽 3 张可选牌（不够 3 张就重复补满） */
+function makeLibraryOffer(lib, rng) {
     var n = W.offerCount || 3;
+    if (!lib || !lib.length) return [];
+    var pool = shuffle(lib.slice(), rng);
     var offer = [];
     for (var i = 0; i < n; i++) {
-        offer.push(makeCard(rollTraitId(mainRoads, rng), rollLv(rng)));
-    }
-    if (n >= 3 && offer[0].traitId === offer[1].traitId && offer[1].traitId === offer[2].traitId) {
-        offer[1] = makeCard(rollTraitId(mainRoads, rng), rollLv(rng));
+        var src = pool[i % pool.length];
+        offer.push(makeCard(src.traitId, src.lv));
     }
     return offer;
 }
 
-/* ---------------- 算分 ---------------- */
+/* ---------------- 牌型 / 算分 ---------------- */
 
 function countOf(cards) {
     var counts = {};
@@ -221,7 +245,6 @@ function detectPattern(cards, info) {
     var n = cards.length;
     var maxC = 0;
     for (var i = 0; i < ids.length; i++) maxC = Math.max(maxC, counts[ids[i]]);
-    /* 全是龙鳞时，龙鳞自己也能凑同名 */
     var maxSame = ids.length ? maxC + dragon : dragon;
 
     var hasHouse = false;
@@ -242,7 +265,6 @@ function detectPattern(cards, info) {
 
     var roadIds = Object.keys(info.roads);
     var hasFlush = n >= 5 && roadIds.length <= 1 && (roadIds.length === 1 || dragon > 0);
-    /* 全是龙鳞时不算同花（会先命中五连） */
 
     var allIds = Object.keys(info.all);
     var hasAllDiff = allIds.length === n && n >= 5;
@@ -266,12 +288,7 @@ function detectPattern(cards, info) {
     return W.patterns[W.patterns.length - 1];
 }
 
-/**
- * 评估一组已选词条牌 → 完整算分明细。
- * 返回 { cards, effective, twinCopies, counts, dragonCount, pattern, baseChip,
- *        levelChips, chips, goldLv, goldMult, dragonMult, sanCai, sanCaiMult,
- *        mult, score, tags }
- */
+/** 评估一组已选词条牌 → 完整算分明细 */
 function evaluate(picked) {
     var cards = (picked || []).map(function (c) {
         return makeCard(c.traitId, c.lv);
@@ -350,41 +367,153 @@ function evaluate(picked) {
     };
 }
 
-/** 分数 → 档位（取第一个达标的，tiers 按高到低排） */
-function tierOf(score) {
-    var tiers = W.tiers || [];
-    for (var i = 0; i < tiers.length; i++) {
-        if (score >= (tiers[i].minScore || 0)) return tiers[i];
+/* ---------------- NPC 出牌 ---------------- */
+
+function rollLvFrom(weights, rng) {
+    var list = weights && weights.length ? weights : [{ lv: 1, p: 1 }];
+    var total = 0;
+    for (var i = 0; i < list.length; i++) total += Math.max(0, list[i].p);
+    if (total <= 0) return 1;
+    var roll = rnd(rng) * total;
+    for (var k = 0; k < list.length; k++) {
+        roll -= Math.max(0, list[k].p);
+        if (roll < 0) return clamp(list[k].lv, 1, 5);
     }
-    return tiers[tiers.length - 1] || {
-        key: 'bronze', name: '铜牌', minScore: 0, coins: 0, bait: 0, oyster: 0
+    return 1;
+}
+
+function npcRoadWeight(roadId) {
+    if (roadId === 'dragon') return W.npcDragonWeight != null ? W.npcDragonWeight : 0.12;
+    return (W.roadWeight && W.roadWeight[roadId] != null) ? W.roadWeight[roadId] : 1;
+}
+
+function rollNpcTraitId(rng) {
+    var roads = (W.roads || []).filter(function (r) { return r.traits && r.traits.length; });
+    if (!roads.length) return 'gold_scale';
+    var road = weightedPick(roads, function (r) { return npcRoadWeight(r.id); }, rng);
+    var traits = road.traits;
+    return traits[Math.min(traits.length - 1, Math.floor(rnd(rng) * traits.length))];
+}
+
+function roundCfg(roundIdx) {
+    var list = W.rounds || [];
+    if (!list.length) return { tag: '', lvWeights: [{ lv: 1, p: 1 }] };
+    return list[Math.min(roundIdx, list.length - 1)];
+}
+
+/** NPC 每轮发 3 张候选牌，挑一张让「自己当前牌阵得分」最高的 */
+function npcChoose(run, roundIdx, rng) {
+    var rc = roundCfg(roundIdx);
+    var n = W.offerCount || 3;
+    var offers = [];
+    for (var i = 0; i < n; i++) {
+        offers.push(makeCard(rollNpcTraitId(rng), rollLvFrom(rc.lvWeights, rng)));
+    }
+    if (n >= 3 && offers[0].traitId === offers[1].traitId && offers[1].traitId === offers[2].traitId) {
+        offers[1] = makeCard(rollNpcTraitId(rng), rollLvFrom(rc.lvWeights, rng));
+    }
+    var best = offers[0];
+    var bestScore = -1;
+    for (var k = 0; k < offers.length; k++) {
+        var sc = evaluate(run.npcHand.concat([offers[k]])).score;
+        if (sc > bestScore) {
+            bestScore = sc;
+            best = offers[k];
+        }
+    }
+    return makeCard(best.traitId, best.lv);
+}
+
+/* ---------------- 奖励鱼苗 ---------------- */
+
+function rarityForWins(wins) {
+    var tiers = W.fryRarity || [];
+    for (var i = 0; i < tiers.length; i++) {
+        if ((wins || 0) >= (tiers[i].minWins || 0)) return tiers[i].rarity;
+    }
+    return 'R';
+}
+
+/**
+ * 发一条奖励鱼苗：
+ *   - 稀有度由胜场决定（0-2 R / 3-4 SR / 5 SSR）
+ *   - 鱼种在该稀有度里随机（走商店同一套 rollInRarity）
+ *   - 词条从对手出的词库（npcPool）随机抽，最多 traitLimit(3) 条
+ *     （只抽该鱼种允许的词条，等级限制在鱼种上限内）
+ */
+function makeRewardFry(state, npcPool, wins, rng) {
+    var rarity = rarityForWins(wins);
+    var sp = shop.rollInRarity(rarity, rng);
+    var T = cfg.traits || {};
+    var maxLv = (T.maxLv && T.maxLv[sp.rarity]) || 3;
+    var slots = (T.slots && T.slots[sp.rarity]) || 1;
+    var limit = W.traitLimit || 3;
+
+    var traits = [];
+    if (!sp.predator) {
+        var pool = shuffle((npcPool || []).slice(), rng);
+        var seen = {};
+        for (var i = 0; i < pool.length && traits.length < limit; i++) {
+            var c = pool[i];
+            var def = findTrait(c.traitId);
+            if (!def || seen[c.traitId]) continue;
+            if (def.only && def.only.indexOf(sp.id) < 0) continue;
+            seen[c.traitId] = 1;
+            traits.push({ id: c.traitId, lv: clamp(Math.round(c.lv || 1), 1, maxLv) });
+        }
+        if (!traits.length) traits = fishLib.rollTraits(sp) || [];
+    }
+
+    var gcfg = (cfg.pond && cfg.pond.game && cfg.pond.game.fryGrowth) || { min: 4, max: 32 };
+    var growth = Math.round(gcfg.min + rnd(rng) * (gcfg.max - gcfg.min));
+    var cap = traits.length > slots ? Math.min(limit, traits.length) : 0;
+    var f = fishLib.create(sp.id, { growth: growth, traits: traits, traitCap: cap });
+
+    if (!state.caught) state.caught = [];
+    state.caught.push(f);
+    codex.mark(state, sp.id);
+
+    return {
+        fishId: f.id,
+        speciesId: sp.id,
+        name: sp.name,
+        rarity: sp.rarity,
+        growth: f.growth,
+        traits: f.traits.map(function (t) { return { id: t.id, lv: t.lv }; })
     };
 }
 
 /* ---------------- 一局 ---------------- */
 
 /**
- * 开局：扣一次今日次数，抽主路，发第一轮 3 张牌。
- * 返回 { ok:true, run } 或 { ok:false, reason:'limit' }
+ * 开局：扣一次今日次数，抽第一轮 3 张词条牌（来自自己的词条库）。
+ * 返回 { ok:true, run } 或 { ok:false, reason:'limit'|'no_lib' }
  */
 function start(state, now, rng) {
     var w = ensureDay(state, now);
     if ((w.count || 0) >= (W.dailyLimit || 0)) return { ok: false, reason: 'limit' };
+    var lib = libraryOf(state);
+    if (!lib.length) return { ok: false, reason: 'no_lib' };
     w.count = (w.count || 0) + 1;
 
     var r = rng || Math.random;
-    var mainRoads = rollMainRoads(r);
     var run = {
         open: true,
         phase: 'pick',
         round: 0,
-        cards: [],
-        offer: makeOffer(mainRoads, r),
-        rerollsLeft: W.rerolls || 0,
-        mainRoads: mainRoads,
+        hand: [],
+        npcHand: [],
+        wins: 0,
+        history: [],
+        lastRound: null,
+        offers: makeLibraryOffer(lib, r),
+        libCount: lib.length,
+        npc: { name: W.npcName || '牌桌老龟', mode: 'npc' },
         result: null,
         offerAnim: 0,
         doneAnim: 0,
+        stealAnim: 0,
+        stealIdx: -1,
         t: 0,
         rng: r
     };
@@ -392,85 +521,125 @@ function start(state, now, rng) {
 }
 
 /**
- * 选一张牌收入牌阵：round+1，发下一轮；选满 5 张自动结算。
- * 返回 { ok, card, finished, result } 或 { ok:false, reason }
+ * 选一张牌：加入牌阵 → NPC 出这轮的第 5 张牌 → 比当前总分记胜场 → 下一轮 / 结算。
+ * 返回 { ok, card, round, finished, result } 或 { ok:false, reason }
  */
 function pick(state, run, idx, now) {
     if (!run || !run.open) return { ok: false, reason: 'closed' };
-    if (run.phase !== 'pick') return { ok: false, reason: 'done' };
-    if (idx == null || idx < 0 || idx >= run.offer.length) return { ok: false, reason: 'range' };
+    if (run.phase !== 'pick') return { ok: false, reason: 'phase' };
+    if (idx == null || idx < 0 || idx >= run.offers.length) return { ok: false, reason: 'range' };
 
-    var card = makeCard(run.offer[idx].traitId, run.offer[idx].lv);
-    run.cards.push(card);
-    run.round = run.cards.length;
+    var r = run.rng || Math.random;
+    var card = makeCard(run.offers[idx].traitId, run.offers[idx].lv);
+    run.hand.push(card);
     run.offerAnim = 0;
 
-    if (run.round >= (W.picks || 5)) {
-        run.phase = 'done';
-        run.offer = [];
-        run.doneAnim = 0;
-        run.result = settle(state, run, now);
-        return { ok: true, card: card, finished: true, result: run.result };
+    var roundIdx = run.hand.length - 1;
+    var npcCard = npcChoose(run, roundIdx, r);
+    run.npcHand.push(npcCard);
+
+    var evP = evaluate(run.hand);
+    var evN = evaluate(run.npcHand);
+    var winRound = evP.score > evN.score;
+    if (winRound) run.wins = (run.wins || 0) + 1;
+
+    var roundInfo = {
+        round: roundIdx + 1,
+        pCard: card,
+        nCard: npcCard,
+        pScore: evP.score,
+        nScore: evN.score,
+        pPattern: evP.pattern.name,
+        nPattern: evN.pattern.name,
+        win: winRound
+    };
+    run.history.push(roundInfo);
+    run.lastRound = roundInfo;
+    run.round = run.hand.length;
+
+    if (run.hand.length >= (W.picks || 5)) {
+        run.offers = [];
+        run.result = finish(state, run, now, r);
+        if (run.result.win) {
+            run.phase = 'steal';
+            run.stealAnim = 0;
+        } else {
+            run.phase = 'done';
+            run.doneAnim = 0;
+        }
+        return { ok: true, card: card, round: roundInfo, finished: true, result: run.result };
     }
-    run.offer = makeOffer(run.mainRoads, run.rng || Math.random);
-    return { ok: true, card: card, finished: false, result: null };
+
+    var lib = libraryOf(state);
+    run.libCount = lib.length;
+    run.offers = makeLibraryOffer(lib, r);
+    return { ok: true, card: card, round: roundInfo, finished: false, result: null };
 }
 
-/** 换一批：用一次全局限额，重发 3 张 */
-function reroll(run) {
-    if (!run || !run.open || run.phase !== 'pick') return { ok: false, reason: 'phase' };
-    if ((run.rerollsLeft || 0) <= 0) return { ok: false, reason: 'no_reroll' };
-    run.rerollsLeft -= 1;
-    run.offer = makeOffer(run.mainRoads, run.rng || Math.random);
-    run.offerAnim = 0;
-    return { ok: true, offer: run.offer };
-}
-
-/**
- * 结算：算分 → 定档 → 发奖 → 写 state.word 最佳纪录。
- * 只能结一次（run.result 已有就直接返回）。
- */
-function settle(state, run, now) {
+/** 结算：比最终分、发鱼苗、写 state.word 纪录（只能结一次） */
+function finish(state, run, now, rng) {
     if (run.result) return run.result;
-
-    var ev = evaluate(run.cards);
-    var tier = tierOf(ev.score);
-    var coins = tier.coins || 0;
-    var bait = tier.bait || 0;
-    var oyster = tier.oyster || 0;
-
-    wallet.add(state, 'fish', coins, 'word:' + tier.key);
-    if (!state.bag) state.bag = { bait: 0, oyster: 0, pearl: 0 };
-    state.bag.bait = (state.bag.bait || 0) + bait;
-    state.bag.oyster = (state.bag.oyster || 0) + oyster;
-
+    var evP = evaluate(run.hand);
+    var evN = evaluate(run.npcHand);
+    var win = evP.score > evN.score;
+    var wins = run.wins || 0;
+    var rarity = rarityForWins(wins);
     var w = ensureDay(state, now);
+
+    var reward = makeRewardFry(state, run.npcHand, wins, rng || run.rng || Math.random);
+
     w.total = (w.total || 0) + 1;
-    var isBest = ev.score > (w.best || 0);
+    if (win) w.wins = (w.wins || 0) + 1;
+    w.fries[rarity] = (w.fries[rarity] || 0) + 1;
+
+    var isBest = evP.score > (w.best || 0);
     if (isBest) {
-        w.best = ev.score;
-        var bits = [ev.pattern.name];
-        if (ev.sanCai) bits.push('三才');
-        if (ev.goldLv > 0) bits.push('金鳞');
-        if (ev.dragonCount > 0) bits.push('化龙');
-        if (ev.twinCopies > 0) bits.push('双生');
+        w.best = evP.score;
+        var bits = [evP.pattern.name];
+        if (evP.sanCai) bits.push('三才');
+        if (evP.goldLv > 0) bits.push('金鳞');
+        if (evP.dragonCount > 0) bits.push('化龙');
+        if (evP.twinCopies > 0) bits.push('双生');
         w.bestHand = bits.join(' · ');
     }
-    w.tiers = w.tiers || { bronze: 0, silver: 0, gold: 0, rainbow: 0 };
-    w.tiers[tier.key] = (w.tiers[tier.key] || 0) + 1;
 
-    var out = {
-        evaluate: ev,
-        tier: {
-            key: tier.key, name: tier.name, minScore: tier.minScore || 0,
-            coins: coins, bait: bait, oyster: oyster
-        },
-        reward: { key: tier.key, name: tier.name, coins: coins, bait: bait, oyster: oyster },
+    return {
+        evaluate: evP,
+        npcEvaluate: evN,
+        pScore: evP.score,
+        nScore: evN.score,
+        win: win,
+        wins: wins,
+        roundsTotal: run.hand.length,
+        rarity: rarity,
+        fry: reward,
         isBest: isBest,
+        stolen: null,
         settled: true
     };
-    run.result = out;
-    return out;
+}
+
+/** 胜利后从对手 5 张牌里选 1 张收入词条库；idx 传 null 表示不要 */
+function steal(state, run, idx, now) {
+    if (!run || run.phase !== 'steal') return { ok: false, reason: 'phase' };
+    if (idx == null) {
+        run.phase = 'done';
+        run.doneAnim = 0;
+        return { ok: true, card: null };
+    }
+    if (idx < 0 || idx >= run.npcHand.length) return { ok: false, reason: 'range' };
+    var card = makeCard(run.npcHand[idx].traitId, run.npcHand[idx].lv);
+    var w = ensureDay(state, now);
+    w.extras.push({ traitId: card.traitId, lv: card.lv });
+    run.stealIdx = idx;
+    if (run.result) run.result.stolen = card;
+    run.phase = 'done';
+    run.doneAnim = 0;
+    return { ok: true, card: card };
+}
+
+function skipSteal(run) {
+    return steal(null, run, null, Date.now());
 }
 
 /** 结果给分享/Toast用的一行小标题 */
@@ -497,20 +666,23 @@ module.exports = {
     lvLabel: lvLabel,
     cardDesc: cardDesc,
 
-    rollMainRoads: rollMainRoads,
-    rollLv: rollLv,
-    rollTraitId: rollTraitId,
-    makeOffer: makeOffer,
     makeCard: makeCard,
+    libraryOf: libraryOf,
+    makeLibraryOffer: makeLibraryOffer,
+    rollLvFrom: rollLvFrom,
+    npcChoose: npcChoose,
+    roundCfg: roundCfg,
 
     evaluate: evaluate,
-    tierOf: tierOf,
+    rarityForWins: rarityForWins,
+    makeRewardFry: makeRewardFry,
     resultTitle: resultTitle,
 
     start: start,
     pick: pick,
-    reroll: reroll,
-    settle: settle,
+    finish: finish,
+    steal: steal,
+    skipSteal: skipSteal,
 
     /* 测试 / 调试用常量出口 */
     DAILY_LIMIT: W.dailyLimit,

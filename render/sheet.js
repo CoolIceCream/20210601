@@ -352,12 +352,12 @@ function drawPond(ctx, state, ease) {
         pal: 'green', depth: 4, size: 18, subSize: 11
     });
 
-    /* 词牌阵入口（1.1.0）：简单版小丑牌，五轮三选一凑牌型 */
+    /* 词牌阵入口（1.2.0）：五轮词条对战 NPC，胜场拿鱼苗 */
     var wr = L.pondWordRect(ease);
     var wLimit = (cfg.word && cfg.word.dailyLimit) || 3;
-    var wBest = state.word && state.word.best ? ' · 最高 ' + state.word.best + ' 分' : '';
-    Th.button(ctx, wr, '词牌阵', '五轮三选一凑牌型 · 每日 ' + wLimit + ' 次' + wBest, {
-        pal: 'red', depth: 4, size: 18, subSize: 11
+    var wWin = state.word && state.word.wins ? ' · 已胜 ' + state.word.wins + ' 场' : '';
+    Th.button(ctx, wr, '词牌阵 · 词条对战', '五轮对战 NPC · 胜场拿鱼苗 · 每日 ' + wLimit + ' 次' + wWin, {
+        pal: 'red', depth: 4, size: 17, subSize: 10.5
     });
 }
 

@@ -1318,18 +1318,23 @@ function handlePondGame(x, y, env) {
     }
 }
 
-/* ---------------- 词牌阵（1.1.0，简单版小丑牌）----------------
- * 每日 3 次免费；开局即扣次数并落盘。5 轮三选一，选满自动结算发奖。
- * 中途关闭算放弃（次数已扣，没奖励）；结算后奖励已入账，关闭/重开不影响。 */
+/* ---------------- 词牌阵 · 词条对战（1.2.0）----------------
+ * 每日 3 次免费；开局即扣次数并落盘。5 轮每轮从自己的词条库 3 选 1，
+ * NPC 同步出牌；第 5 轮结束发奖励鱼苗。赢了先抽对手一张牌收入词条库，
+ * 再进结算卡。中途关闭算放弃（次数已扣，没奖励）。 */
 
 function wordLimitText() {
     return '今日词牌阵次数用完了（每日 ' + ((cfg.word && cfg.word.dailyLimit) || 3) + ' 次，0 点重置）';
 }
 
+function wordNoLibText() {
+    return '词条库还是空的：先养几条带词条的小鱼，再来对战';
+}
+
 function openWord(env) {
     var r = wordCore.start(env.state, Date.now());
     if (!r.ok) {
-        env.session.showToast(wordLimitText());
+        env.session.showToast(r.reason === 'no_lib' ? wordNoLibText() : wordLimitText());
         return false;
     }
     env.session.word = r.run;
@@ -1348,6 +1353,8 @@ function wordTick(env, dt) {
     run.t = (run.t || 0) + dt;
     if (run.phase === 'pick') {
         run.offerAnim = Math.min(1, (run.offerAnim || 0) + dt * 3.2);
+    } else if (run.phase === 'steal') {
+        run.stealAnim = Math.min(1, (run.stealAnim || 0) + dt * 4.0);
     } else if (run.phase === 'done') {
         run.doneAnim = Math.min(1, (run.doneAnim || 0) + dt * 4.5);
     }
@@ -1361,6 +1368,21 @@ function handleWord(x, y, env) {
     /* 右上角关闭：随时可退；进行中的局视为放弃（次数不返还） */
     if (U.inRect(x, y, L.wordCloseRect())) {
         closeWord(env);
+        return;
+    }
+
+    /* 胜利抽牌阶段：点对手 5 张牌里的任意一张收入词条库，或跳过 */
+    if (run.phase === 'steal') {
+        if (U.inRect(x, y, L.wordStealSkipRect())) {
+            wordCore.skipSteal(run);
+            return;
+        }
+        for (var si = 0; si < run.npcHand.length && si < 5; si++) {
+            if (!U.inRect(x, y, L.wordStealCardRect(si))) continue;
+            var stRes = wordCore.steal(state, run, si, Date.now());
+            if (stRes && stRes.ok && env.saveNow) env.saveNow();
+            return;
+        }
         return;
     }
 
@@ -1382,20 +1404,15 @@ function handleWord(x, y, env) {
         return;
     }
 
-    /* 换一批（用一次全局限额） */
-    if (U.inRect(x, y, L.wordRerollRect())) {
-        var rr = wordCore.reroll(run);
-        if (!rr.ok && rr.reason === 'no_reroll') env.session.showToast('本局换牌已用完');
-        return;
-    }
-
-    /* 点任意一张待选牌收入牌阵；选满 5 张自动结算 */
-    for (var i = 0; i < run.offer.length; i++) {
-        if (!U.inRect(x, y, L.wordOfferRect(i))) continue;
-        var res = wordCore.pick(state, run, i, Date.now());
-        if (res && res.ok) {
-            if (res.finished && env.saveNow) env.saveNow();
-            return;
+    /* 选牌阶段：点任意一张待选词条牌（来自自己的词条库） */
+    if (run.phase === 'pick') {
+        for (var i = 0; i < run.offers.length; i++) {
+            if (!U.inRect(x, y, L.wordOfferRect(i))) continue;
+            var res = wordCore.pick(state, run, i, Date.now());
+            if (res && res.ok) {
+                if (res.finished && env.saveNow) env.saveNow();
+                return;
+            }
         }
     }
 }

@@ -33,6 +33,7 @@ function packFish(f) {
         h: f.hunger,
         m: f.mood,
         tr: f.traits || [],
+        tc: f.traitCap || 0,
         sx: f.sex,
         /* 进化阶（M14）：只有金鲤鱼会 >0，别的鱼写 0 也不占地 */
         ev: f.evo || 0,
@@ -58,19 +59,32 @@ function packSports(sp) {
 
 function packWord(w) {
     w = w || {};
-    var t = w.tiers || {};
+    var fr = w.fries || {};
+    var extras = [];
+    var rawEx = Array.isArray(w.extras) ? w.extras : [];
+    for (var i = 0; i < rawEx.length && extras.length < 200; i++) {
+        var ex = rawEx[i];
+        if (!ex) continue;
+        var id = ex.traitId || ex.id;
+        if (!id) continue;
+        extras.push({
+            traitId: String(id),
+            lv: Math.max(1, Math.min(5, Math.floor(ex.lv || 1)))
+        });
+    }
     return {
         day: Math.max(0, Math.floor(w.day || 0)),
         count: Math.max(0, Math.floor(w.count || 0)),
         best: Math.max(0, Math.floor(w.best || 0)),
         bestHand: typeof w.bestHand === 'string' ? w.bestHand : '',
         total: Math.max(0, Math.floor(w.total || 0)),
-        tiers: {
-            bronze: Math.max(0, Math.floor(t.bronze || 0)),
-            silver: Math.max(0, Math.floor(t.silver || 0)),
-            gold: Math.max(0, Math.floor(t.gold || 0)),
-            rainbow: Math.max(0, Math.floor(t.rainbow || 0))
-        }
+        wins: Math.max(0, Math.floor(w.wins || 0)),
+        fries: {
+            R: Math.max(0, Math.floor(fr.R || 0)),
+            SR: Math.max(0, Math.floor(fr.SR || 0)),
+            SSR: Math.max(0, Math.floor(fr.SSR || 0))
+        },
+        extras: extras
     };
 }
 
@@ -119,6 +133,7 @@ function serialize(state) {
                 h: f.hunger,
                 m: f.mood,
                 tr: f.traits || [],
+                tc: f.traitCap || 0,
                 sx: f.sex,
                 ev: f.evo || 0,
                 b: f.bornAt || 0,
@@ -175,6 +190,7 @@ function deserializeV2(raw) {
             hunger: it.h,
             mood: it.m,
             traits: it.tr,
+            traitCap: it.tc || 0,
             sex: it.sx,
             evo: it.ev || 0,
             bornAt: it.b,
@@ -207,6 +223,7 @@ function deserializeV2(raw) {
             hunger: cf.h,
             mood: cf.m,
             traits: cf.tr,
+            traitCap: cf.tc || 0,
             sex: cf.sx,
             evo: cf.ev || 0,
             bornAt: cf.b

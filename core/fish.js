@@ -239,10 +239,13 @@ function traitText(t) {
 }
 
 /** 把任意来源的词条数组规范化成 [{id, lv}]，并截到该鱼种的槽位数 */
-function normalizeTraits(list, sp) {
+function normalizeTraits(list, sp, capOverride) {
     var out = [];
     if (!list || !list.length) return out;
-    var maxSlots = sp ? traitSlotsOf(sp) : 2;
+    /* 1.2.0 词牌阵奖励鱼苗最多可带 3 条词条：create 时传 traitCap，读档时随 fish.traitCap 还原 */
+    var capN = capOverride > 0 ? Math.min(3, Math.floor(capOverride)) : 0;
+    var baseSlots = sp ? traitSlotsOf(sp) : 2;
+    var maxSlots = Math.max(baseSlots, capN);
     var maxLv = sp ? traitMaxLvOf(sp) : 5;
     var used = {};
     for (var i = 0; i < list.length; i++) {
@@ -537,7 +540,8 @@ function create(speciesId, opts) {
 
     /* 读档走 opts.traits（含老格式 {id,value}），新鱼走 rollTraits。
      * 两条路都过一遍 normalizeTraits：截到槽位数、补 lv、丢掉未知 id。 */
-    var traits = normalizeTraits(opts.traits, sp);
+    var traitCap = opts.traitCap > 0 ? Math.min(3, Math.floor(opts.traitCap)) : 0;
+    var traits = normalizeTraits(opts.traits, sp, traitCap);
     if (!traits.length && opts.rollTraits) traits = rollTraits(sp);
 
     /* 性别：50/50，只影响「能不能当雌方」，不影响任何属性 */
@@ -552,6 +556,7 @@ function create(speciesId, opts) {
         hunger: opts.hunger == null ? 78 : opts.hunger,
         mood: opts.mood == null ? 82 : opts.mood,
         traits: traits,
+        traitCap: traitCap > traitSlotsOf(sp) ? traitCap : 0,
         sex: sex,
         /* 进化阶（M14）：只有金鲤鱼会 >0，别的鱼恒 0 */
         evo: Math.max(0, Math.min(maxEvoOf(sp), Math.floor(opts.evo || 0))),

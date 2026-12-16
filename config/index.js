@@ -23,7 +23,7 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '1.1.0',
+    version: '1.2.0',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
@@ -34,8 +34,9 @@ var cfg = {
      * v9 = 0.25.0 删鱼苗 / 孵化栏 / 培育缸（繁育直接产鱼苗进鱼篓，
      *      老档的 eggs / hatchery / nursery 读档时统一转成鱼苗）
      * v10 = 0.30.0 小鱼运动会（state.sports：今日次数 / 最佳成绩 / 奖牌）
-     * v11 = 1.1.0 词牌阵（state.word：今日次数 / 最佳得分 / 最佳牌型 / 档位次数） */
-    saveVersion: 11,
+     * v11 = 1.1.0 词牌阵（state.word：今日次数 / 最佳得分 / 最佳牌型）
+     * v12 = 1.2.0 词牌阵改为词条对战（state.word 加 wins / fries / extras；鱼加 tc 词条上限） */
+    saveVersion: 12,
 
     /* 调试面板：true 时启动即打开（发布前置 false） */
     debug: {

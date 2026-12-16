@@ -398,23 +398,24 @@ function eggList(state) {
 
 /* 在该品质池里抽一条：先判彩蛋，再按权重抽常规鱼。
  * 彩蛋用独立概率，不受 drawWeight 总和变化影响 —— 想调 1% 就改 eggRate。 */
-function rollInRarity(rarity) {
+function rollInRarity(rarity, rng) {
+    var rnd = rng || Math.random;
     if (isLegend(rarity)) {
         var L = legendCfg();
         /* 传奇鱼苗的主产出 + 第二档（金鲤鱼）：先判 bonus，剩下都是主鱼 */
-        if (L.bonus && L.bonus.speciesId && Math.random() < (L.bonus.rate || 0)) {
+        if (L.bonus && L.bonus.speciesId && rnd() < (L.bonus.rate || 0)) {
             return fishLib.speciesById(L.bonus.speciesId);
         }
         return fishLib.speciesById(L.speciesId);
     }
     var secrets = secretPool(rarity);
     for (var s = 0; s < secrets.length; s++) {
-        if (Math.random() < secrets[s].eggRate) return secrets[s];
+        if (rnd() < secrets[s].eggRate) return secrets[s];
     }
 
     var pool = rarityPool(rarity);
     if (!pool.list.length) return fishLib.speciesById(cfg.species[0].id);
-    var r = Math.random() * pool.total;
+    var r = rnd() * pool.total;
     var acc = 0;
     for (var i = 0; i < pool.list.length; i++) {
         acc += pool.list[i].drawWeight || 1;

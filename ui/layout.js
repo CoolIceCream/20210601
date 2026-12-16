@@ -551,38 +551,54 @@ function pondGameEndBtnRect(k) {
     return { x: c.x + 18 + k * (bw + gap), y: c.y + c.h - 16 - 46, w: bw, h: 46 };
 }
 
-/* ---- 1.1.0 词牌阵（全屏浮层，简单版小丑牌）----
- *   头部（徽章 + 标题 + 今日剩余 + 关闭）
- *   5 个牌阵槽（已选词条牌）
- *   当前牌型/预估值条
- *   3 张待选词条牌（每轮 3 选 1）
- *   牌型倍率小抄
- *   底部：换一批 + 提示
- *   选满 5 张 → 结算卡（同屏盖在牌桌上） */
+/* ---- 1.2.0 词牌阵 · 词条对战（全屏浮层）----
+ *   顶部标题 + 右上关闭
+ *   我方 / 对手 总分条（含轮次与胜场圆点）
+ *   对手词库：5 张小牌
+ *   我方牌阵：5 个词条槽
+ *   当前牌型 / 预估分条
+ *   3 张待选词条牌（来自自己的词条库）
+ *   底部：词条库说明
+ *   5 轮结束 → 赢了先抽对手一张牌（steal 浮层）→ 结算卡 */
 var WD_TOP = C.SB + 12;
 var WD_SAFE = Math.min(C.SAFE_BOTTOM || 0, 16);
 var WD_BOTTOM = H - 18 - WD_SAFE;
 
+var WD_SCORE_Y = WD_TOP + 46;
+var WD_SCORE_H = 54;
+
+var WD_NPC_LABEL_Y = WD_SCORE_Y + WD_SCORE_H + 8;
+var WD_NPC_GAP = 5;
+var WD_NPC_CARD_W = 44;
+var WD_NPC_CARD_H = 54;
+var WD_NPC_Y = WD_NPC_LABEL_Y + 14;
+
 var WD_SLOT_GAP = 6;
 var WD_SLOT_W = Math.floor((W - 28 - WD_SLOT_GAP * 4) / 5);
-var WD_SLOT_H = Math.round(WD_SLOT_W * 1.34);
-var WD_SLOT_Y = WD_TOP + 46;
+var WD_SLOT_H = Math.round(WD_SLOT_W * 1.28);
+var WD_SLOT_Y = WD_NPC_Y + WD_NPC_CARD_H + 10;
 
-var WD_COMBO_H = 44;
-var WD_COMBO_Y = WD_SLOT_Y + WD_SLOT_H + 10;
+var WD_COMBO_H = 40;
+var WD_COMBO_Y = WD_SLOT_Y + WD_SLOT_H + 8;
+
+var WD_FOOT_H = 42;
+var WD_FOOT_Y = WD_BOTTOM - WD_FOOT_H;
 
 var WD_CARD_GAP = 12;
 var WD_CARD_W = Math.floor((W - 28 - WD_CARD_GAP * 2) / 3);
-var WD_CARD_H = Math.min(232, Math.max(196, Math.round(WD_CARD_W * 2.0)));
-var WD_CARD_Y = WD_COMBO_Y + WD_COMBO_H + 34;
-
-var WD_HELP_H = 62;
-var WD_HELP_Y = WD_CARD_Y + WD_CARD_H + 10;
-var WD_FOOT_H = 46;
-var WD_FOOT_Y = WD_BOTTOM - WD_FOOT_H;
+var WD_CARD_Y = WD_COMBO_Y + WD_COMBO_H + 28;
+var WD_CARD_H = Math.min(214, Math.max(170, WD_FOOT_Y - 10 - WD_CARD_Y));
 
 function wordCloseRect() {
     return { x: W - 52, y: WD_TOP, w: 36, h: 36 };
+}
+function wordScoreRect() {
+    return { x: 14, y: WD_SCORE_Y, w: W - 28, h: WD_SCORE_H };
+}
+function wordNpcCardRect(i) {
+    var span = WD_NPC_CARD_W * 5 + WD_NPC_GAP * 4;
+    var x0 = 14 + (W - 28 - span) / 2;
+    return { x: x0 + i * (WD_NPC_CARD_W + WD_NPC_GAP), y: WD_NPC_Y, w: WD_NPC_CARD_W, h: WD_NPC_CARD_H };
 }
 function wordSlotRect(i) {
     var span = WD_SLOT_W * 5 + WD_SLOT_GAP * 4;
@@ -597,19 +613,30 @@ function wordOfferRect(i) {
     var x0 = 14 + (W - 28 - span) / 2;
     return { x: x0 + i * (WD_CARD_W + WD_CARD_GAP), y: WD_CARD_Y, w: WD_CARD_W, h: WD_CARD_H };
 }
-function wordHelpRect() {
-    return { x: 14, y: WD_HELP_Y, w: W - 28, h: WD_HELP_H };
-}
-function wordRerollRect() {
-    return { x: 16, y: WD_FOOT_Y, w: 136, h: WD_FOOT_H };
-}
 function wordFootTipRect() {
-    return { x: 162, y: WD_FOOT_Y, w: W - 178, h: WD_FOOT_H };
+    return { x: 14, y: WD_FOOT_Y, w: W - 28, h: WD_FOOT_H };
+}
+function wordStealCardBoxRect() {
+    var w = W - 36, h = 286;
+    return { x: 18, y: Math.max(WD_TOP + 30, Math.round((H - h) / 2)), w: w, h: h };
+}
+function wordStealCardRect(i) {
+    var c = wordStealCardBoxRect();
+    var gap = 6;
+    var cw = Math.floor((c.w - 36 - gap * 4) / 5);
+    var span = cw * 5 + gap * 4;
+    var x0 = c.x + (c.w - span) / 2;
+    return { x: x0 + i * (cw + gap), y: c.y + 68, w: cw, h: 88 };
+}
+function wordStealSkipRect() {
+    var c = wordStealCardBoxRect();
+    var w = 130, h = 40;
+    return { x: c.x + (c.w - w) / 2, y: c.y + c.h - 16 - h, w: w, h: h };
 }
 function wordResultCardRect() {
-    var w = W - 36;
-    var h = Math.min(460, H - 150);
-    return { x: (W - w) / 2, y: Math.max(WD_TOP + 16, Math.round((H - h) / 2)), w: w, h: h };
+    var w = W - 30;
+    var h = Math.min(540, H - 60);
+    return { x: (W - w) / 2, y: Math.max(WD_TOP + 8, Math.round((H - h) / 2)), w: w, h: h };
 }
 function wordResultBtnRect(k) {
     var c = wordResultCardRect();
@@ -943,24 +970,33 @@ module.exports = {
     pondGameEndCardRect: pondGameEndCardRect,
     pondGameEndBtnRect: pondGameEndBtnRect,
 
-    /* 1.1.0 词牌阵 */
+    /* 1.2.0 词牌阵 · 词条对战 */
     WD_TOP: WD_TOP,
     WD_BOTTOM: WD_BOTTOM,
+    WD_SCORE_Y: WD_SCORE_Y,
+    WD_SCORE_H: WD_SCORE_H,
+    WD_NPC_LABEL_Y: WD_NPC_LABEL_Y,
+    WD_NPC_Y: WD_NPC_Y,
+    WD_NPC_CARD_W: WD_NPC_CARD_W,
+    WD_NPC_CARD_H: WD_NPC_CARD_H,
     WD_SLOT_Y: WD_SLOT_Y,
+    WD_COMBO_Y: WD_COMBO_Y,
+    WD_COMBO_H: WD_COMBO_H,
     WD_CARD_Y: WD_CARD_Y,
     WD_CARD_W: WD_CARD_W,
     WD_CARD_H: WD_CARD_H,
-    WD_HELP_Y: WD_HELP_Y,
-    WD_HELP_H: WD_HELP_H,
     WD_FOOT_Y: WD_FOOT_Y,
     WD_FOOT_H: WD_FOOT_H,
     wordCloseRect: wordCloseRect,
+    wordScoreRect: wordScoreRect,
+    wordNpcCardRect: wordNpcCardRect,
     wordSlotRect: wordSlotRect,
     wordComboRect: wordComboRect,
     wordOfferRect: wordOfferRect,
-    wordHelpRect: wordHelpRect,
-    wordRerollRect: wordRerollRect,
     wordFootTipRect: wordFootTipRect,
+    wordStealCardBoxRect: wordStealCardBoxRect,
+    wordStealCardRect: wordStealCardRect,
+    wordStealSkipRect: wordStealSkipRect,
     wordResultCardRect: wordResultCardRect,
     wordResultBtnRect: wordResultBtnRect,
     BAG_TOP: BAG_TOP,

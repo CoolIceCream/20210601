@@ -68,19 +68,23 @@ function create() {
             medals: { gold: 0, silver: 0, bronze: 0 }
         },
 
-        /* ---- 1.1.0 词牌阵 ----
+        /* ---- 1.2.0 词牌阵 · 词条对战 ----
          * day      今天日期 YYYYMMDD（换天重置今日次数 count）
-         * best     历史最高分
+         * best     历史最高最终分
          * bestHand 最高分那局的牌型摘要（如「对子 · 三才 · 金鳞」）
          * total    累计开局次数
-         * tiers    铜 / 银 / 金 / 彩牌 累计次数 */
+         * wins     累计对局胜利次数
+         * fries    各稀有度奖励鱼苗累计条数
+         * extras   对战赢来、加入词条库的牌 [{traitId, lv}] */
         word: {
             day: 0,
             count: 0,
             best: 0,
             bestHand: '',
             total: 0,
-            tiers: { bronze: 0, silver: 0, gold: 0, rainbow: 0 }
+            wins: 0,
+            fries: { R: 0, SR: 0, SSR: 0 },
+            extras: []
         },
 
         /* ---- 图鉴收录：曾经拥有过的鱼种（卖掉/被吃也算） ----
