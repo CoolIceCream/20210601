@@ -137,19 +137,30 @@ function draw(ctx, state, session) {
     } else if (!cloud.available()) {
         ctx.fillStyle = 'rgba(120,100,88,0.8)';
         ctx.fillText('当前环境不支持云存档', c.x + c.w / 2, c.y + 186);
+    } else if (!st.user) {
+        /* 手机 / 手机微信里中继只给电脑端扫码页，别写「一键登录」误导玩家 */
+        ctx.fillStyle = 'rgba(120,100,88,0.78)';
+        ctx.fillText(cloud.canScanLogin() ? '电脑浏览器可微信扫码登录' : '本机进度照常保存 · 换设备需电脑扫码',
+            c.x + c.w / 2, c.y + 186);
     } else {
         ctx.fillStyle = 'rgba(120,100,88,0.7)';
-        ctx.fillText(st.user ? '已开启自动同步' : '微信内打开可一键登录', c.x + c.w / 2, c.y + 186);
+        ctx.fillText('已开启自动同步', c.x + c.w / 2, c.y + 186);
     }
 
     /* 按钮 */
     var busy = !!st.busy;
+    var canScan = cloud.canScanLogin();
     var b0 = L.cloudBtnRect(0);
     var b1 = L.cloudBtnRect(1);
     var b2 = L.cloudBtnRect(2);
 
     if (!st.user) {
-        btn(ctx, b0, busy ? '登录中…' : '微信登录', { primary: true, disabled: busy });
+        if (canScan) {
+            btn(ctx, b0, busy ? '登录中…' : '微信登录', { primary: true, disabled: busy });
+        } else {
+            /* 手机端不做登录跳转：点了只会被踢去扫不了的码页，回来还整页重载 */
+            btn(ctx, b0, '请在电脑浏览器扫码登录', { disabled: true });
+        }
         btn(ctx, b1, '登录后可载入云端', { disabled: true });
     } else if (st.pending) {
         /* 云端更新时把「载入」提为主操作，避免玩家顺手点了上传、
@@ -168,9 +179,10 @@ function draw(ctx, state, session) {
     ctx.textBaseline = 'middle';
     ctx.font = '600 10.5px ' + TT.font;
     ctx.fillStyle = 'rgba(120,100,88,0.72)';
-    var tip = st.pending
-        ? '载入会用云端进度替换本机，操作不可撤销'
-        : '存档只保存在你自己的账号下，别人看不到';
+    var tip;
+    if (st.pending) tip = '载入会用云端进度替换本机，操作不可撤销';
+    else if (!st.user && !canScan) tip = '在电脑浏览器打开本页，微信扫码登录后即可同步';
+    else tip = '存档只保存在你自己的账号下，别人看不到';
     ctx.fillText(tip, c.x + c.w / 2, b1.y + b1.h + 18);
 
     ctx.restore();

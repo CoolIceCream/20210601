@@ -3,6 +3,8 @@
  *
  * 覆盖：
  *   环境：没有 DOM / 没有 SDK 时 available() = false，初始化不抛
+ *   登录环境：手机（含手机微信）不跳扫码页、只提示去电脑；回调缺 provider 也能登；
+ *             回调参数（code/state/provider…）无论成败都从地址栏清掉
  *   解析：合法 payload 能接管，比当前版本新的存档拒绝
  *   同步：push 写入、pull 读回、summary 数值正确
  *   界面：云存档浮层整帧不报错、系统层入口能打开、关闭能收起
@@ -33,6 +35,7 @@ var rows = [];
 var session = null;
 var assigned = '';
 var callLog = [];
+var replaced = [];
 
 function makeDb() {
     return {
@@ -80,6 +83,14 @@ var mockClient = {
     database: makeDb()
 };
 
+global.history = {
+    replaceState: function (s, t, u) {
+        replaced.push(u);
+        try {
+            global.location.href = new URL(u, global.location.href).toString();
+        } catch (e) { /* 测试里忽略 */ }
+    }
+};
 global.window = {
     WorkBuddyCloud: {
         createWorkBuddyCloud: function (opts) {
@@ -88,13 +99,13 @@ global.window = {
             }
             return mockClient;
         }
-    }
+    },
+    history: global.history
 };
 global.location = {
     href: 'https://aquarium-fish.app.workbuddy.host/?sharecode=54LREH2A4J',
     assign: function (u) { assigned = u; }
 };
-global.history = { replaceState: function () {} };
 
 global.wx = {
     getWindowInfo: function () {
@@ -198,6 +209,7 @@ test('解析：合法 payload 能接管，未知新版本拒绝', function () {
 });
 
 test('登录：signIn 会跳到下发的授权地址', function () {
+    assert(cloudsave.canScanLogin(), '电脑浏览器应允许扫码登录');
     cloudsave.signIn();
     return new Promise(function (resolve) { setTimeout(resolve, 30); }).then(function () {
         assert(assigned.indexOf('https://relay.example/auth') === 0, '应跳转授权地址，实际 ' + assigned);
@@ -205,14 +217,80 @@ test('登录：signIn 会跳到下发的授权地址', function () {
     });
 });
 
+function withUA(ua, fn) {
+    var oldDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+    Object.defineProperty(globalThis, 'navigator', { value: { userAgent: ua }, configurable: true });
+    try {
+        return fn();
+    } finally {
+        if (oldDesc) Object.defineProperty(globalThis, 'navigator', oldDesc);
+    }
+}
+
+test('手机微信：signIn 不跳转（不再把人踢去扫码页），只提示去电脑浏览器', function () {
+    assigned = '';
+    cloudsave.status.error = '';
+    var res = withUA('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 MicroMessenger/8.0.47', function () {
+        assert(cloudsave.isMobile(), '应识别为手机');
+        assert(cloudsave.inWechat(), '应识别为微信内');
+        assert(!cloudsave.canScanLogin(), '手机端不应允许扫码登录');
+        cloudsave.signIn();
+        return { assigned: assigned, error: cloudsave.status.error, busy: cloudsave.status.busy };
+    });
+    assert(res.assigned === '', '手机端不应发生任何跳转，实际 ' + res.assigned);
+    assert(/电脑/.test(res.error), '应提示到电脑浏览器登录：' + res.error);
+    assert(!res.busy, 'busy 应清空');
+    cloudsave.status.error = '';
+    return res.error;
+});
+
+test('手机浏览器（非微信）：同样不跳转，也不误判成微信内', function () {
+    assigned = '';
+    var res = withUA('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36', function () {
+        assert(cloudsave.isMobile() && !cloudsave.inWechat(), '安卓浏览器：手机但不在微信内');
+        cloudsave.signIn();
+        return { assigned: assigned, error: cloudsave.status.error };
+    });
+    assert(res.assigned === '', '手机浏览器也不应跳扫码页，实际 ' + res.assigned);
+    assert(/电脑/.test(res.error), '应提示到电脑浏览器登录：' + res.error);
+    cloudsave.status.error = '';
+    return '安卓 Chrome 不跳转';
+});
+
 test('登录回调：handleWechatWebCallback 成功后拿到用户', function () {
+    replaced.length = 0;
     global.location.href = 'https://aquarium-fish.app.workbuddy.host/?code=abc&state=s1&provider=wechat';
     cloudsave.resume();
     return new Promise(function (resolve) { setTimeout(resolve, 80); }).then(function () {
         var st = cloudsave.status;
         assert(st.user && st.user.id === 'u_1001', '应拿到用户，实际 ' + JSON.stringify(st.user));
         assert(!st.busy, 'busy 应清空');
+        assert(replaced.length === 1 && replaced[0] === '/', '回调参数应被清掉，实际 ' + replaced[0]);
         return cloudsave.userLabel();
+    });
+});
+
+test('登录回调：缺 provider 也按微信处理；失败同样清掉一次性参数', function () {
+    var old = mockClient.auth.handleWechatWebCallback;
+    var got = null;
+    mockClient.auth.handleWechatWebCallback = function (u) {
+        got = u;
+        return Promise.resolve({ error: { message: '微信登录失败，请重新尝试' } });
+    };
+    replaced.length = 0;
+    global.location.href = 'https://aquarium-fish.app.workbuddy.host/?sharecode=54LREH2A4J&code=abc&state=s2';
+    cloudsave.resume();
+    return new Promise(function (resolve) { setTimeout(resolve, 60); }).then(function () {
+        mockClient.auth.handleWechatWebCallback = old;
+        assert(got && got.indexOf('code=abc') > 0, 'SDK 应拿到原始回调地址，实际 ' + got);
+        assert(replaced.length === 1, '应清一次地址栏');
+        var q = new URL(replaced[0], 'https://aquarium-fish.app.workbuddy.host/').searchParams;
+        assert(!q.has('code') && !q.has('state') && !q.has('provider'), 'code/state/provider 应被清掉：' + replaced[0]);
+        assert(q.get('sharecode') === '54LREH2A4J', '分享码应保留：' + replaced[0]);
+        assert(/失败/.test(cloudsave.status.error), '应显示失败原因：' + cloudsave.status.error);
+        assert(!cloudsave.status.busy, 'busy 应清空');
+        cloudsave.status.error = '';
+        return replaced[0] + ' · 缺 provider 可登录、失败也清参数';
     });
 });
 
@@ -277,11 +355,16 @@ test('渲染：云存档浮层整帧不报错', function () {
     sessionState.cloudOpen = true;
     renderer.draw(s, sessionState, 0.016);
 
-    /* 未登录态也画一帧 */
+    /* 未登录态也画一帧（电脑：微信登录按钮） */
     cloudsave.status.user = null;
     renderer.draw(s, sessionState, 0.016);
 
-    return '登录 / 未登录各一帧';
+    /* 手机微信未登录态：走「请在电脑浏览器扫码登录」分支 */
+    withUA('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 MicroMessenger/8.0.47', function () {
+        renderer.draw(s, sessionState, 0.016);
+    });
+
+    return '登录 / 未登录（电脑 + 手机微信）各一帧';
 });
 
 test('触摸：系统层点「云存档」打开浮层，点关闭收起', function () {
@@ -298,6 +381,27 @@ test('触摸：系统层点「云存档」打开浮层，点关闭收起', funct
     touch.tap(close.x + close.w / 2, close.y + close.h / 2, env);
     assert(!sessionState.cloudOpen, '应收起浮层');
     return '开 → 关';
+});
+
+test('触摸：手机微信里点未登录主按钮不跳转，只弹提示并写面板提示', function () {
+    var s = freshState(500);
+    var env = envOf(s);
+    assigned = '';
+    cloudsave.status.user = null;
+    cloudsave.status.error = '';
+    resetSession();
+    sessionState.cloudOpen = true;
+    var b0 = L.cloudBtnRect(0);
+    withUA('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 MicroMessenger/8.0.47', function () {
+        touch.tap(b0.x + b0.w / 2, b0.y + b0.h / 2, env);
+    });
+    assert(assigned === '', '不应跳授权页，实际 ' + assigned);
+    assert(sessionState.toast && /电脑/.test(sessionState.toast.text || JSON.stringify(sessionState.toast)),
+        '应弹出提示：' + JSON.stringify(sessionState.toast));
+    assert(/电脑/.test(cloudsave.status.error), '面板应显示提示：' + cloudsave.status.error);
+    cloudsave.status.error = '';
+    resetSession();
+    return '不跳转 + toast + 面板提示';
 });
 
 test('退出登录：清掉用户与云端缓存', function () {

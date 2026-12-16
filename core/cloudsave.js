@@ -49,6 +49,31 @@ function available() {
     return !!CC.enabled && hasDom() && !!sdkGlobal();
 }
 
+/* ---------------- 登录环境判定 ----------------
+ * 微信登录走的是中继下发的「电脑端扫码登录页」(qrconnect)。
+ * 手机上打不开这个码，微信里点「微信登录」只会被踢出游戏页、
+ * 弹到扫码页；用户返回时页面重新加载，看起来就像一直重启。
+ * 所以手机端一律不发起授权跳转，只在面板里给出说明。 */
+function uaString() {
+    try {
+        if (typeof navigator !== 'undefined' && navigator.userAgent) return String(navigator.userAgent);
+    } catch (e) { /* 取不到就按电脑处理 */ }
+    return '';
+}
+
+function isMobile() {
+    return /Android|iPhone|iPod|Mobile|HarmonyOS/i.test(uaString());
+}
+
+function inWechat() {
+    return /MicroMessenger/i.test(uaString());
+}
+
+/** 能不能发起微信扫码登录：只有电脑浏览器可以 */
+function canScanLogin() {
+    return !isMobile();
+}
+
 /* ---------------- 小工具 ---------------- */
 
 function summaryOf(payload) {
@@ -76,11 +101,15 @@ function userLabel() {
     return id ? ('玩家 ' + id.slice(-6)) : '已登录';
 }
 
+/* 回调地址上的一次性参数：授权码用完即废，
+ * 失败时也必须摘掉，否则每次刷新都会拿着旧 code 再登一次、反复报错。 */
+var CB_KEYS = ['code', 'state', 'provider', 'error', 'error_description', 'error_uri', 'provider_id', 'scope'];
+
 function clearCallbackParams() {
     if (!hasDom() || !window.history) return;
     try {
         var url = new URL(location.href);
-        ['code', 'state', 'provider'].forEach(function (k) { url.searchParams.delete(k); });
+        for (var i = 0; i < CB_KEYS.length; i++) url.searchParams.delete(CB_KEYS[i]);
         history.replaceState(null, '', url.pathname + url.search + url.hash);
     } catch (e) { /* 改地址栏失败不影响登录结果 */ }
 }
@@ -132,15 +161,23 @@ function resume() {
     var chain = Promise.resolve(null);
 
     if (hasCb) {
-        var handler = provider === 'workbuddy'
+        var origHref = location.href;
+        /* 参数先摘掉再处理：授权页跳回来只该登一次，绝不能因为刷新反复重登 */
+        clearCallbackParams();
+
+        /* 中继回调有的场景只带 code + state、不带 provider；
+         * 这个应用只接了微信登录，缺省按微信处理（之前缺 provider 会直接报「用不了」） */
+        var wantWorkBuddy = provider === 'workbuddy';
+        var handler = wantWorkBuddy
             ? client.auth.handleWorkBuddyCallback
-            : (provider === 'wechat' ? client.auth.handleWechatWebCallback : null);
+            : client.auth.handleWechatWebCallback;
         if (typeof handler !== 'function') {
             st.error = '这个登录方式用不了，请更新页面后重试';
             return;
         }
         st.busy = 'login';
-        chain = handler.call(client.auth).then(function (r) {
+        /* 把原始地址显式传给 SDK：地址栏已经被我们清过一次了 */
+        chain = handler.call(client.auth, origHref).then(function (r) {
             st.busy = '';
             if (r && r.error) {
                 st.error = r.error.message || '登录失败';
@@ -148,7 +185,6 @@ function resume() {
             }
             if (r && r.data) {
                 st.user = r.data.user || null;
-                clearCallbackParams();
                 return r.data;
             }
             /* 空结果 = 普通打开，不是错误 */
@@ -172,16 +208,24 @@ function resume() {
     });
 }
 
-/* 微信网页登录：微信内一键授权，电脑浏览器出二维码 */
+/* 微信网页登录：电脑浏览器出二维码用手机扫。
+ * 手机（含手机微信）里绝不跳转——中继给的是电脑端扫码页，手机扫不了，
+ * 跳出去再回来页面会整体重载，玩家看到的就是「一直重启」。 */
 function signIn() {
     if (!client) init();
     if (!client) return;
     if (st.busy) return;
 
+    if (!canScanLogin()) {
+        st.busy = '';
+        st.error = '请到电脑浏览器打开本页，再用微信扫码登录';
+        return;
+    }
+
     var back = '';
     try {
         var url = new URL(location.href);
-        ['code', 'state', 'provider'].forEach(function (k) { url.searchParams.delete(k); });
+        for (var i = 0; i < CB_KEYS.length; i++) url.searchParams.delete(CB_KEYS[i]);
         back = url.toString();
     } catch (e) {
         back = CC.endpoint + '/';
@@ -360,6 +404,9 @@ function adopt(payload) {
 
 module.exports = {
     available: available,
+    canScanLogin: canScanLogin,
+    isMobile: isMobile,
+    inWechat: inWechat,
     init: init,
     resume: resume,
     signIn: signIn,

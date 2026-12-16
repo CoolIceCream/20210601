@@ -612,6 +612,12 @@ function handleCloud(x, y, env) {
     if (U.inRect(x, y, L.cloudBtnRect(0))) {
         if (!st.user) {
             cloudsave.init();
+            if (!cloudsave.canScanLogin()) {
+                /* 手机端不跳授权页：面板里同时给持久提示，这里只补一句 toast */
+                st.error = '请到电脑浏览器打开本页，再用微信扫码登录';
+                session.showToast('请到电脑浏览器打开本页扫码登录');
+                return;
+            }
             cloudsave.signIn();
             return;
         }
