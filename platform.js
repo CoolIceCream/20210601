@@ -160,24 +160,27 @@ function getStorage(key) {
     return memoryStore[key] || null;
 }
 
+/* 返回 true = 写进去了；false = 写失败（隐私模式 / 配额满 / 接口抛错）。
+ * 存档层靠这个返回值决定要不要提示玩家，不能在里层把失败吞成「成功」。 */
 function setStorage(key, value) {
     if (wxApi && wxApi.setStorageSync) {
         try {
             wxApi.setStorageSync(key, value);
+            return true;
         } catch (e) {
-            /* 存储写失败（超额/隐私模式）不应中断游戏 */
+            return false;
         }
-        return;
     }
     if (hasDom && window.localStorage) {
         try {
             window.localStorage.setItem(key, JSON.stringify(value));
+            return true;
         } catch (e2) {
-            /* 同上 */
+            return false;
         }
-        return;
     }
     memoryStore[key] = value;
+    return true;
 }
 
 function removeStorage(key) {
@@ -194,6 +197,120 @@ function removeStorage(key) {
         return;
     }
     delete memoryStore[key];
+}
+
+/* ---------------- 本地备份（IndexedDB，仅网页版） ----------------
+ * localStorage 在少数情况下会写失败或被单独清掉（隐私模式、清理缓存）。
+ * 网页版另在 IndexedDB 里留一份镜像，启动时主存档和备份键都没有了就从这里找回。
+ * 小游戏走 wx 存储（本身可靠），这些接口在那边都是空操作。 */
+
+var IDB_NAME = 'aquarium_local';
+var IDB_STORE = 'kv';
+
+function idbAvailable() {
+    return !wxApi && hasDom && typeof indexedDB !== 'undefined';
+}
+
+function idbOpen() {
+    return new Promise(function (resolve) {
+        if (!idbAvailable()) { resolve(null); return; }
+        var req;
+        try {
+            req = indexedDB.open(IDB_NAME, 1);
+        } catch (e) {
+            resolve(null);
+            return;
+        }
+        /* 某些隐私模式下 open 既不成功也不报错，超时当不可用 */
+        var settled = false;
+        var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            resolve(null);
+        }, 1500);
+        function done(db) {
+            if (settled) {
+                if (db) { try { db.close(); } catch (e0) { /* 忽略 */ } }
+                return;
+            }
+            settled = true;
+            clearTimeout(timer);
+            resolve(db || null);
+        }
+        req.onupgradeneeded = function () {
+            try {
+                if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+                    req.result.createObjectStore(IDB_STORE);
+                }
+            } catch (e1) { /* onerror 会兜住 */ }
+        };
+        req.onerror = function () { done(null); };
+        req.onblocked = function () { done(null); };
+        req.onsuccess = function () { done(req.result); };
+    });
+}
+
+function idbSet(key, value) {
+    if (!idbAvailable()) return Promise.resolve(false);
+    return idbOpen().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(JSON.stringify(value), key);
+                tx.oncomplete = function () {
+                    try { db.close(); } catch (e0) { /* 忽略 */ }
+                    resolve(true);
+                };
+                tx.onerror = function () { resolve(false); };
+                tx.onabort = function () { resolve(false); };
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }).catch(function () { return false; });
+}
+
+function idbGet(key) {
+    if (!idbAvailable()) return Promise.resolve(null);
+    return idbOpen().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readonly');
+                var req = tx.objectStore(IDB_STORE).get(key);
+                req.onsuccess = function () {
+                    var v = req.result;
+                    if (typeof v === 'string') {
+                        try { v = JSON.parse(v); } catch (e) { v = null; }
+                    }
+                    try { db.close(); } catch (e0) { /* 忽略 */ }
+                    resolve(v == null ? null : v);
+                };
+                req.onerror = function () { resolve(null); };
+            } catch (e) {
+                resolve(null);
+            }
+        });
+    }).catch(function () { return null; });
+}
+
+function idbRemove(key) {
+    if (!idbAvailable()) return Promise.resolve(false);
+    return idbOpen().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete(key);
+                tx.oncomplete = function () { resolve(true); };
+                tx.onerror = function () { resolve(false); };
+                tx.onabort = function () { resolve(false); };
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }).catch(function () { return false; });
 }
 
 /* ---------------- 时间 ---------------- */
@@ -389,6 +506,10 @@ module.exports = {
     getStorage: getStorage,
     setStorage: setStorage,
     removeStorage: removeStorage,
+    idbAvailable: idbAvailable,
+    idbSet: idbSet,
+    idbGet: idbGet,
+    idbRemove: idbRemove,
     now: now,
     raf: raf,
     onShow: onShow,

@@ -374,6 +374,7 @@ test('存档：v3 写入后读回一致', function () {
 
 test('存档迁移：v2 旧键位能升级到 v3', function () {
     delete store[save.KEY];
+    delete store[save.BAK_KEY];
     store['aquarium_save_v2'] = {
         v: 2,
         coins: { fish: 500, s: 0 },
@@ -392,6 +393,7 @@ test('存档迁移：v2 旧键位能升级到 v3', function () {
 
 test('存档迁移：v1 旧档能升级成 v3', function () {
     delete store[save.KEY];
+    delete store[save.BAK_KEY];
     delete store['aquarium_save_v2'];
     store['aquarium_game_v1'] = {
         gold: 500,

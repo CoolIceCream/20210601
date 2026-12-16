@@ -362,24 +362,27 @@ function getStorage(key) {
     return memoryStore[key] || null;
 }
 
+/* 返回 true = 写进去了；false = 写失败（隐私模式 / 配额满 / 接口抛错）。
+ * 存档层靠这个返回值决定要不要提示玩家，不能在里层把失败吞成「成功」。 */
 function setStorage(key, value) {
     if (wxApi && wxApi.setStorageSync) {
         try {
             wxApi.setStorageSync(key, value);
+            return true;
         } catch (e) {
-            /* 存储写失败（超额/隐私模式）不应中断游戏 */
+            return false;
         }
-        return;
     }
     if (hasDom && window.localStorage) {
         try {
             window.localStorage.setItem(key, JSON.stringify(value));
+            return true;
         } catch (e2) {
-            /* 同上 */
+            return false;
         }
-        return;
     }
     memoryStore[key] = value;
+    return true;
 }
 
 function removeStorage(key) {
@@ -396,6 +399,120 @@ function removeStorage(key) {
         return;
     }
     delete memoryStore[key];
+}
+
+/* ---------------- 本地备份（IndexedDB，仅网页版） ----------------
+ * localStorage 在少数情况下会写失败或被单独清掉（隐私模式、清理缓存）。
+ * 网页版另在 IndexedDB 里留一份镜像，启动时主存档和备份键都没有了就从这里找回。
+ * 小游戏走 wx 存储（本身可靠），这些接口在那边都是空操作。 */
+
+var IDB_NAME = 'aquarium_local';
+var IDB_STORE = 'kv';
+
+function idbAvailable() {
+    return !wxApi && hasDom && typeof indexedDB !== 'undefined';
+}
+
+function idbOpen() {
+    return new Promise(function (resolve) {
+        if (!idbAvailable()) { resolve(null); return; }
+        var req;
+        try {
+            req = indexedDB.open(IDB_NAME, 1);
+        } catch (e) {
+            resolve(null);
+            return;
+        }
+        /* 某些隐私模式下 open 既不成功也不报错，超时当不可用 */
+        var settled = false;
+        var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            resolve(null);
+        }, 1500);
+        function done(db) {
+            if (settled) {
+                if (db) { try { db.close(); } catch (e0) { /* 忽略 */ } }
+                return;
+            }
+            settled = true;
+            clearTimeout(timer);
+            resolve(db || null);
+        }
+        req.onupgradeneeded = function () {
+            try {
+                if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+                    req.result.createObjectStore(IDB_STORE);
+                }
+            } catch (e1) { /* onerror 会兜住 */ }
+        };
+        req.onerror = function () { done(null); };
+        req.onblocked = function () { done(null); };
+        req.onsuccess = function () { done(req.result); };
+    });
+}
+
+function idbSet(key, value) {
+    if (!idbAvailable()) return Promise.resolve(false);
+    return idbOpen().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(JSON.stringify(value), key);
+                tx.oncomplete = function () {
+                    try { db.close(); } catch (e0) { /* 忽略 */ }
+                    resolve(true);
+                };
+                tx.onerror = function () { resolve(false); };
+                tx.onabort = function () { resolve(false); };
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }).catch(function () { return false; });
+}
+
+function idbGet(key) {
+    if (!idbAvailable()) return Promise.resolve(null);
+    return idbOpen().then(function (db) {
+        if (!db) return null;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readonly');
+                var req = tx.objectStore(IDB_STORE).get(key);
+                req.onsuccess = function () {
+                    var v = req.result;
+                    if (typeof v === 'string') {
+                        try { v = JSON.parse(v); } catch (e) { v = null; }
+                    }
+                    try { db.close(); } catch (e0) { /* 忽略 */ }
+                    resolve(v == null ? null : v);
+                };
+                req.onerror = function () { resolve(null); };
+            } catch (e) {
+                resolve(null);
+            }
+        });
+    }).catch(function () { return null; });
+}
+
+function idbRemove(key) {
+    if (!idbAvailable()) return Promise.resolve(false);
+    return idbOpen().then(function (db) {
+        if (!db) return false;
+        return new Promise(function (resolve) {
+            try {
+                var tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete(key);
+                tx.oncomplete = function () { resolve(true); };
+                tx.onerror = function () { resolve(false); };
+                tx.onabort = function () { resolve(false); };
+            } catch (e) {
+                resolve(false);
+            }
+        });
+    }).catch(function () { return false; });
 }
 
 /* ---------------- 时间 ---------------- */
@@ -591,6 +708,10 @@ module.exports = {
     getStorage: getStorage,
     setStorage: setStorage,
     removeStorage: removeStorage,
+    idbAvailable: idbAvailable,
+    idbSet: idbSet,
+    idbGet: idbGet,
+    idbRemove: idbRemove,
     now: now,
     raf: raf,
     onShow: onShow,
@@ -1638,7 +1759,7 @@ var cfg = {
     },
 
     /* 对外展示的版本号（系统弹层里显示） */
-    version: '1.2.0',
+    version: '1.2.1',
 
     /* 版本号：改了存档结构要加 1，并在 core/save.js 补迁移
      * v4 = M2 多鱼缸（tankCount / activeTank / 每条鱼的 tk）
@@ -2822,9 +2943,18 @@ var stateModule = require('./state.js');
 var storage = require('./storage.js');
 var codex = require('./codex.js');
 
+/* 本地存档一共三处兜底（1.2.1）：
+ *   1. 主键 aquarium_save（读档首选）
+ *   2. 备份键 aquarium_save_bak：每次写主键时同步写一份，主键缺失/损坏时顶上
+ *   3. 网页版另写一份到 IndexedDB（platform.idbSet）：localStorage 被清空时找回 */
 var KEY = 'aquarium_save';
+var BAK_KEY = 'aquarium_save_bak';
 var LEGACY_V2_KEY = 'aquarium_save_v2';
 var LEGACY_V1_KEYS = ['aquarium_game_v1'];
+
+/* 保存状态（系统面板显示用）：at 上次写盘时间，ok 主键是否写成功，
+ * bak 备份键是否写成功，idbAt 上次写 IndexedDB 的时间 */
+var meta = { at: 0, ok: true, bak: false, idbAt: 0 };
 
 /* ---------------- 序列化 ---------------- */
 
@@ -2950,9 +3080,35 @@ function serialize(state) {
     };
 }
 
+/* 网页版 IndexedDB 镜像：节流合并，频繁调用只写最后一版 */
+var idbTimer = null;
+var idbPending = null;
+
+function queueIdb(payload) {
+    if (!platform.idbAvailable || !platform.idbAvailable()) return;
+    idbPending = payload;
+    if (idbTimer) return;
+    idbTimer = setTimeout(function () {
+        idbTimer = null;
+        var p = idbPending;
+        idbPending = null;
+        if (!p) return;
+        platform.idbSet(KEY, p).then(function (done) {
+            if (done) meta.idbAt = platform.now();
+        }).catch(function () { /* 备份失败不影响主流程 */ });
+    }, 400);
+    if (idbTimer && typeof idbTimer.unref === 'function') idbTimer.unref();
+}
+
 function save(state) {
     var payload = serialize(state);
-    platform.setStorage(KEY, payload);
+    var ok = platform.setStorage(KEY, payload) !== false;
+    /* 主键写失败（配额满/隐私模式）也照样刷新备份，下次读档还能从备份恢复 */
+    var bakOk = platform.setStorage(BAK_KEY, payload) !== false;
+    meta.at = platform.now();
+    meta.ok = ok;
+    meta.bak = bakOk;
+    queueIdb(payload);
     return payload;
 }
 
@@ -3165,6 +3321,13 @@ function loadRaw() {
     var parsed = parseRaw(raw);
     if (parsed) return parsed;
 
+    /* 主存档缺失或读坏了：先用本地备份顶上（source='backup'，调用方会立即回写主键） */
+    var bak = platform.getStorage(BAK_KEY);
+    var parsedBak = parseRaw(bak);
+    if (parsedBak) {
+        return { state: parsedBak.state, source: 'backup' };
+    }
+
     /* 旧键位：M0 时代存档在 aquarium_save_v2 里 */
     var old2 = platform.getStorage(LEGACY_V2_KEY);
     if (old2 && old2.v === 2) {
@@ -3178,6 +3341,19 @@ function loadRaw() {
         }
     }
     return null;
+}
+
+/* 同步读档找不到任何存档时，网页版再去 IndexedDB 镜像里找一次（异步）。
+ * 返回 Promise<{state, source:'backup'}|null>；小游戏端直接 null。 */
+function loadFromBackup() {
+    if (!platform.idbGet || !platform.idbAvailable || !platform.idbAvailable()) {
+        return Promise.resolve(null);
+    }
+    return platform.idbGet(KEY).then(function (raw) {
+        var parsed = parseRaw(raw);
+        if (!parsed) return null;
+        return { state: fitTank(parsed.state), source: 'backup' };
+    }).catch(function () { return null; });
 }
 
 function load() {
@@ -3196,19 +3372,27 @@ function adopt(raw) {
 
 function clear() {
     platform.removeStorage(KEY);
+    platform.removeStorage(BAK_KEY);
     platform.removeStorage(LEGACY_V2_KEY);
     for (var i = 0; i < LEGACY_V1_KEYS.length; i++) {
         platform.removeStorage(LEGACY_V1_KEYS[i]);
+    }
+    /* 清档连本地镜像一起清，免得下次启动又从 IndexedDB 把旧档找回来 */
+    if (platform.idbRemove) {
+        try { platform.idbRemove(KEY).catch(function () {}); } catch (e) { /* 忽略 */ }
     }
 }
 
 module.exports = {
     KEY: KEY,
+    BAK_KEY: BAK_KEY,
     save: save,
     load: load,
+    loadFromBackup: loadFromBackup,
     adopt: adopt,
     clear: clear,
-    serialize: serialize
+    serialize: serialize,
+    meta: meta
 };
 
   };
@@ -5993,10 +6177,10 @@ function sysBtnRect(k) {
     return { x: c.x + 22 + k * (bw + gap), y: c.y + c.h - 62, w: bw, h: 44 };
 }
 
-/* 系统卡里的「云存档」整行入口 */
+/* 系统卡里的「云存档」整行入口（可选功能，排在本机存档信息下面） */
 function sysCloudRect() {
     var c = sysCardRect();
-    return { x: c.x + 22, y: c.y + 186, w: c.w - 44, h: 48 };
+    return { x: c.x + 22, y: c.y + 202, w: c.w - 44, h: 44 };
 }
 
 /* ---- 云存档浮层 ----
@@ -21786,6 +21970,7 @@ var cfg = require('../config/index.js');
 var storage = require('../core/storage.js');
 var codexLib = require('../core/codex.js');
 var cloudsave = require('../core/cloudsave.js');
+var save = require('../core/save.js');
 var Th = require('./theme.js');
 var TT = Th.T;
 
@@ -21836,7 +22021,15 @@ function draw(ctx, state, session) {
     });
     ctx.restore();
 
-    /* 标题 */
+    /* 标题 + 副标题：这里只讲本机存档（优先展示它） */
+    var sm = save.meta || {};
+    var sub = '本机自动存档 · 每 6 秒保存';
+    var subColor = TT.textSoft;
+    if (sm.at && sm.ok === false) {
+        sub = '本机存档写入失败 · 请清理空间或换浏览器';
+        subColor = TT.coral;
+    }
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 19px ' + TT.font;
@@ -21844,19 +22037,30 @@ function draw(ctx, state, session) {
     ctx.fillText('系统', c.x + c.w / 2, c.y + 38);
 
     ctx.font = '600 11.5px ' + TT.font;
-    ctx.fillStyle = TT.textSoft;
-    ctx.fillText('卡通鱼缸 · 自动存档', c.x + c.w / 2, c.y + 62);
+    ctx.fillStyle = subColor;
+    ctx.fillText(sub, c.x + c.w / 2, c.y + 62);
 
     line(ctx, c.x + 26, c.y + 84, c.x + c.w - 26, c.y + 84, 'rgba(90,59,49,0.35)');
 
-    /* 三行状态 */
+    /* 四行状态：本地存档写没写成功一眼能看到 */
     var seen = codexLib.foundCount(state);
     var fishN = (state.fish || []).length;
-    row(ctx, c, c.y + 106, '版本', 'v' + (cfg.version || '0.12.0'), TT.goldDeep);
-    row(ctx, c, c.y + 134, '缸内鱼数', fishN + ' / ' + storage.slotsOf(state));
-    row(ctx, c, c.y + 162, '图鉴收集', seen + ' / ' + cfg.species.length, TT.goldDeep);
+    var localText = '自动保存';
+    var localColor = TT.text;
+    if (sm.at && sm.ok === false) {
+        localText = '写入失败';
+        localColor = TT.coral;
+    } else if (sm.at) {
+        var ld = new Date(sm.at);
+        localText = '已保存 ' + ('0' + ld.getHours()).slice(-2) + ':' + ('0' + ld.getMinutes()).slice(-2);
+        localColor = TT.goldDeep;
+    }
+    row(ctx, c, c.y + 104, '版本', 'v' + (cfg.version || '0.12.0'), TT.goldDeep);
+    row(ctx, c, c.y + 130, '缸内鱼数', fishN + ' / ' + storage.slotsOf(state));
+    row(ctx, c, c.y + 156, '图鉴收集', seen + ' / ' + cfg.species.length, TT.goldDeep);
+    row(ctx, c, c.y + 182, '本地存档', localText, localColor);
 
-    /* 云存档入口：整行可点，右边挂当前状态 */
+    /* 云存档入口：可选功能，整行可点，右边挂当前状态 */
     var cr = L.sysCloudRect();
     var cs = cloudsave.status;
     var usable = cloudsave.available();
@@ -21870,6 +22074,9 @@ function draw(ctx, state, session) {
     ctx.font = '800 13px ' + TT.font;
     ctx.fillStyle = usable ? TT.text : 'rgba(120,100,88,0.7)';
     ctx.fillText('云存档', cr.x + 16, cr.y + cr.h / 2);
+    ctx.font = '600 10px ' + TT.font;
+    ctx.fillStyle = 'rgba(120,100,88,0.72)';
+    ctx.fillText('可选 · 跨设备', cr.x + 60, cr.y + cr.h / 2 + 1);
 
     var csText = '未登录';
     var csColor = 'rgba(120,100,88,0.75)';
@@ -21901,8 +22108,8 @@ function draw(ctx, state, session) {
     ctx.textBaseline = 'middle';
     ctx.font = '600 11px ' + TT.font;
     ctx.fillStyle = session.sysArmed > 0 ? TT.coral : 'rgba(120,100,88,0.72)';
-    ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档只清本机，云端存档不受影响',
-        c.x + c.w / 2, c.y + 252);
+    ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档会清空本机存档和备份（云端不受影响）',
+        c.x + c.w / 2, c.y + 262);
 
     /* 按钮：左危险，右关闭 */
     var b0 = L.sysBtnRect(0);
@@ -22748,14 +22955,25 @@ diag.install();
 
 /* ---------------- 启动：读档 / 结算离线 / 摆鱼 ---------------- */
 
+/* 从备份找回进度的提示多留一会儿，别一闪就没了 */
+function notifyRecovered() {
+    session.toast = { text: '已从本地备份恢复存档', t: 3.0 };
+}
+
+/* 启动时有没有读到存档：没有的话，网页版稍后还会去 IndexedDB 镜像里找一次 */
+var bootHadSave = false;
+
 function bootState() {
     var loaded = save.load();
     var state;
 
     if (loaded) {
+        bootHadSave = true;
         state = loaded.state;
-        /* 旧档迁移成功后立刻回写，避免每次启动都再迁一遍 */
+        /* 旧档迁移成功后立刻回写，避免每次启动都再迁一遍；
+         * 从本地备份恢复时也立即回写，把主键补回来 */
         if (loaded.source !== 'current') save.save(state);
+        if (loaded.source === 'backup') notifyRecovered();
     } else {
         state = stateModule.bootstrapFresh();
     }
@@ -22787,6 +23005,27 @@ function settleOffline(state) {
 }
 
 var env = null;
+
+/* 换 state 之后的公共善后：重排鱼位、清浮层、重建渲染、立刻落盘 */
+function applyState(next) {
+    env.state = next;
+    sim.ensurePlacement(env.state, vp);
+    sim.seedBubbles(env.state, vp, 10);
+    session.sheetOpen = false;
+    session.sheetTab = 0;
+    session.modal = null;
+    session.sysOpen = false;
+    session.sysArmed = 0;
+    session.cloudOpen = false;
+    session.bagSels = [];
+    session.bagMode = false;
+    session.sports = null;
+    session.pondGame = null;
+    session.word = null;
+    view.reset();
+    renderer.init(env.state);
+    env.saveNow();
+}
 
 /* ---------------- 主循环状态 ---------------- */
 
@@ -22822,23 +23061,7 @@ function start() {
         },
         /* 云端存档接管：换 state 后必须重排鱼位、重建设置，再立刻落盘一次 */
         applyCloud: function (next) {
-            env.state = next;
-            sim.ensurePlacement(env.state, vp);
-            sim.seedBubbles(env.state, vp, 10);
-            session.sheetOpen = false;
-            session.sheetTab = 0;
-            session.modal = null;
-            session.sysOpen = false;
-            session.sysArmed = 0;
-            session.cloudOpen = false;
-            session.bagSels = [];
-            session.bagMode = false;
-            session.sports = null;
-            session.pondGame = null;
-            session.word = null;
-            view.reset();
-            renderer.init(env.state);
-            env.saveNow();
+            applyState(next);
         },
         clearSave: function () {
             save.clear();
@@ -22881,6 +23104,22 @@ function start() {
     });
 
     platform.raf(loop);
+
+    /* 网页版本地存档兜底：同步读档（主键 + 备份键）都没有，再去 IndexedDB 镜像里找。
+     * 只在启动后 6 秒内、玩家还没产生新存档时才接管，避免覆盖刚玩出来的进度。 */
+    if (!bootHadSave) {
+        diag.guard('localrestore', function () {
+            var fresh = env.state;
+            var savedAtBoot = save.meta.at;
+            save.loadFromBackup().then(function (res) {
+                if (!res || !res.state) return;
+                if (env.state !== fresh || save.meta.at !== savedAtBoot) return;
+                applyState(res.state);
+                notifyRecovered();
+                if (typeof window !== 'undefined') window.__localRestore = 'idb';
+            }).catch(function () { /* 读不到就按新档继续 */ });
+        }, false);
+    }
 
     /* 云存档：网页版才有；内部异步恢复微信登录态，不挡启动 */
     diag.guard('cloud', function () { cloudsave.init(); }, false);

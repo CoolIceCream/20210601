@@ -36,14 +36,25 @@ diag.install();
 
 /* ---------------- 启动：读档 / 结算离线 / 摆鱼 ---------------- */
 
+/* 从备份找回进度的提示多留一会儿，别一闪就没了 */
+function notifyRecovered() {
+    session.toast = { text: '已从本地备份恢复存档', t: 3.0 };
+}
+
+/* 启动时有没有读到存档：没有的话，网页版稍后还会去 IndexedDB 镜像里找一次 */
+var bootHadSave = false;
+
 function bootState() {
     var loaded = save.load();
     var state;
 
     if (loaded) {
+        bootHadSave = true;
         state = loaded.state;
-        /* 旧档迁移成功后立刻回写，避免每次启动都再迁一遍 */
+        /* 旧档迁移成功后立刻回写，避免每次启动都再迁一遍；
+         * 从本地备份恢复时也立即回写，把主键补回来 */
         if (loaded.source !== 'current') save.save(state);
+        if (loaded.source === 'backup') notifyRecovered();
     } else {
         state = stateModule.bootstrapFresh();
     }
@@ -75,6 +86,27 @@ function settleOffline(state) {
 }
 
 var env = null;
+
+/* 换 state 之后的公共善后：重排鱼位、清浮层、重建渲染、立刻落盘 */
+function applyState(next) {
+    env.state = next;
+    sim.ensurePlacement(env.state, vp);
+    sim.seedBubbles(env.state, vp, 10);
+    session.sheetOpen = false;
+    session.sheetTab = 0;
+    session.modal = null;
+    session.sysOpen = false;
+    session.sysArmed = 0;
+    session.cloudOpen = false;
+    session.bagSels = [];
+    session.bagMode = false;
+    session.sports = null;
+    session.pondGame = null;
+    session.word = null;
+    view.reset();
+    renderer.init(env.state);
+    env.saveNow();
+}
 
 /* ---------------- 主循环状态 ---------------- */
 
@@ -110,23 +142,7 @@ function start() {
         },
         /* 云端存档接管：换 state 后必须重排鱼位、重建设置，再立刻落盘一次 */
         applyCloud: function (next) {
-            env.state = next;
-            sim.ensurePlacement(env.state, vp);
-            sim.seedBubbles(env.state, vp, 10);
-            session.sheetOpen = false;
-            session.sheetTab = 0;
-            session.modal = null;
-            session.sysOpen = false;
-            session.sysArmed = 0;
-            session.cloudOpen = false;
-            session.bagSels = [];
-            session.bagMode = false;
-            session.sports = null;
-            session.pondGame = null;
-            session.word = null;
-            view.reset();
-            renderer.init(env.state);
-            env.saveNow();
+            applyState(next);
         },
         clearSave: function () {
             save.clear();
@@ -169,6 +185,22 @@ function start() {
     });
 
     platform.raf(loop);
+
+    /* 网页版本地存档兜底：同步读档（主键 + 备份键）都没有，再去 IndexedDB 镜像里找。
+     * 只在启动后 6 秒内、玩家还没产生新存档时才接管，避免覆盖刚玩出来的进度。 */
+    if (!bootHadSave) {
+        diag.guard('localrestore', function () {
+            var fresh = env.state;
+            var savedAtBoot = save.meta.at;
+            save.loadFromBackup().then(function (res) {
+                if (!res || !res.state) return;
+                if (env.state !== fresh || save.meta.at !== savedAtBoot) return;
+                applyState(res.state);
+                notifyRecovered();
+                if (typeof window !== 'undefined') window.__localRestore = 'idb';
+            }).catch(function () { /* 读不到就按新档继续 */ });
+        }, false);
+    }
 
     /* 云存档：网页版才有；内部异步恢复微信登录态，不挡启动 */
     diag.guard('cloud', function () { cloudsave.init(); }, false);

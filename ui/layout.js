@@ -725,10 +725,10 @@ function sysBtnRect(k) {
     return { x: c.x + 22 + k * (bw + gap), y: c.y + c.h - 62, w: bw, h: 44 };
 }
 
-/* 系统卡里的「云存档」整行入口 */
+/* 系统卡里的「云存档」整行入口（可选功能，排在本机存档信息下面） */
 function sysCloudRect() {
     var c = sysCardRect();
-    return { x: c.x + 22, y: c.y + 186, w: c.w - 44, h: 48 };
+    return { x: c.x + 22, y: c.y + 202, w: c.w - 44, h: 44 };
 }
 
 /* ---- 云存档浮层 ----

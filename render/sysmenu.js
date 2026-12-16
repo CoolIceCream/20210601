@@ -16,6 +16,7 @@ var cfg = require('../config/index.js');
 var storage = require('../core/storage.js');
 var codexLib = require('../core/codex.js');
 var cloudsave = require('../core/cloudsave.js');
+var save = require('../core/save.js');
 var Th = require('./theme.js');
 var TT = Th.T;
 
@@ -66,7 +67,15 @@ function draw(ctx, state, session) {
     });
     ctx.restore();
 
-    /* 标题 */
+    /* 标题 + 副标题：这里只讲本机存档（优先展示它） */
+    var sm = save.meta || {};
+    var sub = '本机自动存档 · 每 6 秒保存';
+    var subColor = TT.textSoft;
+    if (sm.at && sm.ok === false) {
+        sub = '本机存档写入失败 · 请清理空间或换浏览器';
+        subColor = TT.coral;
+    }
+
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '800 19px ' + TT.font;
@@ -74,19 +83,30 @@ function draw(ctx, state, session) {
     ctx.fillText('系统', c.x + c.w / 2, c.y + 38);
 
     ctx.font = '600 11.5px ' + TT.font;
-    ctx.fillStyle = TT.textSoft;
-    ctx.fillText('卡通鱼缸 · 自动存档', c.x + c.w / 2, c.y + 62);
+    ctx.fillStyle = subColor;
+    ctx.fillText(sub, c.x + c.w / 2, c.y + 62);
 
     line(ctx, c.x + 26, c.y + 84, c.x + c.w - 26, c.y + 84, 'rgba(90,59,49,0.35)');
 
-    /* 三行状态 */
+    /* 四行状态：本地存档写没写成功一眼能看到 */
     var seen = codexLib.foundCount(state);
     var fishN = (state.fish || []).length;
-    row(ctx, c, c.y + 106, '版本', 'v' + (cfg.version || '0.12.0'), TT.goldDeep);
-    row(ctx, c, c.y + 134, '缸内鱼数', fishN + ' / ' + storage.slotsOf(state));
-    row(ctx, c, c.y + 162, '图鉴收集', seen + ' / ' + cfg.species.length, TT.goldDeep);
+    var localText = '自动保存';
+    var localColor = TT.text;
+    if (sm.at && sm.ok === false) {
+        localText = '写入失败';
+        localColor = TT.coral;
+    } else if (sm.at) {
+        var ld = new Date(sm.at);
+        localText = '已保存 ' + ('0' + ld.getHours()).slice(-2) + ':' + ('0' + ld.getMinutes()).slice(-2);
+        localColor = TT.goldDeep;
+    }
+    row(ctx, c, c.y + 104, '版本', 'v' + (cfg.version || '0.12.0'), TT.goldDeep);
+    row(ctx, c, c.y + 130, '缸内鱼数', fishN + ' / ' + storage.slotsOf(state));
+    row(ctx, c, c.y + 156, '图鉴收集', seen + ' / ' + cfg.species.length, TT.goldDeep);
+    row(ctx, c, c.y + 182, '本地存档', localText, localColor);
 
-    /* 云存档入口：整行可点，右边挂当前状态 */
+    /* 云存档入口：可选功能，整行可点，右边挂当前状态 */
     var cr = L.sysCloudRect();
     var cs = cloudsave.status;
     var usable = cloudsave.available();
@@ -100,6 +120,9 @@ function draw(ctx, state, session) {
     ctx.font = '800 13px ' + TT.font;
     ctx.fillStyle = usable ? TT.text : 'rgba(120,100,88,0.7)';
     ctx.fillText('云存档', cr.x + 16, cr.y + cr.h / 2);
+    ctx.font = '600 10px ' + TT.font;
+    ctx.fillStyle = 'rgba(120,100,88,0.72)';
+    ctx.fillText('可选 · 跨设备', cr.x + 60, cr.y + cr.h / 2 + 1);
 
     var csText = '未登录';
     var csColor = 'rgba(120,100,88,0.75)';
@@ -131,8 +154,8 @@ function draw(ctx, state, session) {
     ctx.textBaseline = 'middle';
     ctx.font = '600 11px ' + TT.font;
     ctx.fillStyle = session.sysArmed > 0 ? TT.coral : 'rgba(120,100,88,0.72)';
-    ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档只清本机，云端存档不受影响',
-        c.x + c.w / 2, c.y + 252);
+    ctx.fillText(session.sysArmed > 0 ? '再点一次「确认清档」将立即清空' : '清档会清空本机存档和备份（云端不受影响）',
+        c.x + c.w / 2, c.y + 262);
 
     /* 按钮：左危险，右关闭 */
     var b0 = L.sysBtnRect(0);

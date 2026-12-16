@@ -18,9 +18,18 @@ var stateModule = require('./state.js');
 var storage = require('./storage.js');
 var codex = require('./codex.js');
 
+/* 本地存档一共三处兜底（1.2.1）：
+ *   1. 主键 aquarium_save（读档首选）
+ *   2. 备份键 aquarium_save_bak：每次写主键时同步写一份，主键缺失/损坏时顶上
+ *   3. 网页版另写一份到 IndexedDB（platform.idbSet）：localStorage 被清空时找回 */
 var KEY = 'aquarium_save';
+var BAK_KEY = 'aquarium_save_bak';
 var LEGACY_V2_KEY = 'aquarium_save_v2';
 var LEGACY_V1_KEYS = ['aquarium_game_v1'];
+
+/* 保存状态（系统面板显示用）：at 上次写盘时间，ok 主键是否写成功，
+ * bak 备份键是否写成功，idbAt 上次写 IndexedDB 的时间 */
+var meta = { at: 0, ok: true, bak: false, idbAt: 0 };
 
 /* ---------------- 序列化 ---------------- */
 
@@ -146,9 +155,35 @@ function serialize(state) {
     };
 }
 
+/* 网页版 IndexedDB 镜像：节流合并，频繁调用只写最后一版 */
+var idbTimer = null;
+var idbPending = null;
+
+function queueIdb(payload) {
+    if (!platform.idbAvailable || !platform.idbAvailable()) return;
+    idbPending = payload;
+    if (idbTimer) return;
+    idbTimer = setTimeout(function () {
+        idbTimer = null;
+        var p = idbPending;
+        idbPending = null;
+        if (!p) return;
+        platform.idbSet(KEY, p).then(function (done) {
+            if (done) meta.idbAt = platform.now();
+        }).catch(function () { /* 备份失败不影响主流程 */ });
+    }, 400);
+    if (idbTimer && typeof idbTimer.unref === 'function') idbTimer.unref();
+}
+
 function save(state) {
     var payload = serialize(state);
-    platform.setStorage(KEY, payload);
+    var ok = platform.setStorage(KEY, payload) !== false;
+    /* 主键写失败（配额满/隐私模式）也照样刷新备份，下次读档还能从备份恢复 */
+    var bakOk = platform.setStorage(BAK_KEY, payload) !== false;
+    meta.at = platform.now();
+    meta.ok = ok;
+    meta.bak = bakOk;
+    queueIdb(payload);
     return payload;
 }
 
@@ -361,6 +396,13 @@ function loadRaw() {
     var parsed = parseRaw(raw);
     if (parsed) return parsed;
 
+    /* 主存档缺失或读坏了：先用本地备份顶上（source='backup'，调用方会立即回写主键） */
+    var bak = platform.getStorage(BAK_KEY);
+    var parsedBak = parseRaw(bak);
+    if (parsedBak) {
+        return { state: parsedBak.state, source: 'backup' };
+    }
+
     /* 旧键位：M0 时代存档在 aquarium_save_v2 里 */
     var old2 = platform.getStorage(LEGACY_V2_KEY);
     if (old2 && old2.v === 2) {
@@ -374,6 +416,19 @@ function loadRaw() {
         }
     }
     return null;
+}
+
+/* 同步读档找不到任何存档时，网页版再去 IndexedDB 镜像里找一次（异步）。
+ * 返回 Promise<{state, source:'backup'}|null>；小游戏端直接 null。 */
+function loadFromBackup() {
+    if (!platform.idbGet || !platform.idbAvailable || !platform.idbAvailable()) {
+        return Promise.resolve(null);
+    }
+    return platform.idbGet(KEY).then(function (raw) {
+        var parsed = parseRaw(raw);
+        if (!parsed) return null;
+        return { state: fitTank(parsed.state), source: 'backup' };
+    }).catch(function () { return null; });
 }
 
 function load() {
@@ -392,17 +447,25 @@ function adopt(raw) {
 
 function clear() {
     platform.removeStorage(KEY);
+    platform.removeStorage(BAK_KEY);
     platform.removeStorage(LEGACY_V2_KEY);
     for (var i = 0; i < LEGACY_V1_KEYS.length; i++) {
         platform.removeStorage(LEGACY_V1_KEYS[i]);
+    }
+    /* 清档连本地镜像一起清，免得下次启动又从 IndexedDB 把旧档找回来 */
+    if (platform.idbRemove) {
+        try { platform.idbRemove(KEY).catch(function () {}); } catch (e) { /* 忽略 */ }
     }
 }
 
 module.exports = {
     KEY: KEY,
+    BAK_KEY: BAK_KEY,
     save: save,
     load: load,
+    loadFromBackup: loadFromBackup,
     adopt: adopt,
     clear: clear,
-    serialize: serialize
+    serialize: serialize,
+    meta: meta
 };
